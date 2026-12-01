@@ -27,6 +27,11 @@ which loses that PC's settings and every draft (`android/app/src/main/java/io/gi
 | Q153 | Pairing a PC that is already in the list (same pin fingerprint) re-pairs that entry and keeps its profile, pins and drafts. | User 2026-12-01 (Q-E, recommended) | One row per PC; `PcRecords.replace` carries settings to the new pcId (MP5). |
 | Q154 | PC name = the PC's short hostname from the server, renamable on the phone; fallback to the address. | User 2026-12-01 (Q-F, recommended) | Additive optional `pc.name` in `/v1/me` (no protocol bump; not in the pairing QR, old apps refuse unknown keys) (MP1). |
 | Q155 | The app updates from whichever PC you are on, when it offers a newer version (never a downgrade), as today. | User 2026-12-01 (Q-G, recommended) | Both PCs' bundles must be signed with the same key (they are: same release key). |
+| Q156 | Stock alerts a PC raised while you were on another PC stay silent on switching back: shown in that PC's list as already seen, no buzz, no "N new". Confirms Q150. | User 2026-12-01 (red-team D1, option 1) | MP3/MP4: switching to a PC first moves that PC's alert cursor to "now"/marks the backlog seen before the long-poll can notify (red-team M3). |
+| Q157 | A PC revoking the phone (or an unreadable pairing) while another PC is stored: switch to another stored PC automatically, with a Home banner ("<PC> removed this phone" + Pair again). With no other PC: pair screen, as today. | User 2026-12-01 (D2, option 1) | MP4: revoke/forget carry the PC id (MP2b) so only THAT PC is removed (red-team B1); banner state on Home. |
+| Q158 | On a switch, the old PC's session and stock notifications are cleared; a leftover tap opens Home and does nothing else. | User 2026-12-01 (D3, option 1) | MP4: clear on every active-PC change; a tap whose PC is not active is ignored (notification intents carry the PC id). |
+| Q159 | PCs stored but none active (after an old app removed one): open the last PC used. | User 2026-12-01 (D4, option 1) | MP2: `lastUsed` per entry; MP4 picks it at start. |
+| Q160 | Home's "Pair again" re-pairs THAT PC and keeps its settings, also when its certificate changed. "Add a PC" with a known PC name but a new certificate asks "Replace <name>?" (yes = re-pair that row, keep settings). | User 2026-12-01 (D5+D6, option 1) | MP5: re-pair by row (pcId), not only by fingerprint; name match prompts. All four forget paths reviewed (red-team M5). |
 
 ## 4. Tickets (option A)
 See `docs/multi-pc/tickets.md`. Add-ons B/C (notifications from other PCs) and the self-revoke are NOT in scope (Q150, Q152).
@@ -35,4 +40,11 @@ See `docs/multi-pc/tickets.md`. Add-ons B/C (notifications from other PCs) and t
 - Rollback to an older app: its Unpair removes only the active PC and drops to the pair screen; other PCs stay stored but
   invisible until the new app is back (discovery §10). Acceptable for a sideloaded personal app; say so in release notes.
 - Battery and radio unchanged (one link) by design (Q150); not measured.
-- Plan red-team (MP-RT) pending: data migrations (drafts, connection history, stock alert slot), switch races.
+- Red-team done (`docs/multi-pc/runs/MP-RT/red-team-report.md`): 1 BLOCKER, 8 MAJOR, 12 MINOR; all folded into the board.
+  B1 PM-VERIFIED: a `Revoked` link state calls `forgetPc` -> `wipeActive()`, which removes whichever PC is active at that
+  moment, no PC id (`android/app/src/main/java/io/github/justcallmesu/aristotle/AppContainer.kt:301`, `:362-375`,
+  `android/app/src/main/java/io/github/justcallmesu/aristotle/data/CredentialStore.kt:97-100`).
+- ASSUMED: little-boy and cachyos-asus-1 have different certificate fingerprints (each install makes its own; the asus cert
+  could not be read from little-boy on 2026-12-01). MP5 checks it on the real PCs.
+- Rollback with app data kept is only possible with debug builds (`adb install -r -d`); release users cannot downgrade. ASSUMED
+  from Android's downgrade rule; MP3 still makes migrations re-runnable (red-team M6).
