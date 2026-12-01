@@ -1,0 +1,27 @@
+== gate
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M7: watcher refusal releases a confirmed subscription again
+1
+SessionWatcherTest > aWatcherRefusalKeepsASubscriptionTheChatsResumeConfirmed FAILED
+    java.lang.AssertionError at SessionWatcherTest.kt:410
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 32s
+KILLED: tests failed (exit 1); restored sha256 match
+M7 exit 0
+== M8: busy chat tile shown as failing
+1
+LoadFailedCopyTest > theStripNamesPhoneHermesChatAndWhereTheLinkStopsForEveryCause FAILED
+    java.lang.AssertionError at LoadFailedCopyTest.kt:45
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 32s
+KILLED: tests failed (exit 1); restored sha256 match
+M8 exit 0
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/SessionWatcher.kt: OK
+android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/LoadFailedCopy.kt: OK

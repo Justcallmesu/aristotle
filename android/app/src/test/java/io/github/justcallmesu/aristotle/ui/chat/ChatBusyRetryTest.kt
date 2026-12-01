@@ -89,6 +89,16 @@ class ChatBusyRetryTest {
     }
 
     @Test
+    fun underTheReattachBannerNoSecondsArePublishedAndTheWaitIsOneSleep() {
+        set(feed = busy.copy(loaded = true))
+        retrier.onVisible(true)
+        assertNull(ui.busyRetryIn)
+        assertEquals(1, pass(1))
+        assertEquals(1, retries)
+        assertNull(ui.busyRetryIn)
+    }
+
+    @Test
     fun nothingRunsUntilTheChatIsOnScreen() {
         assertEquals(0, pass(30))
         assertEquals(0, retries)

@@ -86,18 +86,38 @@
     <string name="session_rename_failed">Tidak bisa mengganti nama: %1$s</string>
 
     <!-- Connection pages -->
-    <string name="conn_details">Detail</string>
     <string name="conn_retry_now">Coba sekarang</string>
     <string name="conn_check_again">Periksa lagi</string>
     <string name="conn_pair_again">Sandingkan lagi</string>
+    <string name="conn_retry">Coba lagi</string>
+    <string name="conn_retry_in">Mencoba lagi dalam %1$d detik</string>
+    <string name="conn_retry_every">Aristotle mencoba lagi setiap %1$d detik</string>
+    <string name="conn_retry_soon">Akan mencoba lagi</string>
     <string name="conn_4503_title">Hermes tidak berjalan</string>
-    <string name="conn_4503_body">aristotle-server di %1$s menjawab, tetapi Hermes tidak berjalan di sana. Jalankan Hermes di laptop; Aristotle akan tersambung lagi sendiri.</string>
+    <string name="conn_4503_body">aristotle-server di %1$s menjawab, tetapi Hermes tidak berjalan di sana. Jalankan Hermes di PC itu. Aristotle akan tersambung lagi sendiri.</string>
     <string name="conn_4505_title">Hermes diperbarui</string>
-    <string name="conn_4505_body">Hermes di %1$s sekarang memakai protokol yang lebih baru dari yang dikenal aristotle-server ini, jadi server berhenti meneruskan demi keamanan. Perbarui aristotle-server di laptop.</string>
-    <string name="conn_list_title">Daftar sesi tidak bisa dimuat</string>
-    <string name="conn_list_body">Hermes di %1$s menjawab, tetapi daftar sesi gagal dimuat. Coba lagi; jika terus gagal, periksa Hermes di laptop.</string>
-    <string name="conn_cert_title">Sertifikat laptop berubah</string>
-    <string name="conn_cert_body">Aristotle menolak tersambung: %1$s menjawab dengan sertifikat yang berbeda dari yang Anda cocokkan saat penyandingan. Jika kunci aristotle-server dihapus, sandingkan lagi. Jika tidak, mungkin perangkat lain yang menjawab di alamat ini.</string>
+    <string name="conn_4505_body">Hermes di %1$s sekarang memakai protokol yang lebih baru daripada yang dikenal aristotle-server ini, jadi server berhenti meneruskan. Perbarui aristotle-server di PC itu, lalu periksa lagi.</string>
+    <string name="conn_list_title">Daftar chat tidak bisa dimuat</string>
+    <string name="conn_list_body">Hermes di %1$s menjawab, tetapi daftar chat gagal dimuat. Coba lagi. Jika terus gagal, periksa Hermes di PC itu.</string>
+    <string name="conn_cert_title">Sertifikat PC berubah</string>
+    <string name="conn_cert_body">%1$s menjawab dengan sertifikat yang berbeda dari yang Anda cocokkan saat penyandingan. Jika Anda menghapus kunci aristotle-server, sandingkan lagi. Jika tidak, mungkin perangkat lain yang menjawab di alamat ini.</string>
+    <string name="link_phone">Ponsel</string>
+    <string name="link_server">Server</string>
+    <string name="link_hermes">Hermes</string>
+    <string name="link_chat">Chat</string>
+    <string name="link_ok_connected">Tersambung</string>
+    <string name="link_ok_answered">Menjawab</string>
+    <string name="link_refused">Menolak</string>
+    <string name="link_not_running">Tidak berjalan</string>
+    <string name="link_stopped">Berhenti</string>
+    <string name="link_updated">Diperbarui</string>
+    <string name="link_cert_changed">Sertifikat berubah</string>
+    <string name="link_not_reached">Belum sampai</string>
+    <string name="link_list_failed">Daftar gagal</string>
+    <string name="link_busy">Sibuk di Desktop</string>
+    <string name="link_not_found">Tidak ditemukan</string>
+    <string name="link_not_loaded">Gagal dimuat</string>
+    <string name="link_profile_not_served">Profil tidak dilayani</string>
 
     <!-- Banner offline (T09) -->
     <string name="offline_cause_unreachable">Laptop di %1$s tidak menjawab lewat Wi-Fi maupun Tailscale. Pastikan laptop menyala dan aristotle-server berjalan.</string>
@@ -218,16 +238,16 @@
 
     <!-- Chat (T11) -->
     <string name="chat_loading">Memuat percakapan…</string>
-    <string name="chat_load_failed_title">Percakapan ini tidak bisa dibuka</string>
-    <string name="chat_load_failed_body">Hermes menjawab, tetapi percakapan gagal dimuat. Coba lagi; jika terus gagal, periksa sesi ini di Hermes pada laptop.</string>
-    <string name="chat_busy_title">Obrolan ini sedang dipakai di PC Anda</string>
-    <string name="chat_busy_body">Hermes di PC Anda sedang mengerjakan obrolan ini di jendela lain (Hermes Desktop). Obrolan akan terbuka di sini begitu pekerjaan itu selesai.</string>
-    <string name="chat_busy_retrying">Mencoba lagi dalam %1$d detik</string>
-    <string name="chat_notfound_title">Obrolan ini sudah tidak ada di PC Anda</string>
-    <string name="chat_notfound_body">Mungkin sudah dihapus di Hermes. Kembali ke daftar obrolan.</string>
-    <string name="chat_profile_title">Profil obrolan ini sedang tidak berjalan</string>
-    <string name="chat_profile_body">Hermes di PC Anda saat ini tidak melayani profil %1$s.</string>
-    <string name="chat_profile_body_unnamed">Hermes di PC Anda saat ini tidak melayani profil obrolan ini.</string>
+    <string name="chat_load_failed_title">Chat tidak bisa dibuka</string>
+    <string name="chat_load_failed_body">Hermes menjawab, tetapi chat gagal dimuat. Coba lagi. Jika terus gagal, periksa chat ini di Hermes pada PC Anda.</string>
+    <string name="chat_busy_title">Chat ini sedang sibuk</string>
+    <string name="chat_busy_body">Chat ini sedang sibuk di Hermes Desktop pada PC Anda. Begitu bebas di sana, Aristotle membukanya sendiri.</string>
+    <string name="chat_notfound_title">Chat tidak ditemukan</string>
+    <string name="chat_notfound_body">Hermes di PC Anda tidak punya chat dengan id ini. Mungkin sudah dihapus di PC.</string>
+    <string name="chat_profile_title">Profil chat ini sedang tidak berjalan</string>
+    <string name="chat_profile_body">Hermes di PC Anda saat ini tidak melayani profil %1$s. Jalankan profil itu di Hermes, lalu coba lagi.</string>
+    <string name="chat_profile_body_unnamed">Hermes di PC Anda saat ini tidak melayani profil chat ini. Jalankan profil itu di Hermes, lalu coba lagi.</string>
+    <string name="chat_back_to_chats">Kembali ke daftar chat</string>
     <string name="chat_reattach_failed_title">Tidak bisa menyambung ulang ke sesi ini</string>
     <string name="chat_reattach_failed_body">Percakapan di bawah berhenti diperbarui setelah koneksi tersambung ulang. Coba lagi untuk mengikutinya lagi.</string>
     <string name="chat_reattach_retry">Coba lagi</string>

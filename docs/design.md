@@ -206,10 +206,17 @@ filled Answer. Multi-select uses checkboxes. Same withdrawn behaviour.
 - Compatibility (Q63): error-coloured `ic_error` icon (non-text, so the 4.4 trap does not apply), one `onSurface` line, no action; shown while the active PC's server and this app's protocols do not meet.
 - What's new card (Q64, `Surface`, `medium`, `surfaceContainerLow`, sessions list top, after an update): title `titleSmall`, text buttons Dismiss / What's new; opening the page from the card or from About dismisses it.
 
-**Connection pages** (replace the list, keep the top bar): left-aligned `headlineSmall` headline (no icon above it), one
-paragraph = cause + the one fix, mono Details block (close code + reason), one button.
-- 4503 `hermes_not_running`: "Hermes isn't running" — Retry now (filled).
-- 4505 `hermes_protocol_unsupported`: "Hermes was updated" — Check again (tonal).
+**Error pages** (session-list pages replace the list, top bar stays; chat pages replace the transcript, chat top bar stays): a **link strip**
+first (`LinkPath`: three `medium` tiles on `surfaceContainerLow` joined by 2 dp `outline` connectors, dashed where the link stops; the failing
+tile `errorContainer`, the busy tile `surfaceContainerHighest`, a tile never reached an outlined transparent one; each failing or busy tile has a
+16 dp icon and a status word; one accessibility node; above font scale 1.15 three stacked rows), then the `headlineSmall` title (heading, the
+only live region), one `bodyMedium` paragraph = cause + the one fix, the retry line with a 4 dp `tertiary` determinate bar (pages that retry by
+themselves only; once per second, no looping; reduced motion drops the bar), the mono details caption, and the one action as a full-width `Button`
+pinned to the bottom (4505: `FilledTonalButton`). One layout (`ErrorPage`) serves every page. List pages (strip Phone / Server / Hermes; the
+address in the body): 4503 `hermes_not_running` "Hermes isn't running", Retry now, a static "tries again every 10 s" line (the link exposes no
+next-attempt time); 4505 `hermes_protocol_unsupported` "Hermes was updated", Check again; changed certificate, Pair again; list failed, Retry.
+Chat pages (strip Phone / Hermes / Chat; the body says "your PC", never its name): busy elsewhere, Retry now with "Trying again in N s" every
+15 s while visible; chat not found, Back to chats; profile not served, Retry; unknown failure, Retry. The thing is called "chat" on every error page.
 
 **Battery guide**: numbered steps; detectable step shows "Done"; unreadable HyperOS steps get "Open settings" + "I've done
 this" checkbox.
@@ -234,6 +241,7 @@ App lock screen (TS2) is the second exception to the no-centred-stack rule: icon
 - No icon above state-page headlines; no centered hero stacks; no feature-tile grids or dashboard stat numbers.
   Exception (Q46): the quote loading screen is a centred stack with the static app icon above the quote, the quote set in
   Literata (a reading text, not UI), and a calm line-by-line fade-in with a `tertiary` progress line.
+  Exception (AE3): the link strip above an error page's headline is product information (which link failed), not decoration; no other icon above a headline.
 - No accent rails/left borders on text blocks.
 - No M3 pill buttons (Soft radii, §3); no `CircleShape` containers.
 - No decorative dots, badges, or status colours that mark nothing.

@@ -1,0 +1,2 @@
+e9627c26f1f2e5149f4da48586d984d7b590ed6f34aeda08fe8cdc30464f51f4  android/app/src/main/java/io/github/justcallmesu/aristotle/data/SessionWatcher.kt
+e19fdc9513a30cd9d9e07ae9570c52a87fad4e173659ad1d80de258accccc5d0  android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/LoadFailedCopy.kt

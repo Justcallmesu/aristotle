@@ -10,6 +10,8 @@ import io.github.justcallmesu.aristotle.data.ChatQuoteTiming
 import io.github.justcallmesu.aristotle.data.Quote
 import io.github.justcallmesu.aristotle.data.QuoteMotion
 import io.github.justcallmesu.aristotle.data.QuoteSource
+import io.github.justcallmesu.aristotle.ui.components.ErrorAction
+import io.github.justcallmesu.aristotle.ui.components.ErrorPage
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
 import io.github.justcallmesu.aristotle.ui.quote.InlineQuote
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -347,7 +347,7 @@ fun ChatContentView(
                                 echoes = echoes,
                                 onOpenSubagent = onOpenSubagent,
                             )
-                            feed.problem != null -> LoadFailed(feed.problem, chat.profileName ?: fallbackProfile, state.busyRetryIn, onRetry)
+                            feed.problem != null -> LoadFailed(feed.problem, chat.profileName ?: fallbackProfile, state.busyRetryIn, insets, onRetry, onBack)
                             else -> QuietLine(stringResource(R.string.chat_loading))
                         }
                         if (quotes != null && feed.problem == null) LoadingQuote(quotes, feed.loaded)
@@ -806,19 +806,18 @@ private fun ReattachBanner(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** design.md §5 connection-page form: left-aligned headline, one paragraph, mono details, one button. */
+/** design.md §5 error page: the shared [ErrorPage] with the chat's strip (Phone / Hermes / Chat); [insets] keep the pinned action clear of the system bars. */
 @Composable
-private fun LoadFailed(problem: ChatLoadProblem, profile: String?, retryingIn: Int?, onRetry: () -> Unit) {
+private fun LoadFailed(problem: ChatLoadProblem, profile: String?, retryingIn: Int?, insets: PaddingValues, onRetry: () -> Unit, onBack: () -> Unit) {
     val copy = LoadFailedCopy.of(problem, profile)
-    Column(modifier = Modifier.padding(horizontal = Spacing.xxl, vertical = Spacing.xxl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        Text(text = stringResource(copy.title), style = MaterialTheme.typography.headlineSmall)
-        val body = if (copy.profile != null) stringResource(copy.body, copy.profile) else stringResource(copy.body)
-        Text(text = body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (problem is ChatLoadProblem.BusyElsewhere && retryingIn != null) {
-            Text(text = stringResource(R.string.chat_busy_retrying, retryingIn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(text = problem.details, style = AristotleTextStyles.details, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(Spacing.s))
-        Button(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
-    }
+    ErrorPage(
+        path = copy.path,
+        title = stringResource(copy.title),
+        body = if (copy.profile != null) stringResource(copy.body, copy.profile) else stringResource(copy.body),
+        details = problem.details,
+        action = copy.action,
+        onAction = if (copy.action == ErrorAction.BackToChats) onBack else onRetry,
+        modifier = Modifier.padding(insets),
+        cue = LoadFailedCopy.cueOf(problem, retryingIn),
+    )
 }

@@ -21,6 +21,9 @@ object BusyRetryLogic {
     fun runs(visible: Boolean, feed: ChatFeedState, link: LinkState): Boolean =
         visible && feed.problem is ChatLoadProblem.BusyElsewhere && link is LinkState.Online
 
+    /** Only the full error page reads the seconds; under the reattach banner (the chat is loaded) nobody does, so none are published. */
+    fun showsCountdown(feed: ChatFeedState): Boolean = !feed.loaded
+
     /** Whole seconds left of [remainingMs], rounded up, so the line never says 0 s before the retry. */
     fun secondsLeft(remainingMs: Long): Int = ((remainingMs + TICK_MS - 1) / TICK_MS).toInt()
 }
@@ -88,15 +91,23 @@ class ChatBusyRetry(
     /** Stored and not over: a lazy loop not started yet counts too, so a second [onState] cannot start another. */
     private fun Job?.running(): Boolean = this != null && !isCompleted && !isCancelled
 
+    private fun shown(): Boolean = BusyRetryLogic.showsCountdown(state().feed)
+
+    /** Publishes [seconds] only while the full error page shows them; the state flow drops a repeated null. */
+    private fun publish(seconds: Int) {
+        change { ui -> ui.copy(busyRetryIn = if (BusyRetryLogic.showsCountdown(ui.feed)) seconds else null) }
+    }
+
     private suspend fun countdown() {
         while (true) {
-            change { it.copy(busyRetryIn = BusyRetryLogic.secondsLeft(intervalMs)) }
+            publish(BusyRetryLogic.secondsLeft(intervalMs))
             settled()
             var left = intervalMs
             while (left > 0) {
-                val seconds = BusyRetryLogic.secondsLeft(left)
-                change { it.copy(busyRetryIn = seconds) }
-                val step = minOf(BusyRetryLogic.TICK_MS, left)
+                val shown = shown()
+                publish(BusyRetryLogic.secondsLeft(left))
+                // Nothing reads the seconds under the reattach banner: sleep the rest in one go instead of waking every second.
+                val step = if (shown) minOf(BusyRetryLogic.TICK_MS, left) else left
                 sleep(step)
                 left -= step
             }

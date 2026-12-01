@@ -9,8 +9,10 @@ with `GATE_ONLY=android`.
 | AE2 | Keep Hermes' reason in the chat feed; reason → plain text mapping (EN/ID); busy auto-retry 15 s while visible+online (Q140, Q143) | — | android | DONE (with AE2b + AE2c, one commit) |
 | AE2b | Fix round: MAJOR-1 (release own claim on cancel; no retry while an attempt is in flight), MINOR-1 test, MINOR-2 lazy job, NIT-4 "detik" | AE2 | android | DONE (in the AE2 commit) |
 | AE2c | Third fix round (Q147): shortcut only on a confirmed subscription (removes the class), join on restart, release on timeout, tests; PM gate + mutation + focused deep re-review | AE2b | android | DONE — PM gate GREEN 1529; M5/M6 KILLED; re-review APPROVED-WITH-FINDINGS, race probe 0/400 (was 74/400) |
-| AE2d | Watcher refusal must not drop a confirmed subscription (AE2c review MINOR-1: sudo/secret prompts hidden, no notification) + `ownClaim = false` in the shortcut branch (NIT-1) | AE2c | android | TODO (next, small; lost-prompt class = fix now) |
-| AE3 | New error-page style for all three pages per the picked option; design.md §5 rewritten (Q141) | AE1 pick, AE2 | android | TODO |
+| AE2d | Watcher refusal must not drop a confirmed subscription (AE2c review MINOR-1: sudo/secret prompts hidden, no notification) + `ownClaim = false` in the shortcut branch (NIT-1) | AE2c | android | CHANGES-REQUIRED (review MAJOR-1: Hermes answers resumes in arrival order, so the watcher's refusal comes FIRST and the guard misses it; fix = chat re-claims before `subscribed`) -> AE2e |
+| AE2e | AE2d fix round: chat takes the claim before `resumed.subscribed` (`ChatFeed.kt:160`), test with the refusal answered first, NIT-1 KDoc, NIT-2 assertFalse | AE2d | android | IN PROGRESS |
+| AE3 | New error-page style B for ALL error pages (4 list + 4 chat causes), LinkPath + shared layout, design.md §5/§7, AED2/AED3 (Q141, Q145, P2) | AE1 pick, AE2 | android | DONE — PM gate GREEN 1549; M8 KILLED; review PASS (0 blocker/major) |
+| AE3b | AE3 review minors: stack on system × app text size, spacing per board, status word at tile bottom, body size decision, bar without end dot; NITs: remember tiles, busy tile colours, cue clock icon, ID "Segera mencoba lagi" | AE3 | android | IN PROGRESS |
 | AE4 | Device check: busy chat on cachyos-asus-1 shows the busy page and opens by itself when the Desktop is done | AE3 | device | TODO |
 
 ## Deferred review findings
