@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aristotle: error pages, options board (AE1)</title>
+<style>
+/*@FONTS@*/
+/*@BASECSS@*/
+</style>
+</head>
+<body data-theme="both" data-lang="en">
+
+<div class="tweaks" role="toolbar" aria-label="Tweaks">
+  <b>Tweaks</b>
+  <div class="seg" role="group" aria-label="Language"><span>Language</span><div class="opts">
+    <button data-set="lang" data-v="en" aria-pressed="true">English</button><button data-set="lang" data-v="id" aria-pressed="false">Indonesia</button></div></div>
+  <div class="seg" role="group" aria-label="Theme"><span>Theme</span><div class="opts">
+    <button data-set="theme" data-v="light" aria-pressed="false">Light</button><button data-set="theme" data-v="dark" aria-pressed="false">Dark</button><button data-set="theme" data-v="both" aria-pressed="true">Both</button></div></div>
+  <div class="seg" role="group" aria-label="Option"><span>Show</span><div class="opts">
+    <button data-set="show" data-v="all" aria-pressed="true">All three</button><button data-set="show" data-v="a" aria-pressed="false">A</button><button data-set="show" data-v="b" aria-pressed="false">B</button><button data-set="show" data-v="c" aria-pressed="false">C</button></div></div>
+</div>
+
+<div class="intro">
+  <h1>Error pages: three directions</h1>
+  <p>Seven states, each drawn in every option: four that replace the chat list (top bar stays), three inside the chat (chat top bar stays). All options replace <code>docs/design.md</code> §5 "Connection pages" and use only palette A, the three type families and the Soft shapes. No new colour, no gradient, no blur. Nothing in the app has changed.</p>
+  <p>Surface: <b>Operate</b>. The user is blocked on one thing and has one action, so every option puts the cause first, the single action in the thumb zone, and the technical detail last. The retry countdown (4503 every 10 s, busy chat every 15 s) is the only live element: one tabular line and a thin determinate bar in <code>tertiary</code> (live work, design.md §1), no looping animation.</p>
+  <p>Click "Details" in A to expand it. Switch language and theme above. Notes, strings and Compose mapping: <code>docs/design/chat-errors/notes.md</code>.</p>
+</div>
+
+<div id="board"></div>
+
+<script>
+const ICONS=/*@ICONS@*/{};
+const ic=(n,c='')=>`<svg class="ms ${c}" viewBox="0 -960 960 960" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const PC='cachyos-asus-1';
+
+/* ---------- copy: EN + ID ---------- */
+const COPY={
+ en:{
+  detailsLabel:'Details', next:'Next try', pc:'PC', phone:'Phone', server:'Server', hermes:'Hermes', chat:'Chat',
+  cue:(n)=>`Trying again in ${n} s`, inSec:(n)=>`in ${n} s`,
+  hermesDown:{title:"Hermes isn't running",body:`aristotle-server on ${PC} answered, but Hermes isn't running there. Start Hermes on that PC. Aristotle reconnects by itself.`,action:'Retry now',details:'close 4503 · hermes_not_running'},
+  hermesUpdated:{title:'Hermes was updated',body:`Hermes on ${PC} now uses a newer protocol than this aristotle-server knows, so the server stopped relaying. Update aristotle-server on that PC, then check again.`,action:'Check again',details:'close 4505 · hermes_protocol_unsupported'},
+  certChanged:{title:"The PC's certificate changed",body:`${PC} answered with a different certificate from the one you confirmed when pairing. If you deleted aristotle-server's key, pair again. If you didn't, another device may be answering at this address.`,action:'Pair again',details:`${PC} certificate differs from the paired one`},
+  listFailed:{title:"Can't load your chats",body:`Hermes on ${PC} answered, but the chat list didn't load. Retry. If it keeps failing, check Hermes on that PC.`,action:'Retry',details:'session.list failed: 5000'},
+  busy:{title:'This chat is busy',body:`This chat is busy in the Hermes Desktop on ${PC}. Once it's free there, Aristotle opens it by itself.`,action:'Retry now',details:'session.resume failed: 4001 runtime_coordination_required'},
+  notFound:{title:'Chat not found',body:`Hermes on ${PC} has no chat with this id. It may have been deleted on the PC.`,action:'Back to chats',details:'session.resume failed: 4007 session not found'},
+  unknown:{title:"Can't open this chat",body:`Hermes answered, but the chat didn't load. Retry. If it keeps failing, check the chat in Hermes on ${PC}.`,action:'Retry',details:'session.resume failed: 4001 invalid_params'},
+  nodes:{
+   hermesDown:['Connected','Answered','Not running'],
+   hermesUpdated:['Connected','Stopped relaying','Updated'],
+   certChanged:['Refused','Certificate changed','Not reached'],
+   listFailed:['Connected','Answered','List failed'],
+   busy:['Connected','Answered','Busy in Desktop'],
+   notFound:['Connected','Answered','Not found'],
+   unknown:['Connected','Answered',"Didn't load"]},
+  chatTitle:'Backup plan for the NAS', profile:'pm', wordmark:'Aristotle'
+ },
+ id:{
+  detailsLabel:'Detail', next:'Coba lagi', pc:'PC', phone:'Ponsel', server:'Server', hermes:'Hermes', chat:'Chat',
+  cue:(n)=>`Mencoba lagi dalam ${n} detik`, inSec:(n)=>`dalam ${n} detik`,
+  hermesDown:{title:'Hermes tidak berjalan',body:`aristotle-server di ${PC} menjawab, tetapi Hermes tidak berjalan di sana. Jalankan Hermes di PC itu. Aristotle akan tersambung lagi sendiri.`,action:'Coba sekarang',details:'close 4503 · hermes_not_running'},
+  hermesUpdated:{title:'Hermes diperbarui',body:`Hermes di ${PC} sekarang memakai protokol yang lebih baru daripada yang dikenal aristotle-server ini, jadi server berhenti meneruskan. Perbarui aristotle-server di PC itu, lalu periksa lagi.`,action:'Periksa lagi',details:'close 4505 · hermes_protocol_unsupported'},
+  certChanged:{title:'Sertifikat PC berubah',body:`${PC} menjawab dengan sertifikat yang berbeda dari yang Anda cocokkan saat penyandingan. Jika Anda menghapus kunci aristotle-server, sandingkan lagi. Jika tidak, mungkin perangkat lain yang menjawab di alamat ini.`,action:'Sandingkan lagi',details:`${PC} certificate differs from the paired one`},
+  listFailed:{title:'Daftar chat tidak bisa dimuat',body:`Hermes di ${PC} menjawab, tetapi daftar chat gagal dimuat. Coba lagi. Jika terus gagal, periksa Hermes di PC itu.`,action:'Coba lagi',details:'session.list failed: 5000'},
+  busy:{title:'Chat ini sedang sibuk',body:`Chat ini sedang sibuk di Hermes Desktop pada ${PC}. Begitu bebas di sana, Aristotle membukanya sendiri.`,action:'Coba sekarang',details:'session.resume failed: 4001 runtime_coordination_required'},
+  notFound:{title:'Chat tidak ditemukan',body:`Hermes di ${PC} tidak punya chat dengan id ini. Mungkin sudah dihapus di PC.`,action:'Kembali ke daftar chat',details:'session.resume failed: 4007 session not found'},
+  unknown:{title:'Chat tidak bisa dibuka',body:`Hermes menjawab, tetapi chat gagal dimuat. Coba lagi. Jika terus gagal, periksa chat ini di Hermes pada ${PC}.`,action:'Coba lagi',details:'session.resume failed: 4001 invalid_params'},
+  nodes:{
+   hermesDown:['Tersambung','Menjawab','Tidak berjalan'],
+   hermesUpdated:['Tersambung','Berhenti','Diperbarui'],
+   certChanged:['Menolak','Sertifikat berubah','Belum sampai'],
+   listFailed:['Tersambung','Menjawab','Daftar gagal'],
+   busy:['Tersambung','Menjawab','Sibuk di Desktop'],
+   notFound:['Tersambung','Menjawab','Tidak ditemukan'],
+   unknown:['Tersambung','Menjawab','Gagal dimuat']},
+  chatTitle:'Rencana backup untuk NAS', profile:'pm', wordmark:'Aristotle'
+ }
+};
+
+/* kind: list = replaces the session list; chat = inside the chat screen. cue = {seconds shown, interval}. */
+const STATES=[
+ {k:'hermesDown',kind:'list',n:'1',label:'Hermes isn\'t running (4503)',cue:[7,10],tonal:false,
+  nodeCls:['ok','ok','bad'],links:['','cut'],names:['phone','server','hermes']},
+ {k:'hermesUpdated',kind:'list',n:'2',label:'Hermes was updated (4505)',tonal:true,
+  nodeCls:['ok','bad','ok'],links:['','cut'],names:['phone','server','hermes']},
+ {k:'certChanged',kind:'list',n:'3',label:'PC certificate changed',
+  nodeCls:['ok','bad','off'],links:['cut','cut'],names:['phone','server','hermes']},
+ {k:'listFailed',kind:'list',n:'4',label:'Chat list failed to load',
+  nodeCls:['ok','ok','bad'],links:['',''],names:['phone','server','hermes']},
+ {k:'busy',kind:'chat',n:'5',label:'Busy elsewhere (runtime_coordination_required)',cue:[12,15],
+  nodeCls:['ok','ok','wait'],links:['','cut'],names:['phone','hermes','chat']},
+ {k:'notFound',kind:'chat',n:'6',label:'Chat not found (not_found / 4007)',
+  nodeCls:['ok','ok','bad'],links:['',''],names:['phone','hermes','chat']},
+ {k:'unknown',kind:'chat',n:'7',label:'Unknown failure',
+  nodeCls:['ok','ok','bad'],links:['',''],names:['phone','hermes','chat']},
+];
+
+/* ---------- shared pieces ---------- */
+function statusbar(){return `<div class="statusbar"><span>9:41</span><span class="si">${ic('wifi','s16')}${ic('signal_cellular_alt','s16')}${ic('battery_5_bar','s16')}</span></div>`}
+function topbar(s,L){
+  if(s.kind==='list') return `<div class="topbar"><span class="wordmark">${L.wordmark}</span><span class="chip">${L.profile}</span><span class="icbtn">${ic('settings')}</span></div>`;
+  return `<div class="topbar"><span class="icbtn" style="color:var(--on-surface)">${ic('arrow_back')}</span><div class="tt"><div class="ttl ell">${L.chatTitle}</div><div class="subline">${L.profile} · ${PC}</div></div><span class="icbtn">${ic('more_vert')}</span></div>`;
+}
+function cue(s,L,withBar=true){
+  if(!s.cue) return '';
+  const [n,iv]=s.cue, pct=Math.round((iv-n)/iv*100);
+  return `<div class="cue"><div class="t num">${ic('schedule','s18')}<span>${L.cue(n)}</span></div>${withBar?`<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${iv}" aria-valuenow="${iv-n}"><i style="width:${pct}%"></i></div>`:''}</div>`;
+}
+function button(s,L,cls=''){
+  return `<div class="hit"><span class="btn ${s.tonal?'tonal':'filled'} full ${cls}" role="button" tabindex="0">${L[s.k].action}</span></div>`;
+}
+
+/* ---------- options ---------- */
+const OPTIONS={
+ a:{name:'A. Margin note',
+  why:'Same left-aligned page the app has now, typeset properly and re-arranged: title and cause at the top, the action pinned full-width in the thumb zone, the technical detail behind a "Details" row.',
+  tradeoff:'Trade-off: cheapest to build and the calmest, but it is still text on parchment. It fixes "plain" with hierarchy and spacing only; an unhappy user may still call it plain.',
+  replaces:'Replaces: the "Connection pages" paragraph (headline, paragraph, mono Details block, button inline) with a pinned bottom action and collapsed Details.',
+  body(s,L,open){
+   return `<div class="a"><div class="scroll pg"><h1 class="headline-s" role="heading">${L[s.k].title}</h1><p class="body-l muted">${L[s.k].body}</p>${cue(s,L)}
+     <div class="${open?'opened':''}" data-disc><button class="disc" aria-expanded="${open}">${L.detailsLabel}${ic('expand_more','s20')}</button><div class="dblock"><div class="dmono">${L[s.k].details}</div></div></div></div>
+     <div class="zone">${button(s,L)}</div></div>`;
+  }},
+ b:{name:'B. Link path',
+  why:'A three-node strip (phone, server, Hermes or chat) shows where the link stops, so the cause is seen before it is read; the headline, one paragraph, the countdown and the action follow. The action stays pinned in the thumb zone.',
+  tradeoff:'Trade-off: the most distinctive and the most explanatory, but it needs one small custom composable (3 tonal tiles + 2 connectors) and 3 short status words per state in both languages. It adds the only new component in the set.',
+  replaces:'Replaces: the whole "Connection pages" paragraph. Adds an exception to design.md §7 "no icon above state-page headlines": the strip is product information (which link failed), not decoration; icons sit inside the tiles, 16 dp, next to a status word.',
+  body(s,L){
+   const nm={phone:L.phone,server:L.server,hermes:L.hermes,chat:L.chat};
+   const st=L.nodes[s.k];
+   const icon=(c)=>c==='bad'?ic('close','s16'):c==='wait'?ic('schedule','s16'):'';
+   const node=(i)=>`<div class="node ${s.nodeCls[i]==='ok'?'':s.nodeCls[i]}"><span class="nm">${nm[s.names[i]]}</span><span class="st">${icon(s.nodeCls[i])}<span>${st[i]}</span></span></div>`;
+   return `<div class="b"><div class="scroll pg"><div class="path" role="img" aria-label="${nm[s.names[0]]}: ${st[0]}. ${nm[s.names[1]]}: ${st[1]}. ${nm[s.names[2]]}: ${st[2]}.">${node(0)}<span class="lk ${s.links[0]}"></span>${node(1)}<span class="lk ${s.links[1]}"></span>${node(2)}</div>
+     <h1 class="headline-s">${L[s.k].title}</h1><p class="body-m muted" style="font:400 15px/22px var(--f-ui)">${L[s.k].body}</p>${cue(s,L)}
+     <div class="dmono">${L[s.k].details}</div></div>
+     <div class="zone">${button(s,L)}</div></div>`;
+  }},
+ c:{name:'C. Bottom panel',
+  why:'The page splits in two: a quiet upper area holds only the title; a tonal panel rising from the bottom holds the cause, three labelled facts (PC, next try, details) and the action, all inside thumb reach.',
+  tradeoff:'Trade-off: the best fit for "details but secondary" because they are an ordinary labelled row, and the action is lowest. The panel looks like a bottom sheet but is not dismissible; the upper third is deliberately empty, which some will read as unfinished.',
+  replaces:'Replaces: the "Connection pages" paragraph. Reuses the sheet corner (extraLarge) and surfaceContainerLow from §3/§4, but not as a modal.',
+  body(s,L){
+   const rows=[`<div class="f"><dt>${L.pc}</dt><dd>${PC}</dd></div>`];
+   if(s.cue) rows.push(`<div class="f"><dt>${L.next}</dt><dd class="num">${L.inSec(s.cue[0])}</dd></div>`);
+   rows.push(`<div class="f"><dt>${L.detailsLabel}</dt><dd class="mono">${L[s.k].details}</dd></div>`);
+   const bar=s.cue?`<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${s.cue[1]}" aria-valuenow="${s.cue[1]-s.cue[0]}"><i style="width:${Math.round((s.cue[1]-s.cue[0])/s.cue[1]*100)}%"></i></div>`:'';
+   return `<div class="c"><div class="pg" style="flex:1;min-height:0;display:flex;flex-direction:column"><div class="head"><h1 class="headline-s">${L[s.k].title}</h1></div>
+     <div class="panel"><p class="body-l muted">${L[s.k].body}</p>
+     <dl class="facts">${rows.join('')}</dl>${bar?`<div style="margin-top:0">${bar}</div>`:''}
+     <div class="zone">${button(s,L)}</div></div></div></div>`;
+  }}
+};
+
+/* ---------- render ---------- */
+const board=document.getElementById('board');
+function phone(opt,s,mode,lang){
+  const L=COPY[lang];
+  const open=(opt==='a'&&s.k==='unknown');
+  return `<figure class="shot" data-mode="${mode}"><div class="phone" data-mode="${mode}"><div class="screen">${statusbar()}<div class="app">${topbar(s,L)}${OPTIONS[opt].body(s,L,open)}</div><div class="navbar"><i></i></div></div></div>
+   <figcaption><b>${s.n}. ${s.label}</b>${mode}</figcaption></figure>`;
+}
+function render(){
+  const lang=document.body.dataset.lang;
+  let h='';
+  for(const [key,o] of Object.entries(OPTIONS)){
+    h+=`<section class="opt" id="opt-${key}" data-opt="${key}"><h2>${o.name}${key==='b'?' (recommended)':''}</h2><p class="why">${o.why}</p><p class="meta">${o.tradeoff}<br>${o.replaces}</p>`;
+    h+=`<h3>Replace the chat list (top bar stays)</h3><div class="row" id="${key}-list">`;
+    for(const mode of ['light','dark']) for(const s of STATES.filter(x=>x.kind==='list')) h+=phone(key,s,mode,lang);
+    h+=`</div><h3>Inside the chat (chat top bar stays)</h3><div class="row" id="${key}-chat">`;
+    for(const mode of ['light','dark']) for(const s of STATES.filter(x=>x.kind==='chat')) h+=phone(key,s,mode,lang);
+    h+=`</div></section>`;
+  }
+  board.innerHTML=h;
+  applyShow();
+}
+function applyShow(){
+  const v=document.body.dataset.show||'all';
+  document.querySelectorAll('.opt').forEach(e=>{e.style.display=(v==='all'||e.dataset.opt===v)?'':'none'});
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-set]');
+  if(b){
+    document.body.dataset[b.dataset.set]=b.dataset.v;
+    b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+    if(b.dataset.set==='lang'){document.documentElement.lang=b.dataset.v;render();}
+    if(b.dataset.set==='show')applyShow();
+    return;
+  }
+  const d=e.target.closest('.disc');
+  if(d){const p=d.parentElement;p.classList.toggle('opened');d.setAttribute('aria-expanded',p.classList.contains('opened'));}
+});
+render();
+</script>
+</body>
+</html>

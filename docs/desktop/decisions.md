@@ -28,3 +28,4 @@
 - 2026-11-18 User "continue" = go (pause lifted). DS3w worker had died mid-gate (no report; fmt + clippy failures) -> continuation
   worker dispatched. DSI finished; user approved the icons from the preview sheet ("icons okau"). DSI commits after DS3w because
   both touch `desktop/Cargo.toml`/`Cargo.lock`; the DS3w review covers DSI too.
+- 2026-12-01 User: release 2.3.0 also waits for the chat-errors tickets (docs/chat-errors, Q142). Run the 2.3.0 steps of the resume point after AE2/AE3 commit.
