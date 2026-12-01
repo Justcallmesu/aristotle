@@ -13,7 +13,7 @@ with `GATE_ONLY=android`.
 | AE2e | AE2d fix round: chat takes the claim before `resumed.subscribed` (`ChatFeed.kt:160`), test with the refusal answered first, NIT-1 KDoc, NIT-2 assertFalse | AE2d | android | DONE — PM gate GREEN; race test 0/20 (+ reviewer 0/200); M9 KILLED; review APPROVE |
 | AE3 | New error-page style B for ALL error pages (4 list + 4 chat causes), LinkPath + shared layout, design.md §5/§7, AED2/AED3 (Q141, Q145, P2) | AE1 pick, AE2 | android | DONE — PM gate GREEN 1549; M8 KILLED; review PASS (0 blocker/major) |
 | AE3b | AE3 review minors: stack on system × app text size, spacing per board, status word at tile bottom, body size decision, bar without end dot; NITs: remember tiles, busy tile colours, cue clock icon, ID "Segera mencoba lagi" | AE3 | android | DONE — PM gate GREEN; M10 KILLED; review PASS (3 NIT) |
-| AE4 | Device check: busy chat on cachyos-asus-1 shows the busy page and opens by itself when the Desktop is done | AE3 | device | TODO |
+| AE4 | Device check: busy chat on cachyos-asus-1 shows the busy page and opens by itself when the Desktop is done | AE3 | device | WAITING FOR USER (2.3.0 installed on both PCs 2026-12-01; phone updates from asus via Settings › About) |
 
 ## Deferred review findings
 | Id | Finding | Target | Status |

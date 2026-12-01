@@ -165,3 +165,11 @@ states, `id` strings present for every `en` key; screenshots light + dark in the
   Stop/Restart without a false notice, D7/grant notices, close window = exit, Indonesian, log out/in = one tray (M3). Then the
   user installs on cachyos-asus-1.
 - Release decisions: version 2.3.0 and "the PM runs the installer here" = user 2026-11-19 ("sure install it").
+
+## Released 2.3.0 (2026-12-01)
+- User go 2026-12-01 (with the chat-errors tickets, `docs/chat-errors/`). Bump + CHANGELOG `5fae706`; `scripts/release.sh --tag 2.3.0`
+  GREEN (full + desktop gate, signer pinned, versions checked); local tag `v2.3.0` (tags are not pushed, as before).
+- Installed here (little-boy) and on cachyos-asus-1 over ssh with `install.sh --no-pair --no-firewall` and the plasmashell
+  session variables: server 2.3.0 active, Hermes reachable, tray started on both. asus serves app 2.3.0 (20300) to the phone.
+- Waiting for the user: the live checks above (tray, window, QR, Stop/Restart, notices, Indonesian, one tray after log out/in)
+  on either PC, and chat-errors AE4 on the phone.
