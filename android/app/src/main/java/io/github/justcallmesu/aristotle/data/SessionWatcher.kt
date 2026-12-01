@@ -192,14 +192,16 @@ class SessionWatcher(
 
         /**
          * False when the link closed. Claimed before the call, so a resume in flight (here or in the chat) is
-         * never doubled. A refusal leaves the session for the next pass; a timeout may have subscribed, so it counts.
+         * never doubled. A refusal leaves the session for the next pass unless Hermes confirmed a subscription (the
+         * chat's resume, answered first): then claim and id stay. A timeout may have subscribed, so it counts.
          */
         private suspend fun resume(id: String): Boolean {
             if (!resumed.claim(generation, id, profile)) return true
             val result = try {
                 calls.call("session.resume", buildJsonObject { put("session_id", id); put("omit_messages", true) })
             } catch (e: RpcException) {
-                if (e.linkClosed || e.error != null) resumed.release(generation, id, profile)
+                // A refusal never detaches: a subscription Hermes confirmed (the chat's resume) stays, with its id.
+                if ((e.linkClosed || e.error != null) && !resumed.isSubscribed(generation, id, profile)) resumed.release(generation, id, profile)
                 return !e.linkClosed
             }
             val snapshot = result as? JsonObject ?: return true

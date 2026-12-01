@@ -136,6 +136,7 @@ class ChatFeed(
             try {
                 val caughtUp = if (rebuild || !current.loaded) null else catchUp(current.chat)
                 if (caughtUp != null && resumed.isSubscribed(generation, sessionId, profile)) {
+                    ownClaim = false // confirmed under this claim: it stays, with the id
                     publish(current.copy(chat = caughtUp, problem = null, confirmedGeneration = generation))
                     return true
                 }
@@ -155,6 +156,10 @@ class ChatFeed(
                     // The rebuild gives back this call's claim (never another holder's) and takes its own.
                     return subscribe(generation, rebuild = true, releaseFirst = fresh)
                 }
+                // Hermes answers a socket's resumes in arrival order, so the watcher's refusal (sent first) can have released
+                // the claim before this accepted answer arrives: take it again if free, else the id has nowhere to go and
+                // the chat's sudo/secret prompts stay hidden. Already held (by the watcher or this call) is fine.
+                resumed.claim(generation, sessionId, profile)
                 // An older Hermes gives no id: nothing is recorded, and the next attempt resumes again.
                 resumed.subscribed(generation, sessionId, profile, snapshot.text("subscription_id"))
                 publish(ChatFeedState(ChatReducer.fromSnapshot(sessionId, snapshot, caughtUp ?: current.chat), loaded = true, confirmedGeneration = generation))

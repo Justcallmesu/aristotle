@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -384,5 +385,44 @@ class SessionWatcherTest {
         assertTrue(SessionAlert.Unwatched("c") !in alerts)
         assertEquals(setOf("c"), resumed.snapshot(1))
         assertEquals(setOf("b"), resumed.snapshot(1, "pm"))
+    }
+
+    private fun refusal() = RpcException(RpcError(4004, "not found"), "session.resume failed: 4004")
+
+    // AE2c review MINOR-1: the chat's own resume was answered (Hermes confirmed a subscription) while the watcher's was
+    // out; the watcher's refusal must not drop it, or the chat's sudo/secret requests are hidden.
+    @Test
+    fun aWatcherRefusalKeepsASubscriptionTheChatsResumeConfirmed() {
+        val resumed = ResumedSessions()
+        val link = FakeLink { call ->
+            if (call.method == "session.list") {
+                list("a" to true)
+            } else {
+                resumed.subscribed(1, "a", null, "sub-chat") // the chat's resume, answered first
+                throw refusal()
+            }
+        }
+        run(link, resumed) {
+            link.state.value = LinkState.Online(endpoint, 1)
+            waitUntil { link.resumed() == listOf("a") }
+            delay(100)
+        }
+        assertEquals(listOf("a"), link.resumed())
+        assertTrue(resumed.requestFor(1, "a"))
+        assertTrue(resumed.isSubscribed(1, "a"))
+        assertEquals(setOf("a"), resumed.snapshot(1))
+    }
+
+    @Test
+    fun aWatcherRefusalWithNoConfirmedSubscriptionStillReleasesTheClaim() {
+        val resumed = ResumedSessions()
+        val link = FakeLink { call -> if (call.method == "session.list") list("a" to true) else throw refusal() }
+        run(link, resumed) {
+            link.state.value = LinkState.Online(endpoint, 1)
+            waitUntil { link.resumed() == listOf("a") }
+            delay(100)
+        }
+        assertEquals(emptySet<String>(), resumed.snapshot(1))
+        assertFalse(resumed.requestFor(1, "a"))
     }
 }

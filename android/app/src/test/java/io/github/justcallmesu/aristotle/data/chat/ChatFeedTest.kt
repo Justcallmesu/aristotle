@@ -359,6 +359,30 @@ class ChatFeedTest {
         assertEquals(setOf(session), resumed.snapshot(1))
     }
 
+    // AE2c review NIT-1: the shortcut taken on this call's OWN fresh claim (another party's resume answered under it
+    // during the catch-up) keeps that claim and the confirmed id.
+    @Test
+    fun theShortcutOnTheCallsOwnFreshClaimKeepsTheClaimAndTheSubscription() {
+        val resumed = ResumedSessions()
+        val link = FakeLink { call ->
+            assertEquals("session.events.since", call.method)
+            resumed.subscribed(3, session, null, "sub-other")
+            oneMissedDelta
+        }
+        val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = ChatLoadProblem.Unknown("timed out"))
+        link.state.value = LinkState.Online(endpoint, 3)
+        runBlocking {
+            val job = launch { ChatFeed(link, resumed, session).states(from).collect {} }
+            withTimeout(10_000) { waitUntil { link.calls.isNotEmpty() } }
+            delay(100)
+            job.cancelAndJoin()
+        }
+        assertEquals(listOf("session.events.since"), link.methods())
+        assertEquals(setOf(session), resumed.snapshot(3))
+        assertTrue(resumed.isSubscribed(3, session))
+        assertTrue(resumed.requestFor(3, session))
+    }
+
     @Test
     fun aTruncatedCatchUpRebuildsFromTheFullSnapshot() {
         val link = FakeLink { call ->
