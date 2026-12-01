@@ -1,0 +1,26 @@
+== gate
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M3: cancelled attempt keeps its claim
+pattern count 1
+ChatFeedTest > aCancelledResumeLeavesNoClaimSoTheNextAttemptResumesAgain FAILED
+    java.lang.AssertionError at ChatFeedTest.kt:278
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 44s
+KILLED: tests failed (exit 1); restored sha256 match
+M3 exit 0
+== M4: the watcher's claim is released too
+pattern count 1
+ChatFeedTest > aCancelledAttemptLeavesTheWatchersClaimAlone FAILED
+    java.lang.AssertionError at ChatFeedTest.kt:296
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 27s
+KILLED: tests failed (exit 1); restored sha256 match
+M4 exit 0
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/ChatFeed.kt: OK

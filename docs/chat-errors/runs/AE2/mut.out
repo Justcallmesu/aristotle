@@ -1,0 +1,25 @@
+== M1: retry runs while not visible
+ChatBusyRetryTest > theRuleNeedsVisibleBusyAndOnline FAILED
+    java.lang.AssertionError at ChatBusyRetryTest.kt:175
+ChatBusyRetryTest > onStopStopsItAndOnStartCountsFromTheFullIntervalAgain FAILED
+    java.lang.AssertionError at ChatBusyRetryTest.kt:119
+ChatViewModelBusyRetryTest > onStopEndsTheRetriesAndOnStartBringsThemBack FAILED
+ChatViewModelBusyRetryTest > leavingTheScreenEndsTheRetries FAILED
+ChatViewModelBusyRetryTest > aBusyRefusalShowsTheCauseAndNothingRetriesUntilTheChatIsOnScreen FAILED
+    java.lang.AssertionError at ChatViewModelBusyRetryTest.kt:84
+KILLED: tests failed (exit 1); restored sha256 match
+M1 exit 0
+== M2: busy reason maps to Unknown
+ChatFeedTest > aResumeRefusedAsBusyInAnotherRuntimePublishesThatCauseWithTheRawDetails FAILED
+    java.lang.AssertionError at Assert.java:89
+        Caused by: java.lang.AssertionError at ChatFeedTest.kt:72
+ChatLoadProblemTest > busyInAnotherRuntimeIsKeyedOnTheReason FAILED
+    java.lang.AssertionError at ChatLoadProblemTest.kt:20
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 51s
+KILLED: tests failed (exit 1); restored sha256 match
+M2 exit 0
+5e7138ebd772032efd38c41945443ae98aca2deb4014c9a8e8a726a4bff66bc8  android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/BusyRetry.kt
+0fbbc7f2272288f517714d82bc06d889fad1ae8bbb9b08ae3b8657bd14834e61  android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/ChatLoadProblem.kt
+android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/BusyRetry.kt:0
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/ChatLoadProblem.kt:0

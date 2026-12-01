@@ -44,6 +44,14 @@ class ResumedSessions {
     }
 
     /**
+     * Hermes confirmed [id] of [profile] subscribed on socket [generation]: a resume there answered with a
+     * `subscription_id`. A claim alone is not that (its resume may still be out, or have timed out).
+     */
+    @Synchronized
+    fun isSubscribed(generation: Long, id: String, profile: String? = null): Boolean =
+        this.generation == generation && Ref(profile, id) in subscriptions
+
+    /**
      * Whether a frame naming session [id] that arrived on socket [generation] is [profile]'s. A Hermes -> client
      * request carries only the session id (`gateway/session_server_requests.py:175`), and an event names no profile
      * either; Hermes writes both only to the sockets attached to that profile's session. So it is [profile]'s exactly

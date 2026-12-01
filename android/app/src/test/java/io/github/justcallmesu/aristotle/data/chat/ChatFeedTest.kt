@@ -11,6 +11,8 @@ import io.github.justcallmesu.aristotle.data.RpcException
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -217,7 +220,7 @@ class ChatFeedTest {
     @Test
     fun aRetryFromALoadedChatCatchesUpInsteadOfReloading() {
         val link = FakeLink { call -> if (call.method == "session.events.since") oneMissedDelta else omittedSnapshot }
-        val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = "session.resume timed out")
+        val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = ChatLoadProblem.Unknown("session.resume timed out"))
         runBlocking {
             val seen = MutableStateFlow<ChatFeedState?>(null)
             val job = launch { ChatFeed(link, ResumedSessions(), session).states(from).collect { seen.value = it } }
@@ -239,11 +242,121 @@ class ChatFeedTest {
             link.state.value = LinkState.Online(endpoint, 1)
             waitUntil { seen.value?.loaded == true }
             assertTrue(resumed.claim(2, session)) // the watcher, on the next socket
+            resumed.subscribed(2, session, null, "sub-w") // and Hermes answered its resume
             link.state.value = LinkState.Online(endpoint, 2)
             waitUntil { seen.value?.chat?.items?.size == 2 }
             delay(50)
         }
         assertEquals(listOf("session.resume", "session.events.since"), link.methods())
+    }
+
+    // AE2 review MAJOR-1: a retry cancelled the attempt while its resume was out. The claim that attempt took goes
+    // with it, so the next attempt on the same socket resumes for real instead of reading the claim as a subscription.
+    @Test
+    fun aCancelledResumeLeavesNoClaimSoTheNextAttemptResumesAgain() {
+        val resumed = ResumedSessions()
+        var resumes = 0
+        val link = FakeLink { call ->
+            when {
+                call.method == "session.events.since" -> oneMissedDelta
+                resumes++ == 0 -> awaitCancellation()
+                else -> omittedSnapshot
+            }
+        }
+        val busy = ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required")
+        val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = busy)
+        link.state.value = LinkState.Online(endpoint, 3)
+        val seen = MutableStateFlow<ChatFeedState?>(null)
+        runBlocking {
+            val feed = ChatFeed(link, resumed, session)
+            val first = launch { feed.states(from).collect { seen.value = it } }
+            withTimeout(10_000) { waitUntil { link.calls.size == 2 } }
+            first.cancelAndJoin()
+            val second = launch { feed.states(from).collect { seen.value = it } }
+            withTimeout(10_000) { waitUntil { seen.value != null } }
+            second.cancel()
+        }
+        assertEquals(listOf("session.events.since", "session.resume", "session.events.since", "session.resume"), link.methods())
+        assertNull(seen.value!!.problem)
+        assertEquals(3L, seen.value!!.confirmedGeneration)
+    }
+
+    // AE2b review MINOR-1 (AED4): a resume that timed out (no error body, link up) may never have subscribed, so it
+    // gives its claim back too, and a Retry on the loaded chat resumes for real instead of only catching up.
+    @Test
+    fun aTimedOutResumeLeavesNoClaimSoARetryOnTheLoadedChatResumesAgain() {
+        val resumed = ResumedSessions()
+        var resumes = 0
+        val link = FakeLink { call ->
+            when {
+                call.method == "session.events.since" -> oneMissedDelta
+                resumes++ == 0 -> throw RpcException(null, "session.resume: no answer in 15 s")
+                else -> omittedSnapshot
+            }
+        }
+        val busy = ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required")
+        val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = busy)
+        link.state.value = LinkState.Online(endpoint, 3)
+        val seen = MutableStateFlow<ChatFeedState?>(null)
+        runBlocking {
+            val feed = ChatFeed(link, resumed, session)
+            val first = launch { feed.states(from).collect { seen.value = it } }
+            withTimeout(10_000) { waitUntil { seen.value?.problem is ChatLoadProblem.Unknown } }
+            assertEquals(emptySet<String>(), resumed.snapshot(3))
+            first.cancelAndJoin()
+            val retry = seen.value!!
+            val second = launch { feed.states(retry).collect { seen.value = it } }
+            withTimeout(10_000) { waitUntil { seen.value?.problem == null } }
+            second.cancel()
+        }
+        assertEquals(listOf("session.events.since", "session.resume", "session.events.since", "session.resume"), link.methods())
+        assertEquals(3L, seen.value!!.confirmedGeneration)
+    }
+
+    // AE2b review MINOR-2: the watcher has claimed the session but its resume has not answered yet. That claim is no
+    // subscription: the loaded chat resumes for real and leaves the watcher's claim alone. Once Hermes confirmed the
+    // watcher's subscription, a Retry on the same socket only catches up.
+    @Test
+    fun aWatcherClaimIsNoSubscriptionUntilHermesConfirmedIt() {
+        val resumed = ResumedSessions()
+        val link = FakeLink { call -> if (call.method == "session.events.since") oneMissedDelta else omittedSnapshot }
+        val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true)
+        link.state.value = LinkState.Online(endpoint, 2)
+        assertTrue(resumed.claim(2, session)) // the watcher, its resume still out
+        val seen = MutableStateFlow<ChatFeedState?>(null)
+        runBlocking {
+            val feed = ChatFeed(link, resumed, session)
+            val first = launch { feed.states(from).collect { seen.value = it } }
+            withTimeout(10_000) { waitUntil { seen.value?.confirmedGeneration == 2L } }
+            assertEquals(listOf("session.events.since", "session.resume"), link.methods())
+            assertEquals(json("""{"session_id":"s1","omit_messages":true}"""), link.calls[1].params)
+            first.cancelAndJoin()
+            assertEquals(setOf(session), resumed.snapshot(2)) // still the watcher's
+            resumed.subscribed(2, session, null, "sub-w") // the watcher's resume answered
+            seen.value = null
+            val second = launch { feed.states(from).collect { seen.value = it } }
+            withTimeout(10_000) { waitUntil { seen.value != null } }
+            second.cancel()
+        }
+        assertEquals(listOf("session.events.since", "session.resume", "session.events.since"), link.methods())
+        assertNull(seen.value!!.problem)
+        assertEquals(2L, seen.value!!.confirmedGeneration)
+    }
+
+    // The watcher's claim is not the chat's to give back: a cancelled chat attempt leaves it in place.
+    @Test
+    fun aCancelledAttemptLeavesTheWatchersClaimAlone() {
+        val resumed = ResumedSessions()
+        val link = FakeLink { awaitCancellation() }
+        link.state.value = LinkState.Online(endpoint, 1)
+        assertTrue(resumed.claim(1, session)) // the watcher resumed this session on this socket
+        runBlocking {
+            val job = launch { ChatFeed(link, resumed, session).states().collect {} }
+            withTimeout(10_000) { waitUntil { link.calls.isNotEmpty() } }
+            job.cancelAndJoin()
+        }
+        assertEquals(listOf("session.resume"), link.methods())
+        assertEquals(setOf(session), resumed.snapshot(1))
     }
 
     @Test
@@ -276,6 +389,28 @@ class ChatFeedTest {
             assertEquals(setOf(session), resumed.snapshot(1))
         }
         assertEquals(listOf("session.resume", "session.resume"), link.methods())
+    }
+
+    @Test
+    fun aResumeRefusedAsBusyInAnotherRuntimePublishesThatCauseWithTheRawDetails() {
+        val data = json("""{"reason":"runtime_coordination_required"}""") as JsonObject
+        val link = FakeLink { throw RpcException(RpcError(4001, "session.resume failed", data), "session.resume failed: 4001") }
+        run(link, ResumedSessions()) { seen ->
+            link.state.value = LinkState.Online(endpoint, 1)
+            waitUntil { seen.value?.problem != null }
+            assertEquals(ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required"), seen.value!!.problem)
+            assertFalse(seen.value!!.loaded)
+        }
+    }
+
+    @Test
+    fun aRefusedResumeWithoutAnErrorBodyPublishesUnknownWithTheMessage() {
+        val link = FakeLink { throw RpcException(null, "session.resume timed out") }
+        run(link, ResumedSessions()) { seen ->
+            link.state.value = LinkState.Online(endpoint, 1)
+            waitUntil { seen.value?.problem != null }
+            assertEquals(ChatLoadProblem.Unknown("session.resume timed out"), seen.value!!.problem)
+        }
     }
 
     @Test

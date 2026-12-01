@@ -27,7 +27,7 @@ import kotlinx.serialization.json.put
 data class ChatFeedState(
     val chat: ChatState,
     val loaded: Boolean = false,
-    val problem: String? = null,
+    val problem: ChatLoadProblem? = null,
     /** The relay socket (link generation) whose subscription last gave this chat a snapshot or catch-up (D38). */
     val confirmedGeneration: Long? = null,
 )
@@ -40,8 +40,8 @@ data class ChatFeedState(
  *   snapshot (protocol §4). If the watcher already subscribed the session on this socket, this read is a
  *   snapshot poll on the same attachment (Hermes reuses the subscription, `session_authority.py:359-371`).
  * - a later socket: `session.events.since` from the last applied `seq` when Hermes still has it (not
- *   `truncated`, no `snapshot_required`), then `session.resume {omit_messages}` only if nobody resumed it on the
- *   new socket yet; otherwise the full resume above.
+ *   `truncated`, no `snapshot_required`), then `session.resume {omit_messages}` unless Hermes already confirmed a
+ *   subscription of it on the new socket ([ResumedSessions.isSubscribed]); otherwise the full resume above.
  * Frames are queued the moment they arrive (they keep flowing during a call) and reduced where the flow is
  * collected; the caller runs it on a background dispatcher (protocol §12). The session is [profile]'s (null = the
  * launch profile): [link] is expected to route the calls there ([io.github.justcallmesu.aristotle.data.ProfileLink]),
@@ -118,33 +118,50 @@ class ChatFeed(
             }
         }
 
-        /** True once the session is subscribed on this socket; false when the link closed or Hermes refused. */
-        private suspend fun subscribe(generation: Long, rebuild: Boolean): Boolean {
-            if (rebuild) resumed.release(generation, sessionId, profile)
+        /**
+         * True once the session is subscribed on this socket; false when the link closed or Hermes refused.
+         * - A catch-up alone is enough only when Hermes confirmed a subscription on this socket. A claim somebody else
+         *   holds may still have its resume out (or lost it to a timeout), so the chat then resumes itself and leaves
+         *   that claim alone: Hermes keeps one subscription per socket (`session_authority.py:359-361`) and attaches the
+         *   socket's stream once (`tui_gateway/transport.py:168-175`).
+         * - A claim this call took goes back on any failure (refused, timed out, link closed) and when the call is
+         *   cancelled before the resume answered; otherwise the next attempt would take it for a subscription.
+         * [releaseFirst]: the current claim ends first (a replay gap, or this call's own claim before a rebuild).
+         */
+        private suspend fun subscribe(generation: Long, rebuild: Boolean, releaseFirst: Boolean = rebuild): Boolean {
+            if (releaseFirst) resumed.release(generation, sessionId, profile)
             val fresh = resumed.claim(generation, sessionId, profile)
-            val caughtUp = if (rebuild || !current.loaded) null else catchUp(current.chat)
-            if (caughtUp != null && !fresh) {
-                publish(current.copy(chat = caughtUp, problem = null, confirmedGeneration = generation)) // the watcher holds the subscription already
+            // This call's claim, still to give back unless its resume subscribed; another holder's is never released here.
+            var ownClaim = fresh
+            try {
+                val caughtUp = if (rebuild || !current.loaded) null else catchUp(current.chat)
+                if (caughtUp != null && resumed.isSubscribed(generation, sessionId, profile)) {
+                    publish(current.copy(chat = caughtUp, problem = null, confirmedGeneration = generation))
+                    return true
+                }
+                val params = buildJsonObject {
+                    put("session_id", sessionId)
+                    if (caughtUp != null) put("omit_messages", true)
+                }
+                val snapshot = try {
+                    link.call("session.resume", params) as? JsonObject ?: throw RpcException(null, "session.resume: unexpected result")
+                } catch (e: RpcException) {
+                    if (!e.linkClosed) publish(current.copy(problem = ChatLoadProblem.of(e)))
+                    return false
+                }
+                ownClaim = false
+                if (caughtUp != null && snapshot.text("replay_epoch").let { it != null && it != caughtUp.replayEpoch }) {
+                    // Hermes restarted its event log between the catch-up and the resume: only a full snapshot can tell.
+                    // The rebuild gives back this call's claim (never another holder's) and takes its own.
+                    return subscribe(generation, rebuild = true, releaseFirst = fresh)
+                }
+                // An older Hermes gives no id: nothing is recorded, and the next attempt resumes again.
+                resumed.subscribed(generation, sessionId, profile, snapshot.text("subscription_id"))
+                publish(ChatFeedState(ChatReducer.fromSnapshot(sessionId, snapshot, caughtUp ?: current.chat), loaded = true, confirmedGeneration = generation))
                 return true
+            } finally {
+                if (ownClaim) resumed.release(generation, sessionId, profile)
             }
-            val params = buildJsonObject {
-                put("session_id", sessionId)
-                if (caughtUp != null) put("omit_messages", true)
-            }
-            val snapshot = try {
-                link.call("session.resume", params) as? JsonObject ?: throw RpcException(null, "session.resume: unexpected result")
-            } catch (e: RpcException) {
-                if (fresh && (e.linkClosed || e.error != null)) resumed.release(generation, sessionId, profile)
-                if (!e.linkClosed) publish(current.copy(problem = e.message.orEmpty()))
-                return false
-            }
-            if (caughtUp != null && snapshot.text("replay_epoch").let { it != null && it != caughtUp.replayEpoch }) {
-                // Hermes restarted its event log between the catch-up and the resume: only a full snapshot can tell.
-                return subscribe(generation, rebuild = true)
-            }
-            resumed.subscribed(generation, sessionId, profile, snapshot.text("subscription_id"))
-            publish(ChatFeedState(ChatReducer.fromSnapshot(sessionId, snapshot, caughtUp ?: current.chat), loaded = true, confirmedGeneration = generation))
-            return true
         }
 
         /** The events missed while the link was down, or null when only a snapshot can tell (protocol §4). */

@@ -84,6 +84,22 @@ class ResumedSessionsTest {
         assertEquals(emptyList<Pair<String, String?>>(), resumed.leave(0, "pm")) // an older socket changes nothing
     }
 
+    // AE2c: a claim is no subscription; only a resume answer with a subscription id is, on that socket only.
+    @Test
+    fun aClaimedSessionIsSubscribedOnlyOnceHermesGaveItsSubscriptionId() {
+        val resumed = ResumedSessions()
+        resumed.claim(1, "a")
+        assertFalse(resumed.isSubscribed(1, "a"))
+        resumed.subscribed(1, "a", null, "")
+        assertFalse(resumed.isSubscribed(1, "a")) // an older Hermes without an id
+        resumed.subscribed(1, "a", null, "sub-a")
+        assertTrue(resumed.isSubscribed(1, "a"))
+        assertFalse(resumed.isSubscribed(1, "a", profile = "pm"))
+        assertFalse(resumed.isSubscribed(2, "a"))
+        resumed.release(1, "a")
+        assertFalse(resumed.isSubscribed(1, "a"))
+    }
+
     @Test
     fun chatsAreCountedPerProfile() {
         val resumed = ResumedSessions()

@@ -5,6 +5,7 @@ import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import io.github.justcallmesu.aristotle.data.chat.BackgroundProcess
 import io.github.justcallmesu.aristotle.data.chat.ChatFeedState
+import io.github.justcallmesu.aristotle.data.chat.ChatLoadProblem
 import io.github.justcallmesu.aristotle.data.chat.ChatState
 import io.github.justcallmesu.aristotle.data.chat.Subagent
 import io.github.justcallmesu.aristotle.data.chat.SubagentStatus
@@ -51,7 +52,7 @@ class StatusStackLogicTest {
         assertFalse(BackgroundLogic.polls(true, loaded, LinkState.Connecting, null))
         assertFalse(BackgroundLogic.polls(true, loaded.copy(loaded = false), online, null))
         // The resume on this socket was refused: the chat is not live.
-        assertFalse(BackgroundLogic.polls(true, loaded.copy(problem = "refused"), online, null))
+        assertFalse(BackgroundLogic.polls(true, loaded.copy(problem = ChatLoadProblem.Unknown("refused")), online, null))
         assertFalse(BackgroundLogic.polls(true, loaded.copy(confirmedGeneration = null), online, null))
     }
 

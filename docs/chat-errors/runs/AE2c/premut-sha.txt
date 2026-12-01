@@ -1,0 +1,2 @@
+ea26d74ea32ac1f060fb97057255c33db83f521c22e41be3c59ad0bf9983a9b7  android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/ChatFeed.kt
+7e3dc889b38e47b53e114e2f6cfce0136c4193bc131a36116a9b0f10f01ba68c  android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatViewModel.kt

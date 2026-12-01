@@ -227,6 +227,14 @@
     <string name="chat_loading">Loading the conversation…</string>
     <string name="chat_load_failed_title">Can\'t open this conversation</string>
     <string name="chat_load_failed_body">Hermes answered, but the conversation did not load. Retry; if it keeps failing, check the session in Hermes on the laptop.</string>
+    <string name="chat_busy_title">This chat is busy on your PC</string>
+    <string name="chat_busy_body">Hermes on your PC is working in this chat in another window (the Hermes Desktop). It opens here as soon as that finishes.</string>
+    <string name="chat_busy_retrying">Trying again in %1$d s</string>
+    <string name="chat_notfound_title">This chat isn\'t on your PC anymore</string>
+    <string name="chat_notfound_body">It may have been deleted in Hermes. Go back to your chats.</string>
+    <string name="chat_profile_title">This chat\'s profile isn\'t running</string>
+    <string name="chat_profile_body">Hermes on your PC doesn\'t serve the %1$s profile right now.</string>
+    <string name="chat_profile_body_unnamed">Hermes on your PC doesn\'t serve this chat\'s profile right now.</string>
     <string name="chat_reattach_failed_title">Couldn\'t reattach to this session</string>
     <string name="chat_reattach_failed_body">The conversation below stopped updating after the link reconnected. Retry to follow it again.</string>
     <string name="chat_reattach_retry">Retry</string>

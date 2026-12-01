@@ -101,6 +101,7 @@ import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
 import io.github.justcallmesu.aristotle.data.chat.ChatItem
+import io.github.justcallmesu.aristotle.data.chat.ChatLoadProblem
 import io.github.justcallmesu.aristotle.data.chat.ClarifyAnswer
 import io.github.justcallmesu.aristotle.data.chat.ChatState
 import io.github.justcallmesu.aristotle.data.chat.ModelGroup
@@ -346,7 +347,7 @@ fun ChatContentView(
                                 echoes = echoes,
                                 onOpenSubagent = onOpenSubagent,
                             )
-                            feed.problem != null -> LoadFailed(feed.problem, onRetry)
+                            feed.problem != null -> LoadFailed(feed.problem, chat.profileName ?: fallbackProfile, state.busyRetryIn, onRetry)
                             else -> QuietLine(stringResource(R.string.chat_loading))
                         }
                         if (quotes != null && feed.problem == null) LoadingQuote(quotes, feed.loaded)
@@ -807,11 +808,16 @@ private fun ReattachBanner(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 
 /** design.md §5 connection-page form: left-aligned headline, one paragraph, mono details, one button. */
 @Composable
-private fun LoadFailed(details: String, onRetry: () -> Unit) {
+private fun LoadFailed(problem: ChatLoadProblem, profile: String?, retryingIn: Int?, onRetry: () -> Unit) {
+    val copy = LoadFailedCopy.of(problem, profile)
     Column(modifier = Modifier.padding(horizontal = Spacing.xxl, vertical = Spacing.xxl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        Text(text = stringResource(R.string.chat_load_failed_title), style = MaterialTheme.typography.headlineSmall)
-        Text(text = stringResource(R.string.chat_load_failed_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = details, style = AristotleTextStyles.details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = stringResource(copy.title), style = MaterialTheme.typography.headlineSmall)
+        val body = if (copy.profile != null) stringResource(copy.body, copy.profile) else stringResource(copy.body)
+        Text(text = body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (problem is ChatLoadProblem.BusyElsewhere && retryingIn != null) {
+            Text(text = stringResource(R.string.chat_busy_retrying, retryingIn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(text = problem.details, style = AristotleTextStyles.details, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(Spacing.s))
         Button(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
     }

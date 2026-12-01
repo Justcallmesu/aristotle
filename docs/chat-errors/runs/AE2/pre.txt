@@ -1,0 +1,10 @@
+28a6cf142fceb61d370ece13234a86d5727b89c5
+ M docs/desktop/decisions.md
+?? docs/chat-errors/
+919d7b24aa7efac0cb1d0ec6c03eb362627f89c8891617854d8e0b866a1e4780  docs/desktop/decisions.md
+9717c9f897a3da17804481393567ad82b29e5af14afa7c31a507fe0b67397184  docs/chat-errors/tickets.md
+cb0b474c7dd447f996141fa21020a0bdd506bd5eb6f358295d1f2e9e189c1c50  docs/chat-errors/decisions.md
+d839820088f8ec18f4df9e0c355cf18c0acdea9fb171e7d2c8f49ac87ddf9417  docs/chat-errors/spec.md
+b61edf054c2e9c9ae6dc5642d396c8af04b8039c792bc8bf76cedaaff97222a0  docs/chat-errors/runs/AE1/build-brief.md
+d3e1600d8d1d222fd22058f7d81dcc6f23dd9569d9f47ee69811433f8c0ac08e  docs/chat-errors/runs/AE2/build-brief.md
+7b6c3e6f339222d241e16e039f67acf3c1cac953a0a5c456531c3ef0e60fcb5c  docs/chat-errors/runs/AE2/pre.txt

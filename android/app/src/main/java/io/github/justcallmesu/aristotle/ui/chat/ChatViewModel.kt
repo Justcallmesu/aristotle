@@ -27,16 +27,21 @@ import io.github.justcallmesu.aristotle.data.chat.SlashMenu
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -54,6 +59,8 @@ data class ChatUiState(
     val subagent: SubagentPageState = SubagentPageState(),
     /** The session's background processes and their Stop dialog (TB1, Q77). */
     val background: BackgroundState = BackgroundState(),
+    /** Seconds until the next automatic retry of a chat busy in another Hermes runtime (Q143); null: none is counting. */
+    val busyRetryIn: Int? = null,
 ) {
     /**
      * A sudo/secret answer is a bare response that Hermes may have resolved elsewhere meanwhile, and re-sending it
@@ -89,6 +96,10 @@ class ChatViewModel(
     backgroundPollMs: Long = BackgroundLogic.POLL_MS,
     /** The app lock's fresh check (Q61) before "Always allow" and a sudo/secret value; [FreshAuth.None]: no lock. */
     private val freshAuth: FreshAuth = FreshAuth.None,
+    /** How often a chat busy in another Hermes runtime is retried while on screen (Q143); tests pass a short one. */
+    busyRetryMs: Long = BusyRetryLogic.INTERVAL_MS,
+    /** Waits between countdown ticks; tests pass a virtual one. */
+    busySleep: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     private val link: RelayLink = ProfileLink(base, profile)
     private val work: CoroutineScope = scope ?: viewModelScope
@@ -102,8 +113,12 @@ class ChatViewModel(
     private val commands = ChatCommands(sessionId, link, newId, clock, work, state::value, ::change, composer)
     private val subagents = ChatSubagents(sessionId, link, clock, wallClock, work, state::value, ::change, feed::offerSubagents, subagentPacing)
     private val processes = ChatBackground(sessionId, link, clock, wallClock, work, state::value, ::change, backgroundPollMs)
+    private val busyRetry = ChatBusyRetry(work, state::value, ::change, ::reload, ::settled, busyRetryMs, busySleep)
 
     private var job: Job? = null
+
+    /** The load [start] began and whose outcome the feed has not published yet; null: none in flight. */
+    private val attempt = MutableStateFlow<Job?>(null)
     private var authorizing: Job? = null
     private var arming: Job? = null
     private var armingFor: Shown? = null
@@ -129,18 +144,38 @@ class ChatViewModel(
      * A loaded transcript stays on screen and catches up from where it is.
      */
     fun retry() {
+        reload()
+        busyRetry.reset()
+    }
+
+    /** The load again, from where the chat is: what a manual Retry and the automatic one both do. */
+    private fun reload() {
         link.retryNow()
         start()
     }
 
     private fun start() {
-        job?.cancel()
-        val from = state.value.feed
-        job = work.launch {
-            feed.states(from).flowOn(background).collect { next ->
+        val previous = job
+        previous?.cancel()
+        // Stored before it runs: with an immediate dispatcher its first outcome can arrive before launch returns.
+        val load = work.launch(start = CoroutineStart.LAZY) {
+            // The cancelled load gives its claim back as it unwinds; starting before that, this one would find the
+            // claim held. Waited out even if this load is cancelled meanwhile, so a later load waits for it too.
+            withContext(NonCancellable) { previous?.join() }
+            val self = coroutineContext.job
+            feed.states(state.value.feed).flowOn(background).collect { next ->
                 change { it.copy(feed = next, sheet = PromptSheetLogic.onChat(it.sheet, next.chat, next.loaded)) }
+                attempt.compareAndSet(self, null)
             }
         }
+        job = load
+        attempt.value = load
+        load.start()
+    }
+
+    /** Returns once the load in flight has published its outcome (loaded, refused); the busy retry waits for it. */
+    private suspend fun settled() {
+        attempt.first { it == null }
     }
 
     // ── prompt sheet (T12) ────────────────────────────────────────────────────────────────────────
@@ -383,20 +418,25 @@ class ChatViewModel(
 
     // ── subagents (T17) ───────────────────────────────────────────────────────────────────────────
 
-    /** The app left the screen (ON_STOP): the subagent reads sleep (T17b) and the process poll stops (TB1). */
+    /** The app left the screen (ON_STOP): the subagent reads sleep (T17b), the process poll (TB1) and the busy retry stop. */
     fun onStop() {
         subagents.onStop()
         processes.onVisible(false)
+        busyRetry.onVisible(false)
     }
 
-    /** The chat is on screen (ON_START): the subagent reads resume with one immediate read; the process poll starts. */
+    /** The chat is on screen (ON_START): the subagent reads resume with one immediate read; the process poll and the busy retry start. */
     fun onStart() {
         subagents.onStart()
         processes.onVisible(true)
+        busyRetry.onVisible(true)
     }
 
-    /** The chat screen left composition (another screen, the app lock): no process poll until it is back. */
-    fun onScreenGone() = processes.onVisible(false)
+    /** The chat screen left composition (another screen, the app lock): no process poll or busy retry until it is back. */
+    fun onScreenGone() {
+        processes.onVisible(false)
+        busyRetry.onVisible(false)
+    }
 
     /** A child row of a `delegate_task` card or the status stack: its page opens, read-only, from the parent's own stream. */
     fun openSubagent(id: String) = subagents.open(id)
@@ -447,6 +487,7 @@ class ChatViewModel(
         armSubagent(next.subagent.shown)
         subagents.onState(next)
         processes.onState(next)
+        busyRetry.onState(next)
     }
 
     private fun armSubagent(shown: SubagentShown?) {

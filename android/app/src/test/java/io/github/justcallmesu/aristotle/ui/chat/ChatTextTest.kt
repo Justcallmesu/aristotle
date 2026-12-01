@@ -5,6 +5,7 @@ import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.OfflineCause
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import io.github.justcallmesu.aristotle.data.chat.ChatFeedState
+import io.github.justcallmesu.aristotle.data.chat.ChatLoadProblem
 import io.github.justcallmesu.aristotle.data.chat.ChatState
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -65,10 +66,10 @@ class ChatTextTest {
         assertTrue(ChatLive.of(loaded, online))
         assertFalse(ChatLive.of(loaded, offline))
         assertFalse(ChatLive.of(loaded, LinkState.Connecting))
-        assertFalse(ChatLive.of(loaded.copy(problem = "session.resume failed: 4001"), online))
+        assertFalse(ChatLive.of(loaded.copy(problem = ChatLoadProblem.Unknown("4001 not_found")), online))
         assertFalse(ChatLive.of(ChatFeedState(ChatState("s1")), online))
-        assertTrue(ChatLive.reattachFailed(loaded.copy(problem = "x")))
-        assertFalse(ChatLive.reattachFailed(ChatFeedState(ChatState("s1"), problem = "x"))) // never loaded: the full error page
+        assertTrue(ChatLive.reattachFailed(loaded.copy(problem = ChatLoadProblem.Unknown("x"))))
+        assertFalse(ChatLive.reattachFailed(ChatFeedState(ChatState("s1"), problem = ChatLoadProblem.Unknown("x")))) // never loaded: the full error page
         assertFalse(ChatLive.reattachFailed(loaded))
     }
 

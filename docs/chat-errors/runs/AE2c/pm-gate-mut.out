@@ -1,0 +1,33 @@
+== gate
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M5: shortcut without a confirmed subscription
+1
+ChatFeedTest > aCancelledResumeLeavesNoClaimSoTheNextAttemptResumesAgain FAILED
+ChatFeedTest > framesHermesSendsBeforeAnsweringTheOmitResumeAreAppliedOnce FAILED
+ChatFeedTest > aRetryFromALoadedChatCatchesUpInsteadOfReloading FAILED
+    java.lang.AssertionError at ChatFeedTest.kt:233
+ChatFeedTest > aTimedOutResumeLeavesNoClaimSoARetryOnTheLoadedChatResumesAgain FAILED
+ChatFeedTest > anOmitResumeOnANewEpochFallsBackToTheFullTranscript FAILED
+ChatFeedTest > aNewSocketCatchesUpWithEventsSinceThenSubscribesWithoutTheTranscript FAILED
+ChatFeedTest > aWatcherClaimIsNoSubscriptionUntilHermesConfirmedIt FAILED
+KILLED: tests failed (exit 1); restored sha256 match
+M5 exit 0
+== M6: restart does not wait for the cancelled load
+1
+ChatViewModelBusyRetryTest > aDoubleTapWhileTheCancelledAttemptUnwindsStillWaitsForIt FAILED
+    java.lang.AssertionError at ChatViewModelBusyRetryTest.kt:252
+ChatViewModelBusyRetryTest > aRetryWhileAResumeIsOutWaitsForTheCancelledAttemptThenResumes FAILED
+    java.lang.AssertionError at ChatViewModelBusyRetryTest.kt:230
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 34s
+KILLED: tests failed (exit 1); restored sha256 match
+M6 exit 0
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/ChatFeed.kt: OK
+android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatViewModel.kt: OK
