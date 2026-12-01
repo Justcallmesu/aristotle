@@ -1,0 +1,31 @@
+== gate
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== flake loop: ChatWatcherRaceTest x20 (one Gradle run each)
+flake loop: 0/20 failed
+== M9: chat does not re-claim before subscribed
+                resumed.claim(generation, sessionId, profile)
+ChatWatcherRaceTest > theChatsAcceptedResumeAnsweredBeforeTheWatchersRefusalStillWorks FAILED
+    java.lang.AssertionError at ChatWatcherRaceTest.kt:90
+ChatWatcherRaceTest > aWatcherRefusalAnsweredBeforeTheChatsAcceptedResumeStillRecordsTheChatsSubscription FAILED
+    java.lang.AssertionError at ChatWatcherRaceTest.kt:90
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 23s
+KILLED: tests failed (exit 1); restored sha256 match
+M9 exit 0
+== M10: stacking ignores the app text size
+1
+ErrorPageTest > theStripStacksOnThePhoneFontScaleTimesTheAppTextSize FAILED
+    java.lang.AssertionError at ErrorPageTest.kt:39
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 23s
+KILLED: tests failed (exit 1); restored sha256 match
+M10 exit 0
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/ChatFeed.kt: OK
+android/app/src/main/java/io/github/justcallmesu/aristotle/ui/components/LinkPath.kt: OK

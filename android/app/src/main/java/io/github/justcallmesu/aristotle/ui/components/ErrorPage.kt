@@ -1,13 +1,10 @@
 package io.github.justcallmesu.aristotle.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +35,7 @@ enum class ErrorAction(@StringRes val label: Int, val tonal: Boolean = false) {
 
 /**
  * The one layout of every error page, session-list and chat alike (design.md §5): the link strip, the `headlineSmall`
- * [title] (heading, the only live region), one [body] paragraph, the [cue] where the page retries itself, the mono
+ * [title] (heading, the only live region), one `bodyLarge` [body] paragraph, the [cue] where the page retries itself, the mono
  * [details] caption, and the one [action] pinned to the bottom in the thumb zone under a scrolling area.
  */
 @Composable
@@ -58,28 +55,39 @@ fun ErrorPage(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xxl, bottom = Spacing.l),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
+                .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xxl + Spacing.xs, bottom = Spacing.l),
         ) {
             LinkPath(path)
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(top = Spacing.xs).semantics {
+                modifier = Modifier.padding(top = STRIP_TO_TITLE).semantics {
                     heading()
                     liveRegion = LiveRegionMode.Polite
                 },
             )
-            Text(text = body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            RetryCueLine(cue)
-            Spacer(Modifier.height(Spacing.xs))
-            Text(text = details, style = AristotleTextStyles.details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.m),
+            )
+            if (cue != RetryCue.None) RetryCueLine(cue, Modifier.padding(top = Spacing.l))
+            Text(
+                text = details,
+                style = AristotleTextStyles.details,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.l),
+            )
         }
         Box(modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, top = Spacing.s, bottom = Spacing.m)) {
             ErrorActionButton(action, onAction)
         }
     }
 }
+
+/** The board's gap from the link strip to the title: 28 dp, on the 4 dp grid (no token of its own). */
+private val STRIP_TO_TITLE = Spacing.xxl + Spacing.xs
 
 @Composable
 private fun ErrorActionButton(action: ErrorAction, onClick: () -> Unit) {

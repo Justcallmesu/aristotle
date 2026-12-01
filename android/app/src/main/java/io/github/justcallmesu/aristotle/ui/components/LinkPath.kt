@@ -55,10 +55,16 @@ data class LinkPathSpec(val tiles: List<PathTile>, val cuts: List<Boolean>) {
 
 /** Pure rules of the strip. */
 object LinkPathRules {
-    /** Above this system font scale the strip becomes three stacked rows (tile text would wrap). */
+    /** Above this effective text scale the strip becomes three stacked rows (tile text would wrap). */
     const val STACK_ABOVE_FONT_SCALE = 1.15f
 
-    fun stacked(fontScale: Float): Boolean = fontScale > STACK_ABOVE_FONT_SCALE
+    /** The `labelMedium` size before the app's text size (TS1) scales it; the tiles are set in it. */
+    const val BASE_LABEL_SP = 12f
+
+    /** What the tile text really grows by: the phone's font scale times the app's own text size factor. */
+    fun effectiveScale(systemFontScale: Float, appTextScale: Float): Float = systemFontScale * appTextScale
+
+    fun stacked(effectiveScale: Float): Boolean = effectiveScale > STACK_ABOVE_FONT_SCALE
 
     /** The icon a tile carries beside its status word, if any. */
     @DrawableRes
@@ -75,7 +81,7 @@ object LinkPathRules {
 
 /**
  * The link strip above an error page's title: where the link stops. One accessibility node with the full
- * description; stacked rows above [LinkPathRules.STACK_ABOVE_FONT_SCALE].
+ * description; stacked rows above [LinkPathRules.STACK_ABOVE_FONT_SCALE] of the effective text scale (phone font scale × the app's text size).
  */
 @Composable
 fun LinkPath(spec: LinkPathSpec, modifier: Modifier = Modifier) {
@@ -84,7 +90,8 @@ fun LinkPath(spec: LinkPathSpec, modifier: Modifier = Modifier) {
         spec.tiles.map { stringResource(it.status) },
     )
     val node = modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }
-    if (LinkPathRules.stacked(LocalDensity.current.fontScale)) {
+    val appScale = MaterialTheme.typography.labelMedium.fontSize.value / LinkPathRules.BASE_LABEL_SP
+    if (LinkPathRules.stacked(LinkPathRules.effectiveScale(LocalDensity.current.fontScale, appScale))) {
         Column(modifier = node) {
             spec.tiles.forEachIndexed { i, tile ->
                 if (i > 0) Connector(spec.cuts[i - 1], horizontal = false, Modifier.padding(start = Spacing.xxl).size(width = LINK_WIDTH, height = Spacing.m))
@@ -123,9 +130,10 @@ private fun TileColumn(tile: PathTile, modifier: Modifier) {
     Surface(shape = MaterialTheme.shapes.medium, color = colors.container, border = colors.border, modifier = modifier) {
         Column(
             modifier = Modifier
+                .fillMaxHeight()
                 .heightIn(min = TILE_MIN_HEIGHT)
                 .padding(start = Spacing.m, end = Spacing.s, top = Spacing.m, bottom = Spacing.m),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(stringResource(tile.name), style = MaterialTheme.typography.labelMedium, color = nameColor(tile.state, colors))
             Status(tile, colors.content, TextAlign.Start)
@@ -157,10 +165,10 @@ private fun TileRow(tile: PathTile) {
 
 private val ICON_SIZE = 16.dp
 
-/** The tile name stays on the quieter text colour on a plain tile; on a coloured one it keeps that tile's content colour. */
+/** The tile name stays on the quieter text colour, except on the failing tile where it keeps that tile's content colour. */
 @Composable
 private fun nameColor(state: TileState, colors: TileColors): Color =
-    if (state == TileState.Fine) MaterialTheme.colorScheme.onSurfaceVariant else colors.content
+    if (state == TileState.Failing) colors.content else MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
 private fun Status(tile: PathTile, color: Color, align: TextAlign, modifier: Modifier = Modifier) {
@@ -169,7 +177,7 @@ private fun Status(tile: PathTile, color: Color, align: TextAlign, modifier: Mod
         if (icon != null) Icon(painter = painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(ICON_SIZE))
         Text(
             text = stringResource(tile.status),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelMedium.let { if (tile.state == TileState.NotReached) it.copy(fontWeight = FontWeight.Normal) else it.copy(fontWeight = FontWeight.SemiBold) },
             color = color,
             textAlign = align,
             modifier = Modifier.weight(1f, fill = false),

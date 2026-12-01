@@ -14,11 +14,31 @@ import org.w3c.dom.Element
 /** The pure rules behind the link strip, the retry line and the shared error page, and their strings in both languages. */
 class ErrorPageTest {
     @Test
-    fun theStripStacksOnlyAboveFontScale1_15() {
+    fun theStripStacksOnlyAboveEffectiveScale1_15() {
         assertFalse(LinkPathRules.stacked(1.0f))
         assertFalse(LinkPathRules.stacked(1.15f))
         assertTrue(LinkPathRules.stacked(1.16f))
         assertTrue(LinkPathRules.stacked(1.3f))
+    }
+
+    /** (system font scale, app text size factor, stacked): the review's cases, where the system scale alone said wide. */
+    @Test
+    fun theStripStacksOnThePhoneFontScaleTimesTheAppTextSize() {
+        val cases = listOf(
+            Triple(1.0f, 1.0f, false), // Default on a default phone
+            Triple(1.0f, 1.15f, false), // app Large alone is exactly the threshold
+            Triple(1.0f, 0.9f, false), // app Small
+            Triple(1.1f, 1.15f, true), // 1.27: the review's case
+            Triple(1.1f, 1.0f, false),
+            Triple(1.2f, 1.0f, true),
+            Triple(1.2f, 0.9f, false), // 1.08: Small pulls a big phone scale back under
+            Triple(1.3f, 0.9f, true),
+            Triple(1.15f, 1.15f, true),
+        )
+        for ((system, app, stacked) in cases) {
+            assertEquals("system $system × app $app", stacked, LinkPathRules.stacked(LinkPathRules.effectiveScale(system, app)))
+        }
+        assertEquals(1.265f, LinkPathRules.effectiveScale(1.1f, 1.15f), 0.0001f)
     }
 
     @Test

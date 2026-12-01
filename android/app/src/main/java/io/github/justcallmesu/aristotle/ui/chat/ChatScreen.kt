@@ -809,7 +809,7 @@ private fun ReattachBanner(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 /** design.md §5 error page: the shared [ErrorPage] with the chat's strip (Phone / Hermes / Chat); [insets] keep the pinned action clear of the system bars. */
 @Composable
 private fun LoadFailed(problem: ChatLoadProblem, profile: String?, retryingIn: Int?, insets: PaddingValues, onRetry: () -> Unit, onBack: () -> Unit) {
-    val copy = LoadFailedCopy.of(problem, profile)
+    val copy = remember(problem, profile) { LoadFailedCopy.of(problem, profile) }
     ErrorPage(
         path = copy.path,
         title = stringResource(copy.title),

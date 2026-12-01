@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -82,7 +83,7 @@ internal fun specOf(kind: PageKind): PageSpec = when (kind) {
 /** design.md §5 error page for the session list: the shared [ErrorPage] with this kind's strip, words and action. */
 @Composable
 fun ConnectionPage(kind: PageKind, details: String, address: String, onRetry: () -> Unit, onPairAgain: () -> Unit) {
-    val spec = specOf(kind)
+    val spec = remember(kind) { specOf(kind) }
     ErrorPage(
         path = spec.path,
         title = stringResource(spec.title),

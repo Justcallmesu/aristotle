@@ -92,7 +92,7 @@
     <string name="conn_retry">Coba lagi</string>
     <string name="conn_retry_in">Mencoba lagi dalam %1$d detik</string>
     <string name="conn_retry_every">Aristotle mencoba lagi setiap %1$d detik</string>
-    <string name="conn_retry_soon">Akan mencoba lagi</string>
+    <string name="conn_retry_soon">Segera mencoba lagi</string>
     <string name="conn_4503_title">Hermes tidak berjalan</string>
     <string name="conn_4503_body">aristotle-server di %1$s menjawab, tetapi Hermes tidak berjalan di sana. Jalankan Hermes di PC itu. Aristotle akan tersambung lagi sendiri.</string>
     <string name="conn_4505_title">Hermes diperbarui</string>

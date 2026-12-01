@@ -209,8 +209,8 @@ filled Answer. Multi-select uses checkboxes. Same withdrawn behaviour.
 **Error pages** (session-list pages replace the list, top bar stays; chat pages replace the transcript, chat top bar stays): a **link strip**
 first (`LinkPath`: three `medium` tiles on `surfaceContainerLow` joined by 2 dp `outline` connectors, dashed where the link stops; the failing
 tile `errorContainer`, the busy tile `surfaceContainerHighest`, a tile never reached an outlined transparent one; each failing or busy tile has a
-16 dp icon and a status word; one accessibility node; above font scale 1.15 three stacked rows), then the `headlineSmall` title (heading, the
-only live region), one `bodyMedium` paragraph = cause + the one fix, the retry line with a 4 dp `tertiary` determinate bar (pages that retry by
+16 dp icon and a status word; one accessibility node; above an effective text scale of 1.15 (phone font scale × the app's text size) three stacked rows; the status word sits at the bottom of the tile), then the `headlineSmall` title (heading, the
+only live region), one `bodyLarge` paragraph = cause + the one fix, the retry line (`ic_schedule` icon, text) with a 4 dp `tertiary` determinate bar without an end dot (pages that retry by
 themselves only; once per second, no looping; reduced motion drops the bar), the mono details caption, and the one action as a full-width `Button`
 pinned to the bottom (4505: `FilledTonalButton`). One layout (`ErrorPage`) serves every page. List pages (strip Phone / Server / Hermes; the
 address in the body): 4503 `hermes_not_running` "Hermes isn't running", Retry now, a static "tries again every 10 s" line (the link exposes no
