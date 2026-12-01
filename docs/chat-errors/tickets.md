@@ -38,3 +38,5 @@ with `GATE_ONLY=android`.
 - 2026-12-01 AE2d + AE3 built in parallel; PM gate GREEN 1549, M7/M8 KILLED. AE3 review PASS -> committed e27c406. AE2d review
   CHANGES-REQUIRED (refusal answered first, Hermes in-order dispatch PM-verified at tui_gateway/ws.py:583-594) -> AE2e.
   AE2e + AE3b (AE3 review minors; PM decision: body = bodyLarge) dispatched in parallel.
+- 2026-12-01 AE2e review APPROVE, AE3b review PASS; committed d896d3c (AE2d+AE2e) and 2a05f38 (AE3b), pushed. All chat-errors
+  build tickets done; next AE4 on the phone, then the 2.3.0 release (docs/desktop/tickets.md resume point).

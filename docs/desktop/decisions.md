@@ -29,3 +29,4 @@
   worker dispatched. DSI finished; user approved the icons from the preview sheet ("icons okau"). DSI commits after DS3w because
   both touch `desktop/Cargo.toml`/`Cargo.lock`; the DS3w review covers DSI too.
 - 2026-12-01 User: release 2.3.0 also waits for the chat-errors tickets (docs/chat-errors, Q142). Run the 2.3.0 steps of the resume point after AE2/AE3 commit.
+- 2026-12-01 User: "Run the paused 2.3.0 release now and test AE4 on that build" = go for the 2.3.0 release (resume point of 2026-11-19), chat-errors included.
