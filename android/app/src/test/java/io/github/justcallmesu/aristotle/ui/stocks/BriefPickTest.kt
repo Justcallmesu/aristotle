@@ -23,7 +23,7 @@ import org.junit.Test
 class BriefPickTest {
     private val lan = ServerEndpoint("192.168.1.61", 8760, Network.Lan)
     private val pc = PcCredentials("pc1", "dev1", listOf(lan), "ff", DeviceToken("t"))
-    private val link = MutableStateFlow<LinkState>(LinkState.Online(lan, 1))
+    private val link = MutableStateFlow<LinkState>(LinkState.Online("pc1", lan, 1))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private var latestDate = "2026-11-05"
     private var latestState = "pending"

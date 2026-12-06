@@ -21,12 +21,14 @@ enum class OfflineReason { PcUnreachable, TailscaleMayBeOff, CertificateChanged,
 
 /**
  * One thing that happened to the link or to discovery (Q73). Addresses and kinds only: never a token, a fingerprint,
- * a session id or message text, so nothing secret can reach the history.
+ * a session id or message text, so nothing secret can reach the history. The link's own events ([Connected],
+ * [Switched], [Offline], [Demoted]) name the PC whose session saw them ([pcId], MP2b), so a late line of a PC the
+ * phone has left is never taken for the active PC's; the stored [LogEntry] does not hold it yet (MP3).
  */
 sealed interface ConnectionEvent {
-    data class Connected(val endpoint: ServerEndpoint) : ConnectionEvent
-    data class Switched(val from: ServerEndpoint, val to: ServerEndpoint) : ConnectionEvent
-    data class Offline(val reason: OfflineReason) : ConnectionEvent
+    data class Connected(val pcId: String, val endpoint: ServerEndpoint) : ConnectionEvent
+    data class Switched(val pcId: String, val from: ServerEndpoint, val to: ServerEndpoint) : ConnectionEvent
+    data class Offline(val pcId: String, val reason: OfflineReason) : ConnectionEvent
 
     /** LAN discovery verified the PC at [endpoint]; [auto]: after a Wi-Fi join, else "Find PC on this Wi-Fi". */
     data class Found(val endpoint: ServerEndpoint, val auto: Boolean) : ConnectionEvent
@@ -36,7 +38,7 @@ sealed interface ConnectionEvent {
     data class Deleted(val endpoint: ServerEndpoint) : ConnectionEvent
 
     /** A LAN address that keeps dropping is tried after Tailscale for a while ([LanFlaps]). */
-    data class Demoted(val endpoint: ServerEndpoint) : ConnectionEvent
+    data class Demoted(val pcId: String, val endpoint: ServerEndpoint) : ConnectionEvent
 }
 
 /** Where the link and discovery report what happened ([ConnectionLog] in the app, a fake in tests). Must not block. */

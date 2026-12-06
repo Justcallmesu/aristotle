@@ -88,7 +88,7 @@ class CronViewModelTest {
 
     private fun listed(link: FakeLink, profile: String? = null): CronViewModel {
         val vm = viewModel(link, profile)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc", lan, 1)
         waitFor("listed") { vm.uiState.value.jobs != null }
         return vm
     }
@@ -270,7 +270,7 @@ class CronViewModelTest {
     fun theListIsPolledOnlyWhileResumed() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link, timings = CronTimings(changeWindowMillis = 100, pollMillis = 50))
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc", lan, 1)
         waitFor("listed") { vm.uiState.value.jobs != null }
         runBlocking { delay(200) }
         assertEquals("no poll before the screen resumes", 1, link.actions("list").size)
@@ -286,7 +286,7 @@ class CronViewModelTest {
     fun aFailedListIsAProblemAndRetryRecovers() {
         val link = FakeLink { call -> if (call.action == "list") throw RpcException(RpcError(4064, "profile 'ghost' not found"), "x") else json("{}") }
         val vm = viewModel(link, profile = "ghost")
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc", lan, 1)
         waitFor("problem") { vm.uiState.value.problem != null }
         assertEquals("profile 'ghost' not found", vm.uiState.value.problem)
         link.answer = ::hermes

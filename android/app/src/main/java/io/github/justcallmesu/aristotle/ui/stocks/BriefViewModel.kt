@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.justcallmesu.aristotle.data.ConnectionProblem
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.forPc
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.BriefBody
 import io.github.justcallmesu.aristotle.data.stocks.BriefCard
 import io.github.justcallmesu.aristotle.data.stocks.BriefStates
@@ -97,7 +99,7 @@ class BriefViewModel(
     private val pause: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val state = MutableStateFlow(BriefUiState(link = link.value))
+    private val state = MutableStateFlow(BriefUiState(link = link.value.forPc(pc.pcId)))
     val uiState: StateFlow<BriefUiState> = state.asStateFlow()
 
     private val homeVisible = MutableStateFlow(false)
@@ -105,12 +107,12 @@ class BriefViewModel(
     private var follow: Job? = null
 
     init {
-        work.launch { link.collect { l -> state.update { it.copy(link = l) } } }
+        work.launch { link.collect { l -> state.update { it.copy(link = l.forPc(pc.pcId)) } } }
         work.launch { shownAndReachable(homeVisible).collect { on -> if (on) loadHome() } }
         work.launch { shownAndReachable(pageVisible).collect { on -> if (on) loadPage() } }
     }
 
-    private fun shownAndReachable(shown: StateFlow<Boolean>) = combine(shown, link) { on, l -> on && l.serverEndpoint != null }.distinctUntilChanged()
+    private fun shownAndReachable(shown: StateFlow<Boolean>) = combine(shown, link) { on, l -> on && l.serverEndpointFor(pc.pcId) != null }.distinctUntilChanged()
 
     fun homeVisible(visible: Boolean) {
         homeVisible.value = visible
@@ -218,7 +220,7 @@ class BriefViewModel(
     private fun alreadyRunning(error: StocksError): Boolean = (error as? StocksError.Server)?.code == StocksError.BRIEF_RUNNING
 
     private fun api(): StocksApi? {
-        val endpoint = link.value.serverEndpoint ?: return null
+        val endpoint = link.value.serverEndpointFor(pc.pcId) ?: return null
         return StocksApi { request -> transport.send(pc, endpoint, request) }
     }
 

@@ -96,7 +96,7 @@ class SessionWatcherTest {
             }
         }
         run(link) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
             link.event(RpcFrames.SESSIONS_CHANGED, "", "{}")
             waitUntil { link.resumed() == listOf("a", "b") }
@@ -118,7 +118,7 @@ class SessionWatcherTest {
             }
         }
         val alerts = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
             link.event("session.replay_gap", "other", "{}") // not watched: ignored
             link.event("session.replay_gap", "a", "{}")
@@ -135,10 +135,10 @@ class SessionWatcherTest {
     fun aNewRelayStartsTheSubscriptionsAgain() {
         val link = FakeLink { call -> if (call.method == "session.list") list("a" to true) else emptySnapshot }
         run(link) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
-            link.state.value = LinkState.Offline(0, OfflineCause.ConnectionLost, "close 1001", endpoint, 1, null)
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "close 1001", endpoint, 1, null)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { link.resumed() == listOf("a", "a") }
         }
     }
@@ -158,7 +158,7 @@ class SessionWatcherTest {
             }
         }
         run(link) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed().size == 2 }
             link.event(RpcFrames.SESSIONS_CHANGED, "", "{}")
             waitUntil { link.resumed().size == 3 }
@@ -171,7 +171,7 @@ class SessionWatcherTest {
     fun turnsPromptsAndSettlesBecomeAlerts() {
         val link = FakeLink { call -> if (call.method == "session.list") list("s1" to true) else emptySnapshot }
         val alerts = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed().isNotEmpty() }
             link.event("session.info", "s1", """{"title":"aristotle-spike"}""")
             link.event(
@@ -210,7 +210,7 @@ class SessionWatcherTest {
         // turnDone at `use-message-stream/index.ts:1163-1168`); a child's end is a `subagent.complete` on the parent stream.
         val link = FakeLink { call -> if (call.method == "session.list") list("s1" to true) else emptySnapshot }
         val alerts = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed().isNotEmpty() }
             link.event("subagent.start", "s1", """{"goal":"Audit","task_count":1,"task_index":0,"subagent_id":"sa-1"}""")
             link.event("subagent.complete", "s1", """{"goal":"Audit","task_count":1,"task_index":0,"subagent_id":"sa-1","status":"completed","summary":"done"}""")
@@ -229,7 +229,7 @@ class SessionWatcherTest {
         )
         val link = FakeLink { call -> if (call.method == "session.list") list("s1" to true) else snapshot }
         val alerts = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.first { it.size >= 2 }
             delay(50)
         }
@@ -250,7 +250,7 @@ class SessionWatcherTest {
         fun request(id: String, method: String, params: String) =
             link.frames.tryEmit(RpcFrames.parse("""{"jsonrpc":"2.0","id":"$id","method":"$method","params":$params}"""))
         val alerts = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.first { it.size >= 2 }
             request("srq-000000000002", "secret", """{"session_id":"s1","env_var":"KEY","prompt":"p"}""")
             request("srq-000000000003", "clarify", """{"session_id":"s1","questions":[{"qid":"q0","question":"Which?"}]}""")
@@ -290,7 +290,7 @@ class SessionWatcherTest {
         assertTrue(resumed.claim(1, "a")) // the chat screen, first on this socket
         val link = FakeLink { call -> if (call.method == "session.list") list("a" to true, "b" to true) else emptySnapshot }
         run(link, resumed) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("b") }
             delay(100)
         }
@@ -303,7 +303,7 @@ class SessionWatcherTest {
         val resumed = ResumedSessions()
         val link = FakeLink { call -> if (call.method == "session.list") list("a" to true) else emptySnapshot }
         run(link, resumed) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
             resumed.openChat("a")
             link.event("session.replay_gap", "a", "{}")
@@ -320,7 +320,7 @@ class SessionWatcherTest {
             if (call.method == "session.list") list("a" to true) else throw RpcException(RpcError(4001, "busy"), "session.resume failed: 4001")
         }
         run(link, resumed) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
             delay(50)
         }
@@ -335,7 +335,7 @@ class SessionWatcherTest {
         val link = FakeLink { throw refusal }
         runBlocking {
             val job = launch { SessionWatcher(link, fast, ResumedSessions(), MutableStateFlow<String?>("gone"), onUnserved = { unserved += it }).alerts().collect { } }
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             withTimeout(5_000) { waitUntil { unserved.isNotEmpty() } }
             job.cancel()
         }
@@ -360,7 +360,7 @@ class SessionWatcherTest {
             }
         }
         val alerts = run(link, resumed, profile) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a", "c") }
             resumed.openChat("c") // a chat of the launch profile is on screen
             link.event("message.complete", "a", """{"text":"done a","outcome":"completed"}""")
@@ -403,7 +403,7 @@ class SessionWatcherTest {
             }
         }
         run(link, resumed) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
             delay(100)
         }
@@ -418,7 +418,7 @@ class SessionWatcherTest {
         val resumed = ResumedSessions()
         val link = FakeLink { call -> if (call.method == "session.list") list("a" to true) else throw refusal() }
         run(link, resumed) {
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.resumed() == listOf("a") }
             delay(100)
         }

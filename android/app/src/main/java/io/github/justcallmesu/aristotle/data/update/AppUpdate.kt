@@ -5,7 +5,7 @@ import io.github.justcallmesu.aristotle.data.HermesJson
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
-import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import java.util.Locale
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -22,12 +22,16 @@ data class AppUpdate(val version: String, val versionCode: Int, val sha256: Stri
 /** This app's own version (BuildConfig), a seam so tests can be any version. */
 data class OwnVersion(val code: Int, val name: String)
 
-/** The PC and the address the updater talks to: aristotle-server only, Hermes may be down ([serverEndpoint]). */
+/**
+ * The PC and the address the updater talks to: aristotle-server only, Hermes may be down ([serverEndpointFor]). Null
+ * while the link state is another PC's (a switch: the old session has not ended yet), so the new PC's token never goes
+ * to the old PC's address (MP2b).
+ */
 data class UpdateTarget(val pc: PcCredentials, val endpoint: ServerEndpoint) {
     companion object {
         fun of(credentials: CredentialState, link: LinkState): UpdateTarget? {
             val pc = (credentials as? CredentialState.Paired)?.credentials ?: return null
-            return link.serverEndpoint?.let { UpdateTarget(pc, it) }
+            return link.serverEndpointFor(pc.pcId)?.let { UpdateTarget(pc, it) }
         }
     }
 }

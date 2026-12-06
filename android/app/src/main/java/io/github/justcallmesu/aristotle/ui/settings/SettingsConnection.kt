@@ -280,7 +280,7 @@ private fun linkStatus(link: LinkState): String = when (link) {
     is LinkState.HermesDown -> stringResource(R.string.settings_link_hermes_down)
     is LinkState.HermesUpdated -> stringResource(R.string.conn_4505_title)
     LinkState.Stopped -> stringResource(R.string.settings_link_stopped)
-    LinkState.Revoked -> stringResource(R.string.settings_link_revoked)
+    is LinkState.Revoked -> stringResource(R.string.settings_link_revoked)
 }
 
 /**

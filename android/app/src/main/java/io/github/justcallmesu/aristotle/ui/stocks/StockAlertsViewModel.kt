@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.justcallmesu.aristotle.data.ConnectionProblem
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.forPc
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.AlertFeed
 import io.github.justcallmesu.aristotle.data.stocks.AutoRuns
 import io.github.justcallmesu.aristotle.data.stocks.JobsWithRuns
@@ -53,14 +55,14 @@ class StockAlertsViewModel(
     scope: CoroutineScope? = null,
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val state = MutableStateFlow(AlertsUiState(link = link.value, feed = store.feed.value))
+    private val state = MutableStateFlow(AlertsUiState(link = link.value.forPc(pc.pcId), feed = store.feed.value))
     val uiState: StateFlow<AlertsUiState> = state.asStateFlow()
 
     private val pageVisible = MutableStateFlow(false)
     private val settingsVisible = MutableStateFlow(false)
 
     init {
-        work.launch { link.collect { l -> state.update { it.copy(link = l) } } }
+        work.launch { link.collect { l -> state.update { it.copy(link = l.forPc(pc.pcId)) } } }
         work.launch {
             store.feed.collect { feed ->
                 state.update { it.copy(feed = feed) }
@@ -72,7 +74,7 @@ class StockAlertsViewModel(
         work.launch { shownAndReachable(settingsVisible).collect { on -> if (on) loadJobs() } }
     }
 
-    private fun shownAndReachable(shown: StateFlow<Boolean>) = combine(shown, link) { on, l -> on && l.serverEndpoint != null }.distinctUntilChanged()
+    private fun shownAndReachable(shown: StateFlow<Boolean>) = combine(shown, link) { on, l -> on && l.serverEndpointFor(pc.pcId) != null }.distinctUntilChanged()
 
     /** The alerts page is on screen: everything listed counts as seen; the newest 50 are read from the PC. */
     fun pageVisible(visible: Boolean) {
@@ -120,7 +122,7 @@ class StockAlertsViewModel(
     }
 
     private fun api(): StocksApi? {
-        val endpoint = link.value.serverEndpoint ?: return null
+        val endpoint = link.value.serverEndpointFor(pc.pcId) ?: return null
         return StocksApi { request -> transport.send(pc, endpoint, request) }
     }
 

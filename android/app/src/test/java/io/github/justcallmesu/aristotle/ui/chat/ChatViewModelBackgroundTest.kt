@@ -62,7 +62,7 @@ class ChatViewModelBackgroundTest {
     }
 
     private companion object {
-        fun online(generation: Long) = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), generation)
+        fun online(generation: Long) = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), generation)
     }
 
     private fun json(text: String) = HermesJson.parseToJsonElement(text) as JsonObject

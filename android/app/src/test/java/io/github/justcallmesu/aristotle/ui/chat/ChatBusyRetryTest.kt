@@ -27,8 +27,8 @@ import org.junit.Test
  */
 class ChatBusyRetryTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val online = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)
-    private val offline = LinkState.Offline(0, OfflineCause.ConnectionLost, "", null, 1, null)
+    private val online = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)
+    private val offline = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", null, 1, null)
     private val busy = ChatFeedState(ChatState("s1"), problem = ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required"))
     private val second = Channel<Unit>()
 

@@ -44,7 +44,7 @@ object SettingsSummaries {
         is LinkState.HermesDown -> LinkWord.HermesDown
         is LinkState.HermesUpdated -> LinkWord.HermesUpdated
         LinkState.Stopped -> LinkWord.Stopped
-        LinkState.Revoked -> LinkWord.Revoked
+        is LinkState.Revoked -> LinkWord.Revoked
     }
 
     /** Only a live link names its network; with no link, no address is "the" one. */

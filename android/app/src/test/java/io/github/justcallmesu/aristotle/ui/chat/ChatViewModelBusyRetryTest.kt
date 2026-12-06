@@ -45,7 +45,7 @@ class ChatViewModelBusyRetryTest {
     fun tearDown() = scope.cancel()
 
     private class FakeLink : RelayLink {
-        override val state = MutableStateFlow<LinkState>(LinkState.Online(endpoint, 1))
+        override val state = MutableStateFlow<LinkState>(LinkState.Online("pc", endpoint, 1))
         override val events: SharedFlow<InboundFrame> = MutableSharedFlow(extraBufferCapacity = 8)
         val resumes = AtomicInteger()
         val busy = AtomicBoolean(true)
@@ -96,7 +96,7 @@ class ChatViewModelBusyRetryTest {
         val vm = viewModel(link, resumed = resumed)
         waitFor("loaded") { vm.uiState.value.feed.confirmedGeneration == 1L }
         link.busy.set(true)
-        link.state.value = LinkState.Online(endpoint, 2)
+        link.state.value = LinkState.Online("pc", endpoint, 2)
         waitFor("the busy banner") { vm.uiState.value.feed.problem is ChatLoadProblem.BusyElsewhere }
         link.busy.set(false)
         return vm

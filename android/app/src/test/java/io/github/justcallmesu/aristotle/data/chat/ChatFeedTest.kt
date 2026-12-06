@@ -88,7 +88,7 @@ class ChatFeedTest {
         val resumed = ResumedSessions()
         val link = FakeLink { fullSnapshot }
         run(link, resumed) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
             assertEquals(json("""{"session_id":"s1"}"""), link.calls.single().params)
             assertEquals(setOf(session), resumed.snapshot(1))
@@ -108,7 +108,7 @@ class ChatFeedTest {
         val answer = CompletableDeferred<Unit>()
         val link = FakeLink { answer.await(); fullSnapshot }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { link.calls.isNotEmpty() }
             link.event("message.delta", session, """{"text":"already in the snapshot"}""", seq = 9)
             link.event("message.delta", session, """{"text":"new"}""", seq = 11)
@@ -128,10 +128,10 @@ class ChatFeedTest {
             }
         }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
-            link.state.value = LinkState.Offline(0, io.github.justcallmesu.aristotle.data.OfflineCause.ConnectionLost, "", null, 1, null)
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Offline("pc", 0, io.github.justcallmesu.aristotle.data.OfflineCause.ConnectionLost, "", null, 1, null)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { link.calls.size == 3 && seen.value?.chat?.items?.size == 2 }
             delay(50)
             assertEquals(listOf(ChatItem.User("h-1", "Count to ten."), ChatItem.Assistant("a-0", "one", streaming = true)), seen.value!!.chat.items)
@@ -160,9 +160,9 @@ class ChatFeedTest {
             }
         }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { seen.value?.chat?.lastSeq == 12L }
             link.event("message.delta", session, """{"text":" three"}""", seq = 13)
             waitUntil { seen.value?.chat?.lastSeq == 13L }
@@ -189,9 +189,9 @@ class ChatFeedTest {
             }
         }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { link.calls.size == 4 }
             waitUntil { seen.value?.chat?.items == listOf(ChatItem.User("h-1", "Count to ten.")) }
         }
@@ -207,9 +207,9 @@ class ChatFeedTest {
             if (call.method == "session.resume" && resumes++ == 0) fullSnapshot else throw RpcException(RpcError(4001, "not_found"), "session.resume failed: 4001")
         }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { seen.value?.problem != null }
             assertTrue(seen.value!!.loaded)
             assertEquals(listOf(ChatItem.User("h-1", "Count to ten.")), seen.value!!.chat.items)
@@ -225,7 +225,7 @@ class ChatFeedTest {
             val seen = MutableStateFlow<ChatFeedState?>(null)
             val job = launch { ChatFeed(link, ResumedSessions(), session).states(from).collect { seen.value = it } }
             withTimeout(10_000) {
-                link.state.value = LinkState.Online(endpoint, 3)
+                link.state.value = LinkState.Online("pc", endpoint, 3)
                 waitUntil { seen.value?.problem == null && seen.value?.chat?.items?.size == 2 }
             }
             job.cancel()
@@ -239,11 +239,11 @@ class ChatFeedTest {
         val resumed = ResumedSessions()
         val link = FakeLink { call -> if (call.method == "session.events.since") oneMissedDelta else fullSnapshot }
         run(link, resumed) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
             assertTrue(resumed.claim(2, session)) // the watcher, on the next socket
             resumed.subscribed(2, session, null, "sub-w") // and Hermes answered its resume
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { seen.value?.chat?.items?.size == 2 }
             delay(50)
         }
@@ -265,7 +265,7 @@ class ChatFeedTest {
         }
         val busy = ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required")
         val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = busy)
-        link.state.value = LinkState.Online(endpoint, 3)
+        link.state.value = LinkState.Online("pc", endpoint, 3)
         val seen = MutableStateFlow<ChatFeedState?>(null)
         runBlocking {
             val feed = ChatFeed(link, resumed, session)
@@ -296,7 +296,7 @@ class ChatFeedTest {
         }
         val busy = ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required")
         val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = busy)
-        link.state.value = LinkState.Online(endpoint, 3)
+        link.state.value = LinkState.Online("pc", endpoint, 3)
         val seen = MutableStateFlow<ChatFeedState?>(null)
         runBlocking {
             val feed = ChatFeed(link, resumed, session)
@@ -321,7 +321,7 @@ class ChatFeedTest {
         val resumed = ResumedSessions()
         val link = FakeLink { call -> if (call.method == "session.events.since") oneMissedDelta else omittedSnapshot }
         val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true)
-        link.state.value = LinkState.Online(endpoint, 2)
+        link.state.value = LinkState.Online("pc", endpoint, 2)
         assertTrue(resumed.claim(2, session)) // the watcher, its resume still out
         val seen = MutableStateFlow<ChatFeedState?>(null)
         runBlocking {
@@ -348,7 +348,7 @@ class ChatFeedTest {
     fun aCancelledAttemptLeavesTheWatchersClaimAlone() {
         val resumed = ResumedSessions()
         val link = FakeLink { awaitCancellation() }
-        link.state.value = LinkState.Online(endpoint, 1)
+        link.state.value = LinkState.Online("pc", endpoint, 1)
         assertTrue(resumed.claim(1, session)) // the watcher resumed this session on this socket
         runBlocking {
             val job = launch { ChatFeed(link, resumed, session).states().collect {} }
@@ -370,7 +370,7 @@ class ChatFeedTest {
             oneMissedDelta
         }
         val from = ChatFeedState(ChatReducer.fromSnapshot(session, fullSnapshot as JsonObject), loaded = true, problem = ChatLoadProblem.Unknown("timed out"))
-        link.state.value = LinkState.Online(endpoint, 3)
+        link.state.value = LinkState.Online("pc", endpoint, 3)
         runBlocking {
             val job = launch { ChatFeed(link, resumed, session).states(from).collect {} }
             withTimeout(10_000) { waitUntil { link.calls.isNotEmpty() } }
@@ -389,9 +389,9 @@ class ChatFeedTest {
             if (call.method == "session.events.since") json("""{"events":[],"truncated":true,"snapshot_required":true}""") else fullSnapshot
         }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             waitUntil { link.calls.size == 3 }
         }
         assertEquals(listOf("session.resume", "session.events.since", "session.resume"), link.methods())
@@ -403,7 +403,7 @@ class ChatFeedTest {
         val resumed = ResumedSessions()
         val link = FakeLink { fullSnapshot }
         run(link, resumed) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
             link.event("message.delta", session, """{"text":"partial"}""", seq = 11)
             waitUntil { seen.value?.chat?.items?.size == 2 }
@@ -420,7 +420,7 @@ class ChatFeedTest {
         val data = json("""{"reason":"runtime_coordination_required"}""") as JsonObject
         val link = FakeLink { throw RpcException(RpcError(4001, "session.resume failed", data), "session.resume failed: 4001") }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.problem != null }
             assertEquals(ChatLoadProblem.BusyElsewhere("4001 runtime_coordination_required"), seen.value!!.problem)
             assertFalse(seen.value!!.loaded)
@@ -431,7 +431,7 @@ class ChatFeedTest {
     fun aRefusedResumeWithoutAnErrorBodyPublishesUnknownWithTheMessage() {
         val link = FakeLink { throw RpcException(null, "session.resume timed out") }
         run(link, ResumedSessions()) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.problem != null }
             assertEquals(ChatLoadProblem.Unknown("session.resume timed out"), seen.value!!.problem)
         }
@@ -442,7 +442,7 @@ class ChatFeedTest {
         val resumed = ResumedSessions()
         val link = FakeLink { throw RpcException(RpcError(4001, "not_found"), "session.resume failed: 4001") }
         run(link, resumed) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.problem != null }
             assertFalse(seen.value!!.loaded)
             assertEquals(emptySet<String>(), resumed.snapshot(1))
@@ -457,7 +457,7 @@ class ChatFeedTest {
             InboundFrame.ServerRequest(id, "sudo", HermesJson.parseToJsonElement("""{"session_id":"s1","command":"sudo ls"}""") as JsonObject),
         )
         run(link, resumed) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             waitUntil { seen.value?.loaded == true }
             // Session ids repeat across profiles on a host-scoped socket: once profile pm's own "s1" is attached
             // here too, a request naming "s1" may be pm's, so this chat (the launch profile's) does not show it.

@@ -57,7 +57,7 @@ class StocksViewModelTest {
     fun stop() = scope.cancel()
 
     private fun shown() {
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         vm.homeVisible(true)
     }
 
@@ -65,9 +65,9 @@ class StocksViewModelTest {
     fun nothingIsCalledUntilVisibleAndOnline() {
         vm.homeVisible(true)
         assertTrue(sent.isEmpty())
-        link.value = LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 1, null)
+        link.value = LinkState.Offline("pc1", 1_000, OfflineCause.Unreachable, "", lan, 1, null)
         assertTrue(sent.isEmpty())
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         assertTrue(sent.map { it.path }.containsAll(listOf("watchlist", "news", "quotes", "holdings")))
         assertEquals(listOf("BBCA", "BBRI", "TLKM"), vm.uiState.value.watchCodes)
         assertTrue(vm.uiState.value.quotes!!.market.isOpen)
@@ -86,18 +86,18 @@ class StocksViewModelTest {
     }
 
     @Test
-    fun stocksLoadWhileHermesIsDown() = loadsWhile(LinkState.HermesDown("close 4503", tailnet))
+    fun stocksLoadWhileHermesIsDown() = loadsWhile(LinkState.HermesDown("pc1", "close 4503", tailnet))
 
     @Test
-    fun stocksLoadWhileHermesIsUpdated() = loadsWhile(LinkState.HermesUpdated("close 4505", tailnet))
+    fun stocksLoadWhileHermesIsUpdated() = loadsWhile(LinkState.HermesUpdated("pc1", "close 4505", tailnet))
 
     @Test
     fun noStocksCallWhileNothingAnswersOrTheUserMustAct() {
-        val certificate = LinkState.Offline(1_000, OfflineCause.CertificateChanged, "certificate differs", lan, 1, null)
+        val certificate = LinkState.Offline("pc1", 1_000, OfflineCause.CertificateChanged, "certificate differs", lan, 1, null)
         vm.homeVisible(true)
         vm.holdingsVisible(true)
         vm.newsVisible(true)
-        for (state in listOf(certificate, LinkState.Idle, LinkState.Revoked, LinkState.Stopped, LinkState.Connecting)) {
+        for (state in listOf(certificate, LinkState.Idle, LinkState.Revoked("pc1"), LinkState.Stopped, LinkState.Connecting)) {
             link.value = state
             vm.refresh()
             vm.showFees()
@@ -109,19 +109,19 @@ class StocksViewModelTest {
     @Test
     fun holdingsAndNewsLoadOnEveryShowAndWhenTheServerComesBack() {
         fun count(path: String) = sent.count { it.path == path && it.method == "GET" }
-        link.value = LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 1, null)
+        link.value = LinkState.Offline("pc1", 1_000, OfflineCause.Unreachable, "", lan, 1, null)
         vm.holdingsVisible(true)
         vm.newsVisible(true)
         assertEquals(0, count("holdings"))
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         assertEquals(1, count("holdings"))
         assertEquals(1, count("news"))
         assertEquals("the holdings page's fee line", 1, count("settings"))
-        link.value = LinkState.Offline(2_000, OfflineCause.ConnectionLost, "", lan, 1, null)
-        link.value = LinkState.HermesDown("close 4503", lan)
+        link.value = LinkState.Offline("pc1", 2_000, OfflineCause.ConnectionLost, "", lan, 1, null)
+        link.value = LinkState.HermesDown("pc1", "close 4503", lan)
         assertEquals("back while shown", 2, count("holdings"))
         assertEquals(2, count("news"))
-        link.value = LinkState.Online(lan, 2)
+        link.value = LinkState.Online("pc1", lan, 2)
         assertEquals("still reachable: no extra read", 2, count("holdings"))
         vm.holdingsVisible(false)
         vm.holdingsVisible(true)
@@ -175,7 +175,7 @@ class StocksViewModelTest {
         fun count(path: String) = sent.count { it.path == path && it.method == "GET" }
         vm.detailVisible(true)
         assertTrue("not before the server answers", sent.isEmpty())
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         assertEquals(1, count("watchlist"))
         assertEquals(1, count("holdings"))
         assertEquals(1, count("settings"))
@@ -196,5 +196,23 @@ class StocksViewModelTest {
         assertEquals("BBRI", sheet.code)
         assertEquals(false, sheet.editing)
         assertNull(vm.uiState.value.search)
+    }
+
+    // MP2b: right after a switch the link may still be the old PC's; this PC's stocks never call that address.
+    @Test
+    fun anotherPcsLinkIsNotReachableAndShowsAsConnecting() {
+        vm.homeVisible(true)
+        vm.holdingsVisible(true)
+        vm.newsVisible(true)
+        for (state in listOf(LinkState.Online("pcA", lan, 1), LinkState.HermesDown("pcA", "close 4503", lan), LinkState.Offline("pcA", 1_000, OfflineCause.Unreachable, "", lan, 1, null))) {
+            link.value = state
+            vm.refresh()
+            assertTrue("$state called ${sent.map { it.path }}", sent.isEmpty())
+            assertEquals("$state", false, vm.uiState.value.reachable)
+            assertEquals("$state", LinkState.Connecting, vm.uiState.value.link)
+        }
+        link.value = LinkState.Online("pc1", lan, 2)
+        assertTrue(sent.map { it.path }.containsAll(listOf("watchlist", "quotes", "holdings", "news")))
+        assertEquals(LinkState.Online("pc1", lan, 2), vm.uiState.value.link)
     }
 }

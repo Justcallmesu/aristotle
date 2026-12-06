@@ -62,7 +62,7 @@ class StockDetailTrackTest {
     }
 
     private fun show() {
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         vm.visible(true)
         waitFor("the record is read") { vm.uiState.value.track != null }
     }
@@ -99,7 +99,7 @@ class StockDetailTrackTest {
     @Test
     fun `a failed record read leaves the page without a line instead of failing it`() {
         track = StocksReply.Http(404, """{"error":"not_found"}""")
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         vm.visible(true)
         waitFor("the read was tried") { sent.any { it.path == "track-record" } }
         runBlocking { delay(100) }

@@ -36,7 +36,7 @@ class ChatViewModelLockTest {
 
     private class FakeLink(snapshot: String) : RelayLink {
         private val resumeResult: JsonElement = HermesJson.parseToJsonElement(snapshot)
-        override val state = MutableStateFlow<LinkState>(LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
+        override val state = MutableStateFlow<LinkState>(LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
         override val events: SharedFlow<InboundFrame> = MutableSharedFlow(extraBufferCapacity = 8)
         val calls = CopyOnWriteArrayList<Pair<String, JsonObject>>()
         val responses = CopyOnWriteArrayList<Pair<String, JsonObject>>()

@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.justcallmesu.aristotle.data.ConnectionProblem
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.forPc
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.HoldingInput
 import io.github.justcallmesu.aristotle.data.stocks.HoldingsBody
 import io.github.justcallmesu.aristotle.data.stocks.NewsBody
@@ -112,6 +114,8 @@ data class StocksUiState(
  * ([serverEndpoint]: online, Hermes down or Hermes updated; stocks need no Hermes). Prices are read every 60 s only while
  * the Stocks view is visible, the market open and the server reachable ([QuoteRefresher]). Each view (Home's Stocks,
  * Holdings, News) loads when it is shown and again each time the server becomes reachable while it is shown.
+ * The link is read as [pc]'s ([forPc], [serverEndpointFor], MP2b): another PC's state shows as connecting and its
+ * address is never called with [pc]'s token. The other stocks ViewModels read it the same way.
  */
 class StocksViewModel(
     private val pc: PcCredentials,
@@ -124,7 +128,7 @@ class StocksViewModel(
     private val searchPause: suspend () -> Unit = { delay(SEARCH_DEBOUNCE_MILLIS) },
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val state = MutableStateFlow(StocksUiState(link = link.value))
+    private val state = MutableStateFlow(StocksUiState(link = link.value.forPc(pc.pcId)))
     val uiState: StateFlow<StocksUiState> = state.asStateFlow()
 
     private val homeVisible = MutableStateFlow(false)
@@ -136,7 +140,7 @@ class StocksViewModel(
     private var searchJob: Job? = null
 
     init {
-        work.launch { link.collect { l -> state.update { it.copy(link = l) } } }
+        work.launch { link.collect { l -> state.update { it.copy(link = l.forPc(pc.pcId)) } } }
         work.launch { active.collect { on -> if (on) loadLists() } }
         work.launch { shownAndReachable(holdingsVisible).collect { on -> if (on) loadHoldingsPage() } }
         work.launch { shownAndReachable(newsVisible).collect { on -> if (on) loadNews() } }
@@ -146,7 +150,7 @@ class StocksViewModel(
 
     /** True while [shown] and the server answers; each rise (shown again, or the server back) is one load. */
     private fun shownAndReachable(shown: StateFlow<Boolean>) =
-        combine(shown, link) { on, l -> on && l.serverEndpoint != null }.distinctUntilChanged()
+        combine(shown, link) { on, l -> on && l.serverEndpointFor(pc.pcId) != null }.distinctUntilChanged()
 
     /** The Stocks view is on screen and resumed (or not). */
     fun homeVisible(visible: Boolean) {
@@ -437,7 +441,7 @@ class StocksViewModel(
 
     /** The API on the address aristotle-server answered on; null while it does not answer ([serverEndpoint]). */
     private fun api(): StocksApi? {
-        val endpoint = link.value.serverEndpoint ?: return null
+        val endpoint = link.value.serverEndpointFor(pc.pcId) ?: return null
         return StocksApi { request -> transport.send(pc, endpoint, request) }
     }
 

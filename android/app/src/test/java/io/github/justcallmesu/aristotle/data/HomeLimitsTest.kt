@@ -108,7 +108,7 @@ class HomeLimitsTest {
 
     private fun show() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
     }
 
@@ -167,7 +167,7 @@ class HomeLimitsTest {
         settle()
         assertEquals(0, reads.size)
         visible.value = false
-        link.value = LinkState.Online(lan, 1) // online
+        link.value = LinkState.Online("pc", lan, 1) // online
         settle()
         assertEquals(0, reads.size)
     }
@@ -184,7 +184,7 @@ class HomeLimitsTest {
     @Test
     fun `a pull while hidden is not a read when Home shows`() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         poller.force()
         settle()
         visible.value = true

@@ -124,9 +124,14 @@ class LinkManager(
     /**
      * A LAN address discovery just verified (Q65, [useFound]): a one-shot candidate, tried first by the next round on a
      * LAN-first network or beside a Tailscale relay. Stored only once a relay connects through it ([refreshAddresses]).
+     * It names the PC the search ran for: a session uses only its own PC's (red-team M4). Emptied when a session starts.
      */
     @Volatile
-    private var found: ServerEndpoint? = null
+    private var found: FoundAddress? = null
+
+    /** The PC whose session runs now; null while unpaired or stopped. A find for any other PC is dropped ([useFound]). */
+    @Volatile
+    private var sessionPc: String? = null
 
     /** LAN addresses that keep dropping after `gateway.ready` (TL1e); kept across stops and restarts of the session. */
     private val flaps = LanFlaps(timings.flapDrops, timings.flapWindowMillis, timings.flapDemoteMillis)
@@ -151,13 +156,20 @@ class LinkManager(
         combine(credentials.map { (it as? CredentialState.Paired)?.credentials }, stopped, ::Target)
             // The link updates the stored addresses itself; only another PC, token or a stop restarts it.
             .distinctUntilChanged { a, b -> a.pc?.pcId == b.pc?.pcId && a.pc?.token == b.pc?.token && a.stopped == b.stopped }
+            // collectLatest cancels the running session and joins it before the next block starts, so nothing the
+            // old session publishes can follow the next session's first state (MP2b).
             .collectLatest { target ->
                 when {
-                    target.pc == null -> current.value = LinkState.Idle
-                    target.stopped -> current.value = LinkState.Stopped
+                    target.pc == null -> noSession(LinkState.Idle)
+                    target.stopped -> noSession(LinkState.Stopped)
                     else -> PcSession(target.pc).run()
                 }
             }
+    }
+
+    private fun noSession(state: LinkState) {
+        sessionPc = null
+        current.value = state
     }
 
     /** The app is in front again: a stopped link starts, one waiting to retry tries now. */
@@ -176,13 +188,16 @@ class LinkManager(
     }
 
     /**
-     * LAN discovery verified [endpoint] with the pin (Q65, [PcFinder]); nothing is stored yet. On a LAN-first network the
-     * next round tries it first and one waiting to retry tries at once; a link online over Tailscale opens a relay to it
-     * beside its own and moves only when that one is ready. A link already online on a LAN address stays where it is.
+     * LAN discovery for [pcId] verified [endpoint] with that PC's pin (Q65, [PcFinder]); nothing is stored yet. Dropped
+     * unless [pcId]'s session is the one running (a search that finished after a switch, red-team M4). On a LAN-first
+     * network the next round tries it first and one waiting to retry tries at once; a link online over Tailscale opens
+     * a relay to it beside its own and moves only when that one is ready. A link already online on a LAN address stays
+     * where it is.
      */
-    fun useFound(endpoint: ServerEndpoint) {
+    fun useFound(pcId: String, endpoint: ServerEndpoint) {
+        if (pcId != sessionPc) return
         removed = removed - endpoint
-        found = endpoint
+        found = FoundAddress(pcId, endpoint)
         wakes.trySend(Wake.Found)
     }
 
@@ -193,7 +208,7 @@ class LinkManager(
      */
     fun addressRemoved(endpoint: ServerEndpoint) {
         removed = removed + endpoint
-        if (found == endpoint) found = null
+        if (found?.endpoint == endpoint) found = null
         wakes.trySend(Wake.Removed)
     }
 
@@ -205,8 +220,13 @@ class LinkManager(
 
     override fun respond(requestId: String, result: JsonObject): Boolean = live?.respond(requestId, result) ?: false
 
-    /** One paired PC, from pairing (or start) until it is forgotten. */
+    /**
+     * One paired PC, from pairing (or start) until it is forgotten. Every state and history line it publishes names
+     * [paired]'s pcId (MP2b), whatever PC is active by the time a consumer reads it.
+     */
     private inner class PcSession(private val paired: PcCredentials) {
+        private val pcId = paired.pcId
+
         private var failures = 0
         private var offlineSince: Long? = null
 
@@ -216,23 +236,25 @@ class LinkManager(
 
         suspend fun run() {
             removed = emptySet()
+            found = null
+            sessionPc = pcId
             current.value = LinkState.Connecting
             while (true) {
                 val end = nextRound()
                 LinkHistory.reasonOf(end)?.let(::wentOffline)
                 when (end) {
                     RoundEnd.Revoked -> {
-                        current.value = LinkState.Revoked
+                        current.value = LinkState.Revoked(pcId)
                         return
                     }
                     is RoundEnd.HermesUpdated -> {
                         reached()
-                        current.value = LinkState.HermesUpdated(end.details, end.address)
+                        current.value = LinkState.HermesUpdated(pcId, end.details, end.address)
                         awaitUser()
                     }
                     is RoundEnd.HermesDown -> {
                         reached()
-                        current.value = LinkState.HermesDown(end.details, end.address)
+                        current.value = LinkState.HermesDown(pcId, end.details, end.address)
                         sleep(timings.hermesDownRetryMillis)
                     }
                     RoundEnd.Switch -> current.value = LinkState.Connecting
@@ -247,12 +269,12 @@ class LinkManager(
             lastOnline = null
             if (reason == lastOffline) return
             lastOffline = reason
-            history.record(ConnectionEvent.Offline(reason))
+            history.record(ConnectionEvent.Offline(pcId, reason))
         }
 
         private fun cameOnline(endpoint: ServerEndpoint) {
             val before = lastOnline
-            history.record(if (before != null && before != endpoint) ConnectionEvent.Switched(before, endpoint) else ConnectionEvent.Connected(endpoint))
+            history.record(if (before != null && before != endpoint) ConnectionEvent.Switched(pcId, before, endpoint) else ConnectionEvent.Connected(pcId, endpoint))
             lastOnline = endpoint
             lastOffline = null
         }
@@ -262,7 +284,7 @@ class LinkManager(
             drainWakes()
             val pc = latest()
             val preferLan = network.prefersLan()
-            val hint = found.also { found = null }?.takeIf { preferLan }
+            val hint = takeFound()?.takeIf { preferLan }
             val order = EndpointChoice.withFound(EndpointChoice.order(pc, preferLan), hint)
             round(pc, flaps.order(order, network.localNetworks(), clock()))
         } catch (e: CancellationException) {
@@ -270,6 +292,12 @@ class LinkManager(
         } catch (e: Exception) {
             LinkEnds.unexpected(e)
         }
+
+        /** The found address (Q65) when it is this PC's; another PC's is never tried here. */
+        private fun foundHere(): ServerEndpoint? = found?.takeIf { it.pcId == pcId }?.endpoint
+
+        /** [foundHere], used once: the slot is emptied whatever it held. */
+        private fun takeFound(): ServerEndpoint? = foundHere().also { found = null }
 
         /** The stored entry as it is now (the link itself updates its addresses); [paired] if it is gone. */
         private fun latest(): PcCredentials =
@@ -391,7 +419,7 @@ class LinkManager(
                     when (val next = onlineOn(within, pc, dial)) {
                         is Watch.Over -> {
                             if (next.end is RoundEnd.Lost && flaps.dropped(dial.endpoint, network.localNetworks(), clock())) {
-                                history.record(ConnectionEvent.Demoted(dial.endpoint))
+                                history.record(ConnectionEvent.Demoted(pcId, dial.endpoint))
                             }
                             return next.end
                         }
@@ -410,7 +438,7 @@ class LinkManager(
             reachedOn(dial.endpoint)
             cameOnline(dial.endpoint)
             live = dial.rpc
-            current.value = LinkState.Online(dial.endpoint, ++generation)
+            current.value = LinkState.Online(pcId, dial.endpoint, ++generation)
             dial.live.complete(Unit)
             // Not joined: the link moves on the moment the relay ends, whatever the refresh is doing.
             val refresh = scope.launch { refreshAddresses(pc, dial.endpoint) }
@@ -430,7 +458,7 @@ class LinkManager(
                                     null
                                 }
                                 trial == null && movesToFound(wake, dial.endpoint) -> {
-                                    trial = found.also { found = null }
+                                    trial = takeFound()
                                         ?.takeUnless { flaps.demoted(it, network.localNetworks(), clock()) }
                                         ?.let { within.trial(pc, it) }
                                     null
@@ -505,7 +533,7 @@ class LinkManager(
 
         /** Still connecting: on a LAN-first network the verified address goes before any other being tried. */
         private fun connectsToFound(wake: Wake, endpoint: ServerEndpoint): Boolean =
-            wake == Wake.Found && network.prefersLan() && found.let { it != null && it != endpoint }
+            wake == Wake.Found && network.prefersLan() && foundHere().let { it != null && it != endpoint }
 
         private fun endOf(end: SocketEnd, endpoint: ServerEndpoint): RoundEnd = when (end) {
             is SocketEnd.Closed -> LinkEnds.ofClose(end.code, end.reason, endpoint)
@@ -529,9 +557,9 @@ class LinkManager(
             failures++
             val since = offlineSince ?: clock().also { offlineSince = it }
             val delay = timings.backoff.delayMillis(failures)
-            current.value = LinkState.Offline(since, end.cause, end.details, end.address, failures, clock() + delay)
+            current.value = LinkState.Offline(pcId, since, end.cause, end.details, end.address, failures, clock() + delay)
             sleep(delay)
-            current.update { if (it is LinkState.Offline) it.copy(nextAttemptAtMillis = null) else it }
+            updateOffline { it.copy(nextAttemptAtMillis = null) }
         }
 
         /**
@@ -544,9 +572,14 @@ class LinkManager(
             reached()
             val since = clock().also { offlineSince = it }
             val next = since + timings.supersededRetryMillis
-            current.value = LinkState.Offline(since, OfflineCause.Superseded, end.details, end.address, attempt = 0, nextAttemptAtMillis = next, waiting = true)
+            current.value = LinkState.Offline(pcId, since, OfflineCause.Superseded, end.details, end.address, attempt = 0, nextAttemptAtMillis = next, waiting = true)
             sleep(timings.supersededRetryMillis)
-            current.update { if (it is LinkState.Offline) it.copy(nextAttemptAtMillis = null, waiting = false) else it }
+            updateOffline { it.copy(nextAttemptAtMillis = null, waiting = false) }
+        }
+
+        /** Changes the published state only while it is still this PC's offline state. */
+        private fun updateOffline(change: (LinkState.Offline) -> LinkState.Offline) {
+            current.update { if (it is LinkState.Offline && it.pcId == pcId) change(it) else it }
         }
 
         /**
@@ -578,6 +611,9 @@ class LinkManager(
     }
 
     private data class Target(val pc: PcCredentials?, val stopped: Boolean)
+
+    /** A verified LAN address ([useFound]) and the PC the search ran for. */
+    private data class FoundAddress(val pcId: String, val endpoint: ServerEndpoint)
 
     /** One relay socket, opening or open. [live]: complete once its events may reach the screens. */
     private class Dial(

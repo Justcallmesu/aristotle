@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.forPc
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.StocksApi
 import io.github.justcallmesu.aristotle.data.stocks.StocksError
 import io.github.justcallmesu.aristotle.data.stocks.StocksResult
@@ -100,14 +102,14 @@ class TrackRecordViewModel(
     private val retryLink: () -> Unit = {},
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val state = MutableStateFlow(TrackUiState(link = link.value))
+    private val state = MutableStateFlow(TrackUiState(link = link.value.forPc(pc.pcId)))
     val uiState: StateFlow<TrackUiState> = state.asStateFlow()
 
     private val visible = MutableStateFlow(false)
 
     init {
-        work.launch { link.collect { l -> state.update { it.copy(link = l) } } }
-        work.launch { combine(visible, link) { on, l -> on && l.serverEndpoint != null }.distinctUntilChanged().collect { on -> if (on) load() } }
+        work.launch { link.collect { l -> state.update { it.copy(link = l.forPc(pc.pcId)) } } }
+        work.launch { combine(visible, link) { on, l -> on && l.serverEndpointFor(pc.pcId) != null }.distinctUntilChanged().collect { on -> if (on) load() } }
     }
 
     fun pageVisible(on: Boolean) {
@@ -136,7 +138,7 @@ class TrackRecordViewModel(
     }
 
     private suspend fun load() {
-        val endpoint = link.value.serverEndpoint ?: return
+        val endpoint = link.value.serverEndpointFor(pc.pcId) ?: return
         val api = StocksApi { request -> transport.send(pc, endpoint, request) }
         when (val result = api.trackRecord()) {
             is StocksResult.Ok -> state.update { it.copy(body = result.value, problem = null) }

@@ -5,6 +5,7 @@ import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
+import io.github.justcallmesu.aristotle.data.onlineFor
 
 /**
  * One stored PC address as Settings lists it (TS1, Q73). [lastWorked]: its kind's last working address. [inUse]: the
@@ -29,9 +30,10 @@ object ConnectionRows {
     /**
      * The PC's stored addresses grouped as the user thinks of them: Wi-Fi (LAN) first, then Tailscale. Within a kind,
      * the one that worked last leads, then the stored order (newest reported first, [io.github.justcallmesu.aristotle.data.PcAddresses.merge]).
+     * The address in use is marked only when the relay is [pc]'s own ([onlineFor], MP2b).
      */
     fun addresses(pc: PcCredentials, link: LinkState): List<AddressRow> {
-        val online = (link as? LinkState.Online)?.endpoint
+        val online = link.onlineFor(pc.pcId)?.endpoint
         return KIND_ORDER.flatMap { kind ->
             val last = pc.lastGoodOf(kind)
             pc.addresses.filter { it.network == kind }

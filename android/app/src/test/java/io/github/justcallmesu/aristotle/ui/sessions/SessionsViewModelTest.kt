@@ -106,7 +106,7 @@ class SessionsViewModelTest {
     fun liveThenHistoryAndPagingPastFifty() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         assertEquals("default", vm.uiState.value.profileName)
         assertEquals(51, vm.keys().size)
@@ -125,7 +125,7 @@ class SessionsViewModelTest {
     fun switchingTheProfileRelistsAndIsRemembered() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         vm.openProfiles()
         waitFor("roster") { vm.uiState.value.picker?.options != null }
@@ -156,7 +156,7 @@ class SessionsViewModelTest {
         selection.select("pm")
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         assertEquals("pm-live-0", vm.keys().first())
         assertTrue(link.calls.filter { it.method == "session.list" }.all { it.text("profile") == "pm" })
@@ -166,7 +166,7 @@ class SessionsViewModelTest {
     fun aPinMovesTheRowToPinnedOnThisPhoneOnly() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         val row = vm.uiState.value.items!!.rows().first { it.key == "default-h7" }
         vm.showActions(row)
@@ -183,7 +183,7 @@ class SessionsViewModelTest {
     fun searchFiltersTheLoadedRows() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         vm.openSearch()
         vm.search("H 4")
@@ -199,7 +199,7 @@ class SessionsViewModelTest {
         selection.select("pm")
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         vm.newSession()
         waitFor("created") { vm.uiState.value.open != null }
@@ -213,7 +213,7 @@ class SessionsViewModelTest {
     fun renameSendsTheMutationAndAFailureIsShown() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         val row = vm.uiState.value.items!!.rows().first()
         vm.startRename(row)
@@ -249,7 +249,7 @@ class SessionsViewModelTest {
             if (call.method == "session.list" && call.text("scope") == "stored" && storedFails) throw refusal("storage_unavailable") else hermes(call)
         }
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("live rows") { vm.uiState.value.items != null }
         assertNull(vm.uiState.value.listProblem)
         assertEquals(listOf("default-live-0"), vm.keys())
@@ -265,7 +265,7 @@ class SessionsViewModelTest {
     fun sessionsChangedRefetchesLiveOnlyAndPullToRefreshBoth() {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.items != null }
         repeat(5) { link.events.tryEmit(InboundFrame.Event(RpcFrames.SESSIONS_CHANGED, "", null)) }
         waitFor("live refetch") { count(link, "live") == 2 }
@@ -283,7 +283,7 @@ class SessionsViewModelTest {
         selection.select("gone")
         val link = FakeLink { call -> if (call.text("profile") == "gone" && call.method == "session.list") throw refusal("profile_mismatch") else hermes(call) }
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("fell back") { vm.uiState.value.items != null }
         assertNull(vm.uiState.value.profile)
         assertNull(vm.uiState.value.listProblem)

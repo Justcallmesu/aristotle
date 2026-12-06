@@ -60,8 +60,8 @@ class ChatTextTest {
     // design.md: no spinners or cursor while offline; T11 review MINOR-6/7: nor once the reattach was refused.
     @Test
     fun liveWorkShowsOnlyWhileOnlineAndAttached() {
-        val online = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)
-        val offline = LinkState.Offline(0, OfflineCause.ConnectionLost, "", null, 1, null)
+        val online = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)
+        val offline = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", null, 1, null)
         val loaded = ChatFeedState(ChatState("s1"), loaded = true)
         assertTrue(ChatLive.of(loaded, online))
         assertFalse(ChatLive.of(loaded, offline))

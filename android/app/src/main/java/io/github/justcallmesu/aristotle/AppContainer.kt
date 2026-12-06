@@ -23,7 +23,6 @@ import io.github.justcallmesu.aristotle.data.HomeViewStore
 import io.github.justcallmesu.aristotle.data.DeviceMaker
 import io.github.justcallmesu.aristotle.data.QuoteGate
 import io.github.justcallmesu.aristotle.data.QuoteSource
-import io.github.justcallmesu.aristotle.data.ServerVersions
 import io.github.justcallmesu.aristotle.data.WhatsNewCard
 import io.github.justcallmesu.aristotle.data.ResumedSessions
 import io.github.justcallmesu.aristotle.data.ScreenFocus
@@ -49,6 +48,7 @@ import io.github.justcallmesu.aristotle.data.PcFinder
 import io.github.justcallmesu.aristotle.data.PcSearch
 import io.github.justcallmesu.aristotle.data.TcpPortProbe
 import io.github.justcallmesu.aristotle.data.LinkState
+import io.github.justcallmesu.aristotle.data.PcForget
 import io.github.justcallmesu.aristotle.data.PcRecords
 import io.github.justcallmesu.aristotle.data.ProfileSelection
 import io.github.justcallmesu.aristotle.data.SessionPins
@@ -58,7 +58,7 @@ import io.github.justcallmesu.aristotle.data.chat.ChatDrafts
 import io.github.justcallmesu.aristotle.background.AppLocales
 import io.github.justcallmesu.aristotle.data.AppLanguage
 import io.github.justcallmesu.aristotle.data.PcCredentials
-import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.AlertPolicy
 import io.github.justcallmesu.aristotle.data.stocks.AnalysisLang
 import io.github.justcallmesu.aristotle.data.stocks.StockAlert
@@ -241,6 +241,12 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     })
     val background = BackgroundController(context, link, credentials.state, settings, scope)
 
+    /** What a forgotten PC leaves behind on disk: its entry, the history and debug log, the server versions (B1). */
+    private val forgetting = PcForget(credentials, clearLogs = {
+        connectionLog.clear()
+        withContext(Dispatchers.IO) { diagnostics.clear() }
+    })
+
     /** HyperOS stops background apps unless told otherwise; the battery guide is for these phones (spec Q27). */
     val isXiaomiFamily = DeviceMaker.isXiaomiFamily(Build.MANUFACTURER, Build.BRAND)
 
@@ -298,7 +304,8 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         link.start()
         LanAutoFind(linkScope, wifi.current, wifi, link.state, { (credentials.state.value as? CredentialState.Paired)?.credentials }, finder).start()
         terminalAccess.start()
-        scope.launch { link.state.collect { if (it == LinkState.Revoked) forgetPc(PairNotice.Revoked) } }
+        // A revoke names its PC: that PC goes, even when the user switched to another one meanwhile (B1).
+        scope.launch { PcForget.revokes(link.state).collect { pcId -> forgetRevoked(pcId) } }
         scope.launch { link.state.map(::linkLogLine).distinctUntilChanged().collect { AppLog.i(it) } }
         scope.launch { credentials.state.collect { profileSelection.follow((it as? CredentialState.Paired)?.credentials?.pcId) } }
         notifier.createChannels()
@@ -313,7 +320,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     /**
      * The stock alerts long-poll (TBA2, TSC0 §2): process-wide, so the "keep connected" service (which keeps the process)
      * keeps it with the app closed; with that off it runs only while the app is on screen (Q109, [AlertPolicy]). It
-     * needs only aristotle-server, not Hermes ([serverEndpoint]). New alerts become notifications on the stock channel.
+     * needs only aristotle-server, not Hermes ([serverEndpointFor]). New alerts become notifications on the stock channel.
      */
     private fun watchStockAlerts() {
         val target = combine(credentials.state, link.state, background.appVisible, background.keepRunning, AlertPolicy::target)
@@ -359,17 +366,22 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     }
 
     /** Forgets the active PC and returns to pairing, optionally telling the user why. */
-    fun forgetPc(reason: PairNotice?) {
+    fun forgetPc(reason: PairNotice?) = forget(reason) { forgetting.active() }
+
+    /**
+     * [pcId] revoked this phone: that PC's entry goes, never the one active by then (B1). With no other PC stored this
+     * is the pair screen with the Revoked notice, as before; with another one the store moves to it (MP4 adds its banner).
+     */
+    private fun forgetRevoked(pcId: String) = forget(PairNotice.Revoked) { forgetting.revoked(pcId) }
+
+    private fun forget(reason: PairNotice?, removeEntry: suspend () -> Unit) {
         notice.value = reason
         epoch.value += 1
         clearAlerts()
         clearStockState()
         scope.launch {
-            // A pairing that ended (Revoked, lost key) leaves no log of it behind, like Unpair.
-            connectionLog.clear()
-            withContext(Dispatchers.IO) { diagnostics.clear() }
-            credentials.wipeActive()
-            ServerVersions.clearAll()
+            // A pairing that ended (Revoked, lost key) leaves no log of it behind, like Unpair ([PcForget]).
+            removeEntry()
             clearAlerts()
             clearStockState()
         }

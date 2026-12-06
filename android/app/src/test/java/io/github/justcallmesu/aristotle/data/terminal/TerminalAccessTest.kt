@@ -61,7 +61,7 @@ class TerminalAccessTest {
         val access = access(dialer)
         assertNull(access.target.value)
         assertTrue(dialer.asked.isEmpty())
-        link.value = LinkState.Online(lan, generation = 1)
+        link.value = LinkState.Online("pc", lan, generation = 1)
         assertEquals(TerminalTarget(pc, lan, 1), access.awaitTarget())
         link.value = LinkState.Connecting
         assertNull(access.target.value)
@@ -71,12 +71,12 @@ class TerminalAccessTest {
     fun meIsReadAgainOnEveryConnectAtTheLinksAddress() {
         val dialer = FakeDialer(answer = true)
         val access = access(dialer)
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         access.awaitTarget()
-        link.value = LinkState.Online(tailnet, 2)
+        link.value = LinkState.Online("pc", tailnet, 2)
         assertEquals(TerminalTarget(pc, tailnet, 2), access.awaitTarget())
         dialer.answer = false
-        link.value = LinkState.Online(lan, 3)
+        link.value = LinkState.Online("pc", lan, 3)
         assertNull(access.target.value)
         assertEquals(listOf(lan, tailnet, lan), dialer.asked)
     }
@@ -85,10 +85,10 @@ class TerminalAccessTest {
     fun notAllowedOrUnreadableStaysHidden() {
         val dialer = FakeDialer(answer = false)
         val access = access(dialer)
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         assertNull(access.target.value)
         dialer.answer = null
-        link.value = LinkState.Online(lan, 2)
+        link.value = LinkState.Online("pc", lan, 2)
         assertNull(access.target.value)
         assertEquals(2, dialer.asked.size)
     }
@@ -97,11 +97,25 @@ class TerminalAccessTest {
     fun aSwitchOffHidesItUntilTheNextConnect() {
         val dialer = FakeDialer(answer = true)
         val access = access(dialer)
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         access.awaitTarget()
         access.turnedOff()
         assertNull(access.target.value)
-        link.value = LinkState.Online(lan, 2)
+        link.value = LinkState.Online("pc", lan, 2)
+        assertEquals(TerminalTarget(pc, lan, 2), access.awaitTarget())
+    }
+
+    // MP2b: after a switch the link may still be the old PC's; the new PC's token never goes to that address.
+    @Test
+    fun anotherPcsRelayGivesNoTerminalAndAsksNothing() {
+        val dialer = FakeDialer(answer = true)
+        val access = access(dialer)
+        credentials.value = CredentialState.Paired(pc.copy(pcId = "pcB", token = DeviceToken("tb")))
+        link.value = LinkState.Online("pc", lan, 1)
+        assertNull(access.target.value)
+        assertTrue("no /v1/me with B's token at A's address", dialer.asked.isEmpty())
+        credentials.value = CredentialState.Paired(pc)
+        link.value = LinkState.Online("pc", lan, 2)
         assertEquals(TerminalTarget(pc, lan, 2), access.awaitTarget())
     }
 }

@@ -134,7 +134,7 @@ class AlertsTest {
     private val lan = ServerEndpoint("192.168.1.61", 8760, Network.Lan)
     private val pc = PcCredentials("pc1", "dev1", listOf(lan), "ff", DeviceToken("t"))
     private val paired = CredentialState.Paired(pc)
-    private val online = LinkState.Online(lan, 1)
+    private val online = LinkState.Online("pc1", lan, 1)
 
     @Test
     fun `Q109 target - the PC to poll, from the real inputs`() {
@@ -148,7 +148,7 @@ class AlertsTest {
         assertNull("PC out of reach", AlertPolicy.target(paired, LinkState.Connecting, visible = true, keep = true))
         assertNull("link stopped", AlertPolicy.target(paired, LinkState.Stopped, visible = true, keep = true))
         // Hermes down: aristotle-server still answers, the alerts need only it.
-        assertEquals(target, AlertPolicy.target(paired, LinkState.HermesDown("4503", lan), visible = true, keep = false))
+        assertEquals(target, AlertPolicy.target(paired, LinkState.HermesDown("pc1", "4503", lan), visible = true, keep = false))
     }
 
     @Test

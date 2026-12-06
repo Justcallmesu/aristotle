@@ -87,7 +87,7 @@ class StockDetailAnalysisTest {
     private fun view() = vm.uiState.value.analysisView(null, thursday)
 
     private fun show() {
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         vm.visible(true)
     }
 
@@ -98,7 +98,7 @@ class StockDetailAnalysisTest {
         assertEquals(0, reads())
         assertEquals(AnalysisPhase.Unknown, view().phase)
         analysis = fixture("analysis_done.json")
-        link.value = LinkState.HermesDown("close 4503", lan)
+        link.value = LinkState.HermesDown("pc1", "close 4503", lan)
         waitFor("read while Hermes is down") { reads() == 1 && view().phase == AnalysisPhase.Done }
         settle()
         assertTrue("done: no polling", polls.isEmpty())

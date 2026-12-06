@@ -15,15 +15,15 @@ class ConnectionNoticeTest {
 
     @Test
     fun aLinkWaitingForTheUserHasANotice() {
-        val certificate = LinkState.Offline(1_000, OfflineCause.CertificateChanged, LinkEnds.CERT_DETAILS, lan, 1, null)
+        val certificate = LinkState.Offline("pc", 1_000, OfflineCause.CertificateChanged, LinkEnds.CERT_DETAILS, lan, 1, null)
         assertEquals(PageKind.CertificateChanged, noticeFor(certificate))
-        assertEquals(PageKind.HermesUpdated, noticeFor(LinkState.HermesUpdated("close 4505", lan)))
+        assertEquals(PageKind.HermesUpdated, noticeFor(LinkState.HermesUpdated("pc", "close 4505", lan)))
     }
 
     @Test
     fun aLinkThatRecoversByItselfHasNone() {
-        val unreachable = LinkState.Offline(1_000, OfflineCause.Unreachable, "unreachable", lan, 1, null)
-        for (state in listOf(LinkState.Online(lan, 1), LinkState.HermesDown("close 4503", lan), unreachable, LinkState.Connecting)) {
+        val unreachable = LinkState.Offline("pc", 1_000, OfflineCause.Unreachable, "unreachable", lan, 1, null)
+        for (state in listOf(LinkState.Online("pc", lan, 1), LinkState.HermesDown("pc", "close 4503", lan), unreachable, LinkState.Connecting)) {
             assertNull("$state", noticeFor(state))
         }
     }

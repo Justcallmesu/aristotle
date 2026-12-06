@@ -116,7 +116,7 @@ class ProjectsViewModelTest {
     private fun online(): Pair<FakeLink, SessionsViewModel> {
         val link = FakeLink(::hermes)
         val vm = viewModel(link)
-        link.state.value = LinkState.Online(lan, 1)
+        link.state.value = LinkState.Online("pc-1", lan, 1)
         waitFor("listed") { vm.uiState.value.ledger != null }
         return link to vm
     }

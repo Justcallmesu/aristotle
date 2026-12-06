@@ -32,7 +32,7 @@ class PcStatusPollerTest {
     private var answer: () -> PcStatus? = { PcStatus(cpuPercent = reads.size.toDouble()) }
 
     private val poller = PcStatusPoller(
-        scope, link, visible,
+        scope, link, "pc", visible,
         read = { endpoint -> reads += endpoint; answer() },
         intervalMillis = 10_000,
         clock = { now.get() },
@@ -64,7 +64,7 @@ class PcStatusPollerTest {
     @Test
     fun readsEveryTenSecondsWhileVisibleAndOnline() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
         awaitPause("first round")
         assertEquals(listOf(10_000L), pauses.toList())
@@ -82,7 +82,7 @@ class PcStatusPollerTest {
         settle()
         assertEquals(0, reads.size) // not online
         visible.value = false
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         settle()
         assertEquals(0, reads.size) // not visible
         assertEquals(PcStatusView.None, poller.view.value)
@@ -91,7 +91,7 @@ class PcStatusPollerTest {
     @Test
     fun stopsWhenHomeIsHiddenAndKeepsTheLastValue() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
         awaitPause("first round")
         visible.value = false
@@ -108,7 +108,7 @@ class PcStatusPollerTest {
     @Test
     fun stopsWhenTheLinkGoesOffline() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
         awaitPause("first round")
         link.value = LinkState.Connecting
@@ -122,7 +122,7 @@ class PcStatusPollerTest {
     @Test
     fun aFailedReadKeepsTheLastValueAndTriesAgain() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
         awaitPause("first round")
         answer = { null }
@@ -140,11 +140,11 @@ class PcStatusPollerTest {
     @Test
     fun aNewConnectionReadsAtOnceFromItsAddress() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
         awaitPause("first round")
         val tailscale = ServerEndpoint("100.74.61.96", 8760, Network.Tailscale)
-        link.value = LinkState.Online(tailscale, 2)
+        link.value = LinkState.Online("pc", tailscale, 2)
         waitFor("read on the new address") { reads.size == 2 }
         assertEquals(tailscale, reads.last())
     }
@@ -152,7 +152,7 @@ class PcStatusPollerTest {
     @Test
     fun aReadingWithoutCpuKeepsTheLastValueAsStaleUntilAFreshOne() {
         poller.start()
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc", lan, 1)
         visible.value = true
         awaitPause("first round")
         answer = { PcStatus(cpuPercent = null, hermesRunning = true) }
@@ -179,5 +179,18 @@ class PcStatusPollerTest {
     @Test
     fun startsEmpty() {
         assertNull(poller.view.value.status)
+    }
+
+    // MP2b: the poller holds one PC's credentials; another PC's relay (a switch not finished) is never read with them.
+    @Test
+    fun anotherPcsRelayIsNotRead() {
+        poller.start()
+        visible.value = true
+        link.value = LinkState.Online("another-pc", lan, 1)
+        settle()
+        assertEquals(0, reads.size)
+        link.value = LinkState.Online("pc", lan, 2)
+        awaitPause("its own PC's relay")
+        assertEquals(listOf(lan), reads.toList())
     }
 }

@@ -17,8 +17,8 @@ class BackgroundRulesTest {
         token = DeviceToken("t"),
     )
     private val paired = CredentialState.Paired(pc)
-    private val online = LinkState.Online(lan, 1)
-    private val offline = LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 2, null)
+    private val online = LinkState.Online("dev_1", lan, 1)
+    private val offline = LinkState.Offline("dev_1", 1_000, OfflineCause.Unreachable, "", lan, 2, null)
 
     private fun keep(
         credentials: CredentialState = paired,
@@ -29,7 +29,7 @@ class BackgroundRulesTest {
 
     @Test
     fun runsWhilePairedAndTheLinkCanStillRetry() {
-        for (link in listOf(LinkState.Idle, LinkState.Connecting, online, offline, LinkState.HermesDown("close 4503", lan))) {
+        for (link in listOf(LinkState.Idle, LinkState.Connecting, online, offline, LinkState.HermesDown("dev_1", "close 4503", lan))) {
             assertTrue("$link", keep(link = link))
         }
     }
@@ -38,8 +38,8 @@ class BackgroundRulesTest {
     fun stopsForTheSwitchTheStopActionAndDeadEnds() {
         assertFalse(keep(keepConnected = false))
         assertFalse(keep(stopped = true))
-        assertFalse(keep(link = LinkState.Revoked))
-        assertFalse(keep(link = LinkState.HermesUpdated("close 4505", lan)))
+        assertFalse(keep(link = LinkState.Revoked("dev_1")))
+        assertFalse(keep(link = LinkState.HermesUpdated("dev_1", "close 4505", lan)))
         assertFalse(keep(link = LinkState.Stopped))
         assertFalse(keep(credentials = CredentialState.Unpaired))
         assertFalse(keep(credentials = CredentialState.Unavailable))
@@ -54,15 +54,15 @@ class BackgroundRulesTest {
     @Test
     fun serviceStateMapsToTheNotificationLine() {
         assertEquals(ConnectionNotice.Connected("192.168.1.61", Network.Lan), ConnectionNotice.of(online, "pc"))
-        assertEquals(ConnectionNotice.Connected("100.74.61.96", Network.Tailscale), ConnectionNotice.of(LinkState.Online(tailnet, 2), "pc"))
+        assertEquals(ConnectionNotice.Connected("100.74.61.96", Network.Tailscale), ConnectionNotice.of(LinkState.Online("dev_1", tailnet, 2), "pc"))
         assertEquals(ConnectionNotice.Reconnecting("pc"), ConnectionNotice.of(LinkState.Connecting, "pc"))
         assertEquals(ConnectionNotice.Reconnecting("pc"), ConnectionNotice.of(LinkState.Idle, "pc"))
         assertEquals(ConnectionNotice.OfflineSince(1_000), ConnectionNotice.of(offline, "pc"))
         assertEquals(ConnectionNotice.OfflineSince(1_000), ConnectionNotice.of(offline.copy(nextAttemptAtMillis = 9_000, attempt = 3), "pc"))
-        assertEquals(ConnectionNotice.HermesDown("pc"), ConnectionNotice.of(LinkState.HermesDown("x", lan), "pc"))
-        assertNull(ConnectionNotice.of(LinkState.Revoked, "pc"))
+        assertEquals(ConnectionNotice.HermesDown("pc"), ConnectionNotice.of(LinkState.HermesDown("dev_1", "x", lan), "pc"))
+        assertNull(ConnectionNotice.of(LinkState.Revoked("dev_1"), "pc"))
         assertNull(ConnectionNotice.of(LinkState.Stopped, "pc"))
-        assertNull(ConnectionNotice.of(LinkState.HermesUpdated("x", lan), "pc"))
+        assertNull(ConnectionNotice.of(LinkState.HermesUpdated("dev_1", "x", lan), "pc"))
     }
 
     @Test

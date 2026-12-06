@@ -10,7 +10,7 @@ import org.junit.Test
 
 /** TS3 (Q72): the one-line summaries of the Settings category list. */
 class SettingsSummariesTest {
-    private fun online(network: Network) = LinkState.Online(ServerEndpoint("192.168.1.5", 7777, network), 1)
+    private fun online(network: Network) = LinkState.Online("pc", ServerEndpoint("192.168.1.5", 7777, network), 1)
     private fun channels(vararg on: AppChannel) = AppChannel.entries.associateWith { it in on }
 
     @Test
@@ -21,7 +21,7 @@ class SettingsSummariesTest {
         assertEquals(LinkWord.Connecting, SettingsSummaries.linkWord(LinkState.Idle))
         assertEquals(LinkWord.Connecting, SettingsSummaries.linkWord(LinkState.Connecting))
         assertEquals(LinkWord.Stopped, SettingsSummaries.linkWord(LinkState.Stopped))
-        assertEquals(LinkWord.Revoked, SettingsSummaries.linkWord(LinkState.Revoked))
+        assertEquals(LinkWord.Revoked, SettingsSummaries.linkWord(LinkState.Revoked("pc")))
         assertNull(SettingsSummaries.linkNetwork(LinkState.Connecting))
     }
 

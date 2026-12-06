@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.justcallmesu.aristotle.data.ConnectionProblem
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.forPc
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.JobView
 import io.github.justcallmesu.aristotle.data.stocks.ScanCooldown
 import io.github.justcallmesu.aristotle.data.stocks.ScreenerBody
@@ -140,7 +142,7 @@ class ScreenerViewModel(
     pause: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val state = MutableStateFlow(ScreenerUiState(link = link.value))
+    private val state = MutableStateFlow(ScreenerUiState(link = link.value.forPc(pc.pcId)))
     val uiState: StateFlow<ScreenerUiState> = state.asStateFlow()
 
     private val homeVisible = MutableStateFlow(false)
@@ -148,7 +150,7 @@ class ScreenerViewModel(
     private val holdingsVisible = MutableStateFlow(false)
     private val settingsVisible = MutableStateFlow(false)
     private val active: StateFlow<Boolean> = combine(homeVisible, pageVisible, holdingsVisible, link) { home, page, holdings, l ->
-        (home || page || holdings) && l.serverEndpoint != null
+        (home || page || holdings) && l.serverEndpointFor(pc.pcId) != null
     }.distinctUntilChanged().stateIn(work, SharingStarted.Eagerly, false)
     private val refresher = ScreenerRefresher(
         work,
@@ -164,9 +166,9 @@ class ScreenerViewModel(
     )
 
     init {
-        work.launch { link.collect { l -> state.update { it.copy(link = l) } } }
+        work.launch { link.collect { l -> state.update { it.copy(link = l.forPc(pc.pcId)) } } }
         work.launch {
-            combine(settingsVisible, link) { on, l -> on && l.serverEndpoint != null }.distinctUntilChanged().collect { on -> if (on) loadSettings() }
+            combine(settingsVisible, link) { on, l -> on && l.serverEndpointFor(pc.pcId) != null }.distinctUntilChanged().collect { on -> if (on) loadSettings() }
         }
         refresher.start()
     }
@@ -421,7 +423,7 @@ class ScreenerViewModel(
     private fun updateDraft(change: (ScreenerDraft) -> ScreenerDraft) = state.update { s -> s.copy(draft = s.draft?.let(change)) }
 
     private fun api(): StocksApi? {
-        val endpoint = link.value.serverEndpoint ?: return null
+        val endpoint = link.value.serverEndpointFor(pc.pcId) ?: return null
         return StocksApi { request -> transport.send(pc, endpoint, request) }
     }
 

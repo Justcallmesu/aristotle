@@ -26,11 +26,11 @@ class LinkEndsTest {
 
     @Test
     fun theServerEndpointIsKnownWheneverAristotleServerAnswered() {
-        assertEquals(lan, LinkState.Online(lan, 3).serverEndpoint)
-        assertEquals(tailnet, LinkState.HermesDown("close 4503", tailnet).serverEndpoint)
-        assertEquals(lan, LinkState.HermesUpdated("close 4505", lan).serverEndpoint)
-        val certificate = LinkState.Offline(1_000, OfflineCause.CertificateChanged, LinkEnds.CERT_DETAILS, lan, 1, null)
-        for (state in listOf(certificate, LinkState.Idle, LinkState.Connecting, LinkState.Stopped, LinkState.Revoked)) {
+        assertEquals(lan, LinkState.Online("pc", lan, 3).serverEndpoint)
+        assertEquals(tailnet, LinkState.HermesDown("pc", "close 4503", tailnet).serverEndpoint)
+        assertEquals(lan, LinkState.HermesUpdated("pc", "close 4505", lan).serverEndpoint)
+        val certificate = LinkState.Offline("pc", 1_000, OfflineCause.CertificateChanged, LinkEnds.CERT_DETAILS, lan, 1, null)
+        for (state in listOf(certificate, LinkState.Idle, LinkState.Connecting, LinkState.Stopped, LinkState.Revoked("pc"))) {
             assertNull("$state", state.serverEndpoint)
         }
     }

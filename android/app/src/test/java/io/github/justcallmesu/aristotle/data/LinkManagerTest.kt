@@ -236,10 +236,10 @@ class LinkManagerTest {
         for (socket in listOf({ FakeSocket().close(4401, "revoked") }, { FakeSocket().fail(401) })) {
             val dialer = FakeDialer { _, _ -> socket() }
             val manager = link(dialer)
-            manager.await("revoked") { it == LinkState.Revoked }
+            manager.await("revoked") { it == LinkState.Revoked("dev_1") }
             runBlocking { delay(300) }
             assertEquals(1, dialer.opened.size)
-            assertEquals(LinkState.Revoked, manager.state.value)
+            assertEquals(LinkState.Revoked("dev_1"), manager.state.value)
             stopLinks()
         }
     }
@@ -250,7 +250,7 @@ class LinkManagerTest {
         val manager = link(dialer)
         manager.await("online") { it is LinkState.Online }
         dialer.sockets.single().close(4401, "revoked")
-        manager.await("revoked") { it == LinkState.Revoked }
+        manager.await("revoked") { it == LinkState.Revoked("dev_1") }
         runBlocking { delay(300) }
         assertEquals(1, dialer.opened.size)
     }
@@ -668,7 +668,7 @@ class LinkManagerTest {
         val manager = link(dialer)
         val before = manager.await("online over Tailscale") { it is LinkState.Online && it.endpoint == tailnet } as LinkState.Online
         assertTrue("nothing stored yet", remembered.none { found in it.addresses })
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         val after = manager.await("online on the found address") { it is LinkState.Online && it.endpoint == found } as LinkState.Online
         assertTrue(after.generation > before.generation)
         assertEquals(listOf(lan, tailnet, found), dialer.opened)
@@ -688,7 +688,7 @@ class LinkManagerTest {
         }
         val manager = link(dialer)
         val before = manager.await("online over Tailscale") { it is LinkState.Online && it.endpoint == tailnet }
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         waitFor("the candidate was tried") { dialer.opened.size == 3 }
         waitFor("and closed") { !dialer.sockets[2].active }
         runBlocking { delay(200) }
@@ -710,7 +710,7 @@ class LinkManagerTest {
         }
         val manager = link(dialer)
         val before = manager.await("online over Tailscale") { it is LinkState.Online && it.endpoint == tailnet } as LinkState.Online
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         waitFor("the Tailscale relay was superseded") { dialer.opened.size == 3 && !dialer.sockets[1].active }
         assertEquals("waits for the candidate", before, manager.state.value)
         dialer.sockets[2].fail(null)
@@ -724,7 +724,7 @@ class LinkManagerTest {
         val dialer = FakeDialer { endpoint, _ -> if (endpoint == found) FakeSocket().ready() else FakeSocket().fail(null) }
         val manager = link(dialer)
         manager.await("offline") { it is LinkState.Offline }
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         manager.await("online on the found address") { it is LinkState.Online && it.endpoint == found }
         waitFor("stored once connected") { remembered.any { it.lastGood == found && it.addresses.first() == found } }
     }
@@ -735,7 +735,7 @@ class LinkManagerTest {
         val dialer = FakeDialer { _, _ -> FakeSocket().ready() }
         val manager = link(dialer)
         manager.await("online") { it is LinkState.Online && it.endpoint == lan }
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         runBlocking { delay(300) }
         assertEquals(listOf(lan), dialer.opened)
     }
@@ -752,7 +752,7 @@ class LinkManagerTest {
         }
         val manager = link(dialer)
         val before = manager.await("online over Tailscale") { it is LinkState.Online && it.endpoint == tailnet } as LinkState.Online
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         waitFor("the candidate was tried and failed") { dialer.opened.size == 3 && !dialer.sockets[2].active }
         runBlocking { delay(200) }
         assertEquals(before, manager.state.value)
@@ -776,7 +776,7 @@ class LinkManagerTest {
         val network = FakeNetwork(lan = true)
         val manager = link(dialer, network, readyTimeoutMillis = 30_000)
         val before = manager.await("online over Tailscale") { it is LinkState.Online && it.endpoint == tailnet } as LinkState.Online
-        manager.useFound(found)
+        manager.useFound(pc.pcId, found)
         waitFor("the Tailscale relay was superseded") { dialer.opened.size == 3 && !dialer.sockets[1].active }
         val started = System.nanoTime()
         network.change(preferLan = true)
@@ -804,7 +804,7 @@ class LinkManagerTest {
         assertEquals(tailnet, demoted.endpoint)
         assertEquals(listOf(lan, lan, lan, tailnet), dialer.opened)
         assertEquals("the backoff grew instead of resetting on each ready", listOf(1, 2, 3), attempts.distinct())
-        assertEquals("one history line for the demotion (Q73)", 1, recorded.count { it == ConnectionEvent.Demoted(lan) })
+        assertEquals("one history line for the demotion (Q73)", 1, recorded.count { it == ConnectionEvent.Demoted("dev_1", lan) })
 
         network.wifi = setOf(2) // another Wi-Fi: the LAN address goes first again there
         network.change(preferLan = true)
@@ -851,14 +851,14 @@ class LinkManagerTest {
         network.change(preferLan = false)
         manager.await("over Tailscale") { it is LinkState.Online && it.generation > first.generation }
         waitFor("two lines") { recorded.size == 2 }
-        assertEquals(listOf(ConnectionEvent.Connected(lan), ConnectionEvent.Switched(lan, tailnet)), recorded.toList())
+        assertEquals(listOf(ConnectionEvent.Connected("dev_1", lan), ConnectionEvent.Switched("dev_1", lan, tailnet)), recorded.toList())
         stopLinks()
 
         recorded.clear()
         val down = FakeDialer { _, _ -> FakeSocket().fail(null) }
         val offline = link(down)
         offline.await("third try") { it is LinkState.Offline && it.attempt >= 3 }
-        assertEquals(listOf<ConnectionEvent>(ConnectionEvent.Offline(OfflineReason.PcUnreachable)), recorded.toList())
+        assertEquals(listOf<ConnectionEvent>(ConnectionEvent.Offline("dev_1", OfflineReason.PcUnreachable)), recorded.toList())
     }
 
     // Q73: deleting the address in use moves the link to another one at once: a switch, never the 4409 stand-down.
@@ -897,5 +897,87 @@ class LinkManagerTest {
         assertFalse(flaps.dropped(lan, setOf(1L), 0))
         assertTrue(flaps.dropped(lan, setOf(1L), 10))
         assertFalse(flaps.dropped(tailnet, setOf(1L), 20))
+    }
+
+    // MP2b (red-team B1, M4): the link's states and history name the PC whose session produced them.
+    private val pcB = pc.copy(pcId = "dev_2", deviceId = "dev_2", token = DeviceToken("t2"))
+
+    @Test
+    fun everyStateASessionPublishesNamesItsPc() {
+        val dialer = FakeDialer { _, n ->
+            when (n) {
+                0 -> FakeSocket().close(4503, "hermes_not_running")
+                1 -> FakeSocket().ready()
+                2 -> FakeSocket().close(4505, "hermes_protocol_unsupported")
+                else -> FakeSocket().close(4401, "revoked")
+            }
+        }
+        val manager = link(dialer, backoff = Backoff(baseMillis = 400, capMillis = 400, random = { 1.0 }))
+        val seen = CopyOnWriteArrayList<LinkState>()
+        scope.launch(Dispatchers.Unconfined) { manager.state.collect { seen += it } }
+        manager.await("online after Hermes was down") { it is LinkState.Online }
+        dialer.sockets[1].close(1001, "going_away")
+        manager.await("Hermes updated") { it is LinkState.HermesUpdated }
+        manager.retryNow()
+        manager.await("revoked") { it is LinkState.Revoked }
+        val kinds = seen.map { it.javaClass.simpleName }.toSet()
+        for (kind in listOf("HermesDown", "Online", "Offline", "HermesUpdated", "Revoked")) assertTrue("$kind in $kinds", kind in kinds)
+        assertEquals("every PC state names the session's PC: $seen", setOf(pc.pcId), seen.mapNotNull { it.pcId }.toSet())
+        assertEquals(LinkState.Revoked(pc.pcId), manager.state.value)
+    }
+
+    @Test
+    fun afterASwitchToAnotherPcNoStateOfTheOldPcFollowsOnceTheNewSessionRuns() {
+        val seen = CopyOnWriteArrayList<LinkState>()
+        val inner = FakeDialer { _, _ -> FakeSocket().ready() }
+        val bDialledAt = java.util.concurrent.atomic.AtomicInteger(-1)
+        val dialer = object : LinkDialer by inner {
+            override fun openRelay(pc: PcCredentials, endpoint: ServerEndpoint): RelayChannel {
+                if (pc.pcId == pcB.pcId) bDialledAt.compareAndSet(-1, seen.size)
+                return inner.openRelay(pc, endpoint)
+            }
+        }
+        val manager = LinkManager(scope, credentials, dialer, FakeNetwork(lan = true), memory = LinkMemory { _, _, _, _ -> }, timings = LinkTimings(readyTimeoutMillis = 2_000, backoff = Backoff(baseMillis = 40, capMillis = 200, random = { 1.0 })), history = { recorded += it })
+        scope.launch(Dispatchers.Unconfined) { manager.state.collect { seen += it } }
+        manager.start()
+        manager.await("online on A") { it is LinkState.Online && it.pcId == pc.pcId }
+        // A's relay ends as the user switches: A's session has a state to publish while it is being cancelled.
+        inner.sockets.single().close(1001, "going_away")
+        credentials.value = CredentialState.Paired(pcB)
+        val onB = manager.await("online on B") { it is LinkState.Online && it.pcId == pcB.pcId } as LinkState.Online
+        runBlocking { delay(200) }
+        assertTrue("B's session dialled", bDialledAt.get() >= 0)
+        assertTrue("no state of A once B's session ran: $seen", seen.drop(bDialledAt.get()).none { it.pcId == pc.pcId })
+        assertEquals(onB, manager.state.value)
+        assertEquals("each connect line names its PC", listOf(pc.pcId, pcB.pcId), recorded.filterIsInstance<ConnectionEvent.Connected>().map { it.pcId })
+    }
+
+    @Test
+    fun aFindForAnotherPcThanTheRunningSessionsIsIgnored() {
+        val dialer = FakeDialer { endpoint, _ -> if (endpoint == found) FakeSocket().ready() else FakeSocket().fail(null) }
+        val manager = link(dialer)
+        manager.await("offline") { it is LinkState.Offline }
+        manager.useFound("dev_other", found) // a search that ran for another PC, finished after the switch
+        runBlocking { delay(400) }
+        assertFalse("never tried: ${dialer.opened}", found in dialer.opened)
+        manager.useFound(pc.pcId, found)
+        manager.await("online on its own PC's find") { it is LinkState.Online && it.endpoint == found }
+    }
+
+    @Test
+    fun aFindIsEmptiedWhenASessionStarts() {
+        val dialer = FakeDialer { endpoint, _ -> if (endpoint == lan) FakeSocket().fail(null) else FakeSocket().ready() }
+        val network = FakeNetwork(lan = false) // not LAN-first: a find waits instead of being tried
+        val manager = link(dialer, network)
+        val before = manager.await("online over Tailscale") { it is LinkState.Online && it.endpoint == tailnet } as LinkState.Online
+        manager.useFound(pc.pcId, found)
+        runBlocking { delay(200) }
+        assertFalse(found in dialer.opened)
+        manager.stop()
+        manager.await("stopped") { it == LinkState.Stopped }
+        network.lan = true
+        manager.onForeground()
+        manager.await("online in the new session") { it is LinkState.Online && it.generation > before.generation }
+        assertFalse("the new session started without the old find: ${dialer.opened}", found in dialer.opened)
     }
 }

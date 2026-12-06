@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.forPc
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import io.github.justcallmesu.aristotle.data.stocks.AnalysisProblem
 import io.github.justcallmesu.aristotle.data.stocks.AnalysisStates
 import io.github.justcallmesu.aristotle.data.stocks.AnalysisStatus
@@ -110,19 +112,19 @@ class StockDetailViewModel(
     private val analysisPause: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val state = MutableStateFlow(StockDetailState(code, link = link.value))
+    private val state = MutableStateFlow(StockDetailState(code, link = link.value.forPc(pc.pcId)))
     val uiState: StateFlow<StockDetailState> = state.asStateFlow()
 
     private val visible = MutableStateFlow(false)
     private val active: StateFlow<Boolean> =
-        combine(visible, link) { on, l -> on && l.serverEndpoint != null }.distinctUntilChanged().stateIn(work, SharingStarted.Eagerly, false)
+        combine(visible, link) { on, l -> on && l.serverEndpointFor(pc.pcId) != null }.distinctUntilChanged().stateIn(work, SharingStarted.Eagerly, false)
     private val refresher = QuoteRefresher(work, active, market = { state.value.quotes?.market }, read = ::refresh, clock = clock, pause = pause)
     private val inFlight = mutableSetOf<ChartRange>()
     private var retryJob: Job? = null
     private var pollJob: Job? = null
 
     init {
-        work.launch { link.collect { l -> state.update { it.copy(link = l) } } }
+        work.launch { link.collect { l -> state.update { it.copy(link = l.forPc(pc.pcId)) } } }
         work.launch {
             active.collect { on ->
                 if (!on) return@collect
@@ -290,7 +292,7 @@ class StockDetailViewModel(
     }
 
     private fun api(): StocksApi? {
-        val endpoint = link.value.serverEndpoint ?: return null
+        val endpoint = link.value.serverEndpointFor(pc.pcId) ?: return null
         return StocksApi { request -> transport.send(pc, endpoint, request) }
     }
 

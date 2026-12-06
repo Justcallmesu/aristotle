@@ -36,11 +36,11 @@ class ConnectionLogTest {
     @Test
     fun newestFirstAndKeptAcrossARestart() {
         val log = log()
-        log.record(ConnectionEvent.Connected(lan))
+        log.record(ConnectionEvent.Connected("pc", lan))
         now += 1_000
-        log.record(ConnectionEvent.Switched(lan, tailnet))
+        log.record(ConnectionEvent.Switched("pc", lan, tailnet))
         now += 1_000
-        log.record(ConnectionEvent.Offline(OfflineReason.HermesNotRunning))
+        log.record(ConnectionEvent.Offline("pc", OfflineReason.HermesNotRunning))
         log.awaitSize(3)
         val expected = listOf(
             LogEntry(10 * DAY + 2_000, LogKind.Offline, reason = OfflineReason.HermesNotRunning),
@@ -56,10 +56,10 @@ class ConnectionLogTest {
     @Test
     fun linesDatedInTheFutureAreDroppedAfterTheClockMovedBack() {
         val log = log()
-        log.record(ConnectionEvent.Connected(lan))
+        log.record(ConnectionEvent.Connected("pc", lan))
         log.awaitSize(1)
         now -= 3 * DAY // the clock was moved back: the line is now 3 days ahead
-        log.record(ConnectionEvent.Offline(OfflineReason.ConnectionLost))
+        log.record(ConnectionEvent.Offline("pc", OfflineReason.ConnectionLost))
         runBlocking { withTimeout(5_000) { while (log.entries.value.firstOrNull()?.kind != LogKind.Offline) delay(5) } }
         assertEquals(listOf(LogKind.Offline), log.entries.value.map { it.kind })
         val restarted = log()
@@ -71,11 +71,11 @@ class ConnectionLogTest {
     fun nothingIsWrittenOnceNoPcIsPaired() {
         val paired = java.util.concurrent.atomic.AtomicBoolean(true)
         val log = ConnectionLog(storage, scope, clock = { now }, io = Dispatchers.Default, paired = { paired.get() }).also { it.start() }
-        log.record(ConnectionEvent.Connected(lan))
+        log.record(ConnectionEvent.Connected("pc", lan))
         log.awaitSize(1)
         runBlocking { log.clear() }
         paired.set(false) // Unpair wiped the pairing; a late event of the old one arrives
-        log.record(ConnectionEvent.Offline(OfflineReason.Revoked))
+        log.record(ConnectionEvent.Offline("pc", OfflineReason.Revoked))
         runBlocking { delay(200) }
         assertTrue(log.entries.value.isEmpty())
         assertEquals(null, storage.get("entries"))
@@ -133,14 +133,14 @@ class ConnectionLogTest {
     fun recordingNeverWaits() {
         val log = ConnectionLog(storage, scope, clock = { now }) // never started: nothing drains the queue
         val started = System.nanoTime()
-        repeat(10_000) { log.record(ConnectionEvent.Connected(lan)) }
+        repeat(10_000) { log.record(ConnectionEvent.Connected("pc", lan)) }
         assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
     }
 
     @Test
     fun nothingSecretCanBeStored() {
         // Only addresses, kinds and enums: the event types hold no token, fingerprint, session id or text.
-        val line = LogEntry.of(ConnectionEvent.Offline(OfflineReason.Revoked), 1)
+        val line = LogEntry.of(ConnectionEvent.Offline("pc", OfflineReason.Revoked), 1)
         assertEquals(LogEntry(1, LogKind.Offline, reason = OfflineReason.Revoked), line)
     }
 

@@ -40,7 +40,7 @@ class ChatViewModelPromptTest {
 
     private class FakeLink(snapshot: String) : RelayLink {
         var resumeResult: JsonElement = HermesJson.parseToJsonElement(snapshot)
-        override val state = MutableStateFlow<LinkState>(LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
+        override val state = MutableStateFlow<LinkState>(LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
         val frames = MutableSharedFlow<InboundFrame>(extraBufferCapacity = 64)
         override val events: SharedFlow<InboundFrame> = frames
         val calls = CopyOnWriteArrayList<Call>()
@@ -320,7 +320,7 @@ class ChatViewModelPromptTest {
         var state = vm.uiState.value
         assertNull(state.sheet.current(state.feed.chat)) // the chip hides while the answer is on its way
         // The socket dropped before Hermes read it; the new socket's snapshot still lists the request.
-        link.state.value = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 2)
+        link.state.value = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 2)
         state = vm.uiState.value
         assertEquals("srq-0123456789ab", state.sheet.current(state.feed.chat)?.key)
         vm.openSheet()
@@ -337,7 +337,7 @@ class ChatViewModelPromptTest {
         looked()
         assertTrue(vm.uiState.value.answerable(vm.uiState.value.feed.chat.prompts.single()))
         link.resumeGate = kotlinx.coroutines.CompletableDeferred()
-        link.state.value = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 2)
+        link.state.value = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 2)
         looked()
         val field = SecretField().apply { text = "hunter2" }
         assertFalse(vm.uiState.value.answerable(vm.uiState.value.feed.chat.prompts.single()))
@@ -371,7 +371,7 @@ class ChatViewModelPromptTest {
         val vm = viewModel(link)
         vm.answerSecret("srq-0123456789ab", SecretField().apply { text = "hunter2" })
         link.resumeResult = HermesJson.parseToJsonElement(emptySnapshot)
-        link.state.value = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 2)
+        link.state.value = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 2)
         val state = vm.uiState.value
         assertTrue(state.feed.chat.prompts.isEmpty())
         assertNull(state.sheet.current(state.feed.chat))

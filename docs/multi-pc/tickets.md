@@ -10,7 +10,7 @@ Gate: `GATE_ONLY=android|server bash docs/v1-tickets/gates.sh <run-dir>`.
 | MP-RT | Red-team of the plan | MP0 | docs | DONE (1 BLOCKER, 8 MAJOR, 12 MINOR; user D1-D6 -> Q156-Q160) |
 | MP1 | Server: optional `pc.name` (short hostname, sanitised: length cap, no control chars) in `/v1/me` and the pair 201 response; protocol §11.2 row; tests. No protocol bump (Q154) | — | server | DONE (+MP1f; review APPROVE) |
 | MP2 | Android data: `CredentialStore` PC list (clear-text fields, no Keystore), `activate(pcId)`, `remove(pcId)` (entry + pointer in one commit), per-entry wipe, `lastUsed` per entry (Q159); tests incl. kill order + empty pointer with entries | — | android | DONE (+MP2f; deep review APPROVE) |
-| MP2b | Android: the link says which PC it belongs to (B1): pcId on `LinkState`, connection events, found addresses and `Revoked`; revoke/forget remove THAT pcId only; consumers (stock poll, updater, terminal, ongoing notification) ignore state for a PC that is not active | MP2 | android | TODO (deep) |
+| MP2b | Android: the link says which PC it belongs to (B1): pcId on `LinkState`, connection events, found addresses and `Revoked`; revoke/forget remove THAT pcId only; consumers (stock poll, updater, terminal, ongoing notification) ignore state for a PC that is not active | MP2 | android | COMMITTED (gate GREEN, M17/M18 KILLED); review on the commit running |
 | MP3 | Android data: per-PC drafts (new key prefix, migrated before first read, no overwrite of newer text), connection history (pcId written on disk once), stock alert cursor/seen per PC; migrations idempotent and re-run each start (M6); orphan cleanup for removed PCs; tests (migration twice, kill mid-migration, rollback reads) | MP2b | android | TODO |
 | MP4 | Android: switch / forget per PC. Separate "switched to" from "forget" (M2); on every active-PC change clear notifications + router + stock tray (Q158) and mark the new PC's alert backlog seen (Q156, M3); watcher keyed by PC + generation + profile (M1); LAN finds tagged by PC, searches cancelled on switch, one search after a switch (M4); all four forget paths (revoke, unreadable, Home Pair again, Keystore page) per Q157/Q160 with Home banner (M5); last-used PC at start (Q159); `ServerVersions.clear(pcId)`; notification taps for a non-active PC open Home; race tests (M1, M2, M4) | MP2b, MP3 | android | TODO (deep) |
 | MP5 | Android: "Add a PC" (pair while paired); same fingerprint = re-pair that row; same name + new cert asks "Replace <name>?" (Q160); carry profile/pins/drafts/views/history to the new pcId: copy, then save, then delete; cancel deletes the copies (M7) | MP4 | android | TODO |
@@ -41,6 +41,12 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
   Own-file minors -> MP1f (Zl/Zp, `pcNameOf` test, protocol wording) and MP2f (MINOR-1, -4, -6) dispatched in parallel;
   the rest go to later briefs (deferred table). Commit after both fixes gate + mutants.
 
+## Waiting for the user (batched while he is away; nothing blocks on these)
+| Id | What | Since |
+|---|---|---|
+| U-AE4 | Chat-errors AE4 on the phone with 2.3.0 (busy chat on asus shows the busy page and opens by itself) | 2026-12-01 |
+| U-REL | Release 2.4.0 (version number, install on both PCs) — asked when MP6 starts | — |
+
 ## Deferred review findings
 | Id | Finding | Target | Status |
 |---|---|---|---|
@@ -48,4 +54,5 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
 | MPD2 | MP2 MINOR-3: `load()` returns Boolean; nothing exposes the active pcId or which PC was removed/switched to (Q157 banner, Keystore page, MP6 active badge). Also NIT-2: don't leave a "pair again" notice set after a fallback switch. | MP4 | TODO |
 | MPD3 | MP2 MINOR-5: `used.<id>` keys orphaned by v2.3.0 Unpair/re-pair/D28 wipe after a rollback. | MP3 orphan sweep | TODO |
 | MPD4 | MP1 MINOR: `pc.name` may differ from the mDNS instance name (cut ~36 runes, "PC" fallback); MP5 must not compare them literally. | MP5 | TODO |
+| MPD5 | MP2b leftovers: a `Revoked(A)` overwritten by a switch before AppContainer sees it leaves A stored with a dead token (missed, never misapplied); `BackgroundPolicy.keepRunning` stops on ANY `Revoked`; `SessionsViewModel` address/list not filtered by PC; `PcStatusPollerTest.nothingIsReadUntilBothHold` failed once in the builder's run (PM 0/10). | MP4 (flake: watch) | TODO |
 - 2026-12-06 MP1f + MP2f built; PM final-tree gate + M15/M16 then commit (script runs/wave1/pm-gate-commit-multipc-wave1b.sh). Next: MP2b, waiting for the user go.

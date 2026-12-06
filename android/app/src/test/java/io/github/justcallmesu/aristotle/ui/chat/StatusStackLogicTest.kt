@@ -16,7 +16,7 @@ import org.junit.Test
 
 /** TB1: when the status stack shows and when the chat polls, as pure rules. */
 class StatusStackLogicTest {
-    private val online = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 7)
+    private val online = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 7)
     private val loaded = ChatFeedState(ChatState("s1"), loaded = true, confirmedGeneration = 7)
     private val process = BackgroundProcess("proc_1", "npm run dev", "running", 60)
 

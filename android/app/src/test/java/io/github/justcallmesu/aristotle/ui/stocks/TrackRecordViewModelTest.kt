@@ -60,7 +60,7 @@ class TrackRecordViewModelTest {
         TrackGroup(verdict = verdict, model = model, trigger = trigger, confidence = confidence, n = n, win = win, loss = loss, right = right, wrong = wrong)
 
     private fun state(body: TrackRecordBody?, filters: TrackFilters = TrackFilters(), online: Boolean = true, problem: StocksError? = null) =
-        TrackUiState(link = if (online) LinkState.Online(lan, 1) else LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 1, null), body = body, filters = filters, problem = problem)
+        TrackUiState(link = if (online) LinkState.Online("pc1", lan, 1) else LinkState.Offline("pc1", 1_000, OfflineCause.Unreachable, "", lan, 1, null), body = body, filters = filters, problem = problem)
 
     private val body = TrackRecordBody(
         summary = listOf(
@@ -124,11 +124,11 @@ class TrackRecordViewModelTest {
     @Test
     fun `the page reads the record when shown and reachable, not before`() {
         vm.pageVisible(true)
-        link.value = LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 1, null)
+        link.value = LinkState.Offline("pc1", 1_000, OfflineCause.Unreachable, "", lan, 1, null)
         runBlocking { delay(100) }
         assertTrue(sent.isEmpty())
         reply = StocksReply.Http(200, """{"summary":[{"verdict":"avoid","model":"opus","trigger":"manual","confidence":"med","n":2,"right":2}],"calls":[],"scored_through":"2026-11-05","pending":0}""")
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         waitFor("the record is read") { vm.uiState.value.body != null }
         assertEquals(listOf(StocksRequest("GET", "track-record")), sent.toList())
     }
@@ -136,7 +136,7 @@ class TrackRecordViewModelTest {
     @Test
     fun `a refused read shows its error, retry reads again, and offline retry goes to the link`() {
         reply = StocksReply.Http(500, """{"error":"state_error"}""")
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         vm.pageVisible(true)
         waitFor("the failure") { vm.uiState.value.problem != null }
         assertEquals(TrackPageView.Failed(StocksError.Server(500, "state_error")), vm.uiState.value.view())
@@ -145,7 +145,7 @@ class TrackRecordViewModelTest {
         waitFor("the second read") { vm.uiState.value.body != null }
         assertNull(vm.uiState.value.problem)
         assertEquals(TrackPageView.OnlyPending(1), vm.uiState.value.view())
-        link.value = LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 1, null)
+        link.value = LinkState.Offline("pc1", 1_000, OfflineCause.Unreachable, "", lan, 1, null)
         waitFor("offline seen") { !vm.uiState.value.reachable }
         vm.retry()
         assertEquals(1, retries.size)

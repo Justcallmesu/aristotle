@@ -45,7 +45,7 @@ class ChatViewModelComposerTest {
 
     private class FakeLink(snapshot: String) : RelayLink {
         var resumeResult: JsonElement = HermesJson.parseToJsonElement(snapshot)
-        override val state = MutableStateFlow<LinkState>(LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
+        override val state = MutableStateFlow<LinkState>(LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
         val frames = MutableSharedFlow<InboundFrame>(extraBufferCapacity = 64)
         override val events: SharedFlow<InboundFrame> = frames
         val calls = CopyOnWriteArrayList<Call>()
@@ -157,7 +157,7 @@ class ChatViewModelComposerTest {
     fun offlineNothingIsSentAndTheTextStays() {
         val link = FakeLink(idle)
         val vm = viewModel(link)
-        link.state.value = LinkState.Offline(0, OfflineCause.ConnectionLost, "", lan, 1, null)
+        link.state.value = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", lan, 1, null)
         looked()
         vm.editDraft("later")
         vm.send()
@@ -195,13 +195,13 @@ class ChatViewModelComposerTest {
         val vm = viewModel(link)
         vm.editDraft("hello")
         vm.send()
-        link.state.value = LinkState.Offline(0, OfflineCause.ConnectionLost, "", lan, 1, null)
+        link.state.value = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", lan, 1, null)
         // Hermes had admitted it before the link dropped; the next socket's snapshot shows it running.
         link.resumeResult = HermesJson.parseToJsonElement(
             """{"session_id":"s1","messages":[],"running":true,"replay_epoch":"e","last_sequence":9,"prompts":[],"open_requests":[],"info":{},
                "execution_generation":6,"pending":[{"admission_id":"a1","input_id":"id-1","status":"started","text":"hello"}]}""",
         )
-        link.state.value = LinkState.Online(lan, 2)
+        link.state.value = LinkState.Online("pc", lan, 2)
         assertEquals(1, link.sent("prompt.submit").size)
         assertEquals(listOf("hello"), vm.userTexts())
         assertTrue(vm.composer().outbox.isEmpty())
@@ -213,8 +213,8 @@ class ChatViewModelComposerTest {
         val vm = viewModel(link)
         vm.editDraft("hello")
         vm.send()
-        link.state.value = LinkState.Offline(0, OfflineCause.ConnectionLost, "", lan, 1, null)
-        link.state.value = LinkState.Online(lan, 2)
+        link.state.value = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", lan, 1, null)
+        link.state.value = LinkState.Online("pc", lan, 2)
         now += 10_000
         assertEquals(1, link.sent("prompt.submit").size)
         assertEquals(SendFailure.NotSent, (vm.composer().outbox.single().status as OutgoingStatus.Failed).failure)

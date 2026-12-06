@@ -43,8 +43,14 @@ class ConnectionRowsTest {
 
     @Test
     fun theAddressTheLinkUsesIsMarked() {
-        val rows = ConnectionRows.addresses(pc, LinkState.Online(lanA, generation = 3))
+        val rows = ConnectionRows.addresses(pc, LinkState.Online("dev_0123456789ab", lanA, generation = 3))
         assertEquals(listOf(false, true, false, false), rows.map { it.inUse })
+    }
+
+    @Test
+    fun anotherPcsRelayMarksNoAddressInUse() {
+        val rows = ConnectionRows.addresses(pc, LinkState.Online("dev_another0000", lanA, generation = 3))
+        assertEquals(List(4) { false }, rows.map { it.inUse })
     }
 
     @Test

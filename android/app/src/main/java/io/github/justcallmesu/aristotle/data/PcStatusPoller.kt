@@ -14,12 +14,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Reads the PC's status every [intervalMillis] (Q78, protocol §16) only while Home is [visible] **and** the link is
- * online; it stops the moment either ends and starts with a read when both are back. The last reading is kept
+ * online to [pcId], the PC [read] holds the credentials of (MP2b: another PC's relay address is never read with them);
+ * it stops the moment either ends and starts with a read when both are back. The last reading is kept
  * ([view]); a failed read changes nothing. [pause] and [clock] are seams: tests pass a fake clock.
  */
 class PcStatusPoller(
     private val scope: CoroutineScope,
     private val link: StateFlow<LinkState>,
+    private val pcId: String,
     private val visible: StateFlow<Boolean>,
     private val read: suspend (ServerEndpoint) -> PcStatus?,
     private val intervalMillis: Long = 10_000,
@@ -31,7 +33,7 @@ class PcStatusPoller(
     val view: StateFlow<PcStatusView> = current.asStateFlow()
 
     fun start(): Job = scope.launch {
-        combine(link, visible) { state, shown -> (state as? LinkState.Online)?.takeIf { shown } }
+        combine(link, visible) { state, shown -> state.onlineFor(pcId)?.takeIf { shown } }
             .distinctUntilChanged()
             .collectLatest { online ->
                 if (online == null) return@collectLatest

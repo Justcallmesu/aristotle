@@ -88,7 +88,7 @@ class ChatWatcherRaceTest {
         val alerts = CopyOnWriteArrayList<SessionAlert>()
         val seen = MutableStateFlow<ChatFeedState?>(null)
         runBlocking {
-            link.state.value = LinkState.Online(endpoint, 5)
+            link.state.value = LinkState.Online("pc", endpoint, 5)
             val watcher = launch { SessionWatcher(link, FeedTimings(refreshDebounceMillis = 30), resumed).alerts().collect { alerts += it } }
             waitUntil { link.resumes.size == 1 }
             val chat = launch { ChatFeed(link, resumed, session).states(startedFrom()).collect { seen.value = it } }
@@ -130,7 +130,7 @@ class ChatWatcherRaceTest {
         val resumed = ResumedSessions()
         val link = Link()
         runBlocking {
-            link.state.value = LinkState.Online(endpoint, 5)
+            link.state.value = LinkState.Online("pc", endpoint, 5)
             val watcher = launch { SessionWatcher(link, FeedTimings(refreshDebounceMillis = 30), resumed).alerts().collect {} }
             waitUntil { link.resumes.size == 1 }
             val chat = launch { ChatFeed(link, resumed, session).states(startedFrom()).collect {} }

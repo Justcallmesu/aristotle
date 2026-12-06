@@ -6,6 +6,7 @@ import io.github.justcallmesu.aristotle.data.FreshAuth
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
+import io.github.justcallmesu.aristotle.data.onlineFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -32,7 +33,8 @@ data class TerminalTarget(val pc: PcCredentials, val endpoint: ServerEndpoint, v
 /**
  * Whether the Terminal entry shows (protocol §14 Switch and grant): only while the link is online and `/v1/me`, read
  * again on every connect, said `terminal.enabled && granted`. A `4403` hides it until the next connect reads `/v1/me`
- * again ([turnedOff]). The entry follows the link's address, so a terminal opens where the relay is.
+ * again ([turnedOff]). The entry follows the link's address, so a terminal opens where the relay is, and only while
+ * the relay is the paired PC's own ([onlineFor], MP2b): never this PC's token on another PC's address.
  */
 class TerminalAccess(
     private val scope: CoroutineScope,
@@ -50,7 +52,7 @@ class TerminalAccess(
         link.map { it as? LinkState.Online }.distinctUntilChanged().collectLatest { online ->
             current.value = null
             val pc = (credentials.value as? CredentialState.Paired)?.credentials
-            if (online == null || pc == null) return@collectLatest
+            if (online == null || pc == null || online.onlineFor(pc.pcId) == null) return@collectLatest
             val allowed = try {
                 dialer.terminalAllowed(pc, online.endpoint)
             } catch (e: CancellationException) {

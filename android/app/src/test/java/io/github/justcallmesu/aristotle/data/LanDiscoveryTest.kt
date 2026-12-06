@@ -115,7 +115,7 @@ class DiscoveryRuleTest {
     private val here = ServerEndpoint("192.168.1.61", 8760, Network.Lan)
     private val oldLan = ServerEndpoint("10.0.0.61", 8760, Network.Lan)
     private val tailnet = ServerEndpoint("100.74.61.96", 8760, Network.Tailscale)
-    private fun offline(trying: Boolean) = LinkState.Offline(0, OfflineCause.Unreachable, "", null, 1, if (trying) null else 1_000)
+    private fun offline(trying: Boolean) = LinkState.Offline("dev_0123456789ab", 0, OfflineCause.Unreachable, "", null, 1, if (trying) null else 1_000)
 
     @Test
     fun aJoinIsANewWifiOrANewAddress() {
@@ -128,24 +128,24 @@ class DiscoveryRuleTest {
 
     @Test
     fun discoverUnlessTheLinkWorksOnThisLan() {
-        assertFalse(DiscoveryRule.shouldDiscover(LinkState.Online(here, 1), wifi))
-        assertTrue(DiscoveryRule.shouldDiscover(LinkState.Online(oldLan, 1), wifi)) // the old network's address
-        assertTrue(DiscoveryRule.shouldDiscover(LinkState.Online(tailnet, 1), wifi))
+        assertFalse(DiscoveryRule.shouldDiscover(LinkState.Online("dev_0123456789ab", here, 1), wifi))
+        assertTrue(DiscoveryRule.shouldDiscover(LinkState.Online("dev_0123456789ab", oldLan, 1), wifi)) // the old network's address
+        assertTrue(DiscoveryRule.shouldDiscover(LinkState.Online("dev_0123456789ab", tailnet, 1), wifi))
         assertTrue(DiscoveryRule.shouldDiscover(offline(trying = false), wifi))
         assertTrue(DiscoveryRule.shouldDiscover(LinkState.Connecting, wifi))
-        assertTrue(DiscoveryRule.shouldDiscover(LinkState.HermesDown("", here), wifi))
+        assertTrue(DiscoveryRule.shouldDiscover(LinkState.HermesDown("dev_0123456789ab", "", here), wifi))
         assertFalse(DiscoveryRule.shouldDiscover(LinkState.Idle, wifi))
         assertFalse(DiscoveryRule.shouldDiscover(LinkState.Stopped, wifi))
-        assertFalse(DiscoveryRule.shouldDiscover(LinkState.Revoked, wifi))
+        assertFalse(DiscoveryRule.shouldDiscover(LinkState.Revoked("dev_0123456789ab"), wifi))
     }
 
     @Test
     fun theLinkHasSettledOnceItIsOnlineHereOrBetweenRounds() {
         assertFalse(DiscoveryRule.settled(LinkState.Connecting, wifi))
         assertFalse(DiscoveryRule.settled(offline(trying = true), wifi))
-        assertFalse(DiscoveryRule.settled(LinkState.Online(oldLan, 1), wifi)) // about to switch
-        assertTrue(DiscoveryRule.settled(LinkState.Online(here, 2), wifi))
-        assertTrue(DiscoveryRule.settled(LinkState.Online(tailnet, 2), wifi))
+        assertFalse(DiscoveryRule.settled(LinkState.Online("dev_0123456789ab", oldLan, 1), wifi)) // about to switch
+        assertTrue(DiscoveryRule.settled(LinkState.Online("dev_0123456789ab", here, 2), wifi))
+        assertTrue(DiscoveryRule.settled(LinkState.Online("dev_0123456789ab", tailnet, 2), wifi))
         assertTrue(DiscoveryRule.settled(offline(trying = false), wifi))
         assertTrue(DiscoveryRule.settled(LinkState.Stopped, wifi))
     }
@@ -501,6 +501,9 @@ class PcFinderTest {
 
     private val lock = FakeLock()
     private val used = CopyOnWriteArrayList<ServerEndpoint>()
+
+    /** The PC each find was handed over for (MP2b): the one the search ran for. */
+    private val usedFor = CopyOnWriteArrayList<String>()
     private val checked = CopyOnWriteArrayList<ServerEndpoint>()
     private val probed = AtomicInteger()
     private val probedHosts = CopyOnWriteArrayList<String>()
@@ -523,7 +526,7 @@ class PcFinderTest {
             probedHosts += endpoint.host
             endpoint.host in open
         },
-        onFound = { used += it },
+        onFound = { pcId, endpoint -> usedFor += pcId; used += endpoint },
         log = { logs += it },
         timings = FinderTimings(autoWindowMillis = 300, manualWindowMillis = 200),
         events = { recorded += it },
@@ -622,6 +625,15 @@ class PcFinderTest {
         assertEquals(listOf(expected), used)
         assertTrue("every probe and check on the Wi-Fi route", routesSeen.all { it.link == home })
         assertTrue(logs.none { "192.168" in it })
+    }
+
+    // MP2b (red-team M4): the link drops a find for any PC but its running session's, so each find names its PC.
+    @Test
+    fun eachFindNamesThePcTheSearchRanFor() = runBlocking {
+        finder({ flowOf(FoundService(listOf("192.168.1.80"), 8760, good)) }, pcAt = setOf("192.168.1.80")).discover(pc, route)
+        finder(open = setOf("192.168.1.70"), pcAt = setOf("192.168.1.70")).findOnWifi(pc, bound(home))
+        assertEquals(2, used.size)
+        assertEquals(listOf(pc.pcId, pc.pcId), usedFor.toList())
     }
 
     @Test
@@ -749,7 +761,7 @@ class LanAutoFindTest {
             },
             health = { _, _, _ -> false },
             ports = { _, _, _ -> false },
-            onFound = {},
+            onFound = { _, _ -> },
             timings = FinderTimings(autoWindowMillis = 50),
         )
         LanAutoFind(scope, wifi, routes, link, { pc }, finder, settleMillis).start()
@@ -759,7 +771,7 @@ class LanAutoFindTest {
 
     @Test
     fun aJoinWithTheLinkOfflineDiscovers() {
-        val link = MutableStateFlow<LinkState>(LinkState.Offline(0, OfflineCause.Unreachable, "", null, 1, 5_000))
+        val link = MutableStateFlow<LinkState>(LinkState.Offline("dev_0123456789ab", 0, OfflineCause.Unreachable, "", null, 1, 5_000))
         start(MutableStateFlow(home), link)
         settle()
         assertEquals(1, searches.get())
@@ -767,7 +779,7 @@ class LanAutoFindTest {
 
     @Test
     fun noBoundWifiNoDiscovery() {
-        val link = MutableStateFlow<LinkState>(LinkState.Offline(0, OfflineCause.Unreachable, "", null, 1, 5_000))
+        val link = MutableStateFlow<LinkState>(LinkState.Offline("dev_0123456789ab", 0, OfflineCause.Unreachable, "", null, 1, 5_000))
         start(MutableStateFlow(home), link, routes = { WifiAccess.Unavailable })
         settle()
         assertEquals(0, searches.get())
@@ -775,7 +787,7 @@ class LanAutoFindTest {
 
     @Test
     fun anUnboundRouteUnderTailscaleDiscoversToo() {
-        val link = MutableStateFlow<LinkState>(LinkState.Online(ServerEndpoint("100.74.61.96", 8760, Network.Tailscale), 1))
+        val link = MutableStateFlow<LinkState>(LinkState.Online("dev_0123456789ab", ServerEndpoint("100.74.61.96", 8760, Network.Tailscale), 1))
         val unbound = WifiRoutes { WifiAccess.Unbound(WifiRoute(home, DirectSocketFactory(), LiteralDns, listOf(VpnRoute("100.64.0.0", 10)))) }
         start(MutableStateFlow(home), link, routes = unbound)
         settle()
@@ -784,9 +796,17 @@ class LanAutoFindTest {
 
     @Test
     fun aLinkWorkingOnThisLanSkipsDiscovery() {
-        start(MutableStateFlow(home), MutableStateFlow(LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)))
+        start(MutableStateFlow(home), MutableStateFlow(LinkState.Online("dev_0123456789ab", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)))
         settle()
         assertEquals(0, searches.get())
+    }
+
+    // MP2b: another PC's relay on this LAN (its session still ending after a switch) is no reason to skip the search.
+    @Test
+    fun anotherPcsLinkOnThisLanDoesNotSkipDiscovery() {
+        start(MutableStateFlow(home), MutableStateFlow(LinkState.Online("dev_another0000", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)))
+        settle()
+        assertEquals(1, searches.get())
     }
 
     @Test
@@ -794,7 +814,7 @@ class LanAutoFindTest {
         val link = MutableStateFlow<LinkState>(LinkState.Connecting)
         start(MutableStateFlow(home), link, settleMillis = 5_000)
         runBlocking { delay(100) }
-        link.value = LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)
+        link.value = LinkState.Online("dev_0123456789ab", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1)
         settle()
         assertEquals(0, searches.get())
     }
@@ -807,7 +827,7 @@ class LanAutoFindTest {
         wifi.value = home
         settle()
         assertEquals(0, searches.get())
-        link.value = LinkState.Online(ServerEndpoint("100.74.61.96", 8760, Network.Tailscale), 1)
+        link.value = LinkState.Online("dev_0123456789ab", ServerEndpoint("100.74.61.96", 8760, Network.Tailscale), 1)
         settle()
         assertEquals("no new Wi-Fi, no search", 0, searches.get())
         wifi.value = home.copy(handle = 8, address = "192.168.9.4")

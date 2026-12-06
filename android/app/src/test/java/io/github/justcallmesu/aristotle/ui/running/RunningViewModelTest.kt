@@ -81,7 +81,7 @@ class RunningViewModelTest {
     }
 
     private fun online(link: FakeLink, generation: Long = 1) {
-        link.state.value = LinkState.Online(lan, generation)
+        link.state.value = LinkState.Online("pc", lan, generation)
     }
 
     @Test

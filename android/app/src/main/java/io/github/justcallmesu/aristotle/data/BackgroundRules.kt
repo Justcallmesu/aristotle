@@ -13,7 +13,7 @@ object BackgroundPolicy {
             credentials is CredentialState.Loading -> true
             credentials !is CredentialState.Paired -> false
             // Revoked wipes the pairing, Hermes updated waits for the user, Stopped is the user's: none retries.
-            else -> link != LinkState.Revoked && link !is LinkState.HermesUpdated && link != LinkState.Stopped
+            else -> link !is LinkState.Revoked && link !is LinkState.HermesUpdated && link != LinkState.Stopped
         }
 }
 
@@ -31,7 +31,7 @@ sealed interface ConnectionNotice {
             LinkState.Idle, LinkState.Connecting -> Reconnecting(pc)
             is LinkState.Offline -> OfflineSince(state.sinceMillis)
             is LinkState.HermesDown -> HermesDown(pc)
-            LinkState.Revoked, LinkState.Stopped, is LinkState.HermesUpdated -> null
+            is LinkState.Revoked, LinkState.Stopped, is LinkState.HermesUpdated -> null
         }
 
         /** The address the notification names before the link has reported one. */

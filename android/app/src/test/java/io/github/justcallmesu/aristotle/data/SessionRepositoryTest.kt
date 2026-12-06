@@ -96,7 +96,7 @@ class SessionRepositoryTest {
         val events = run(link) { seen ->
             delay(100)
             assertTrue(seen.value.isEmpty())
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
         }
         assertEquals(SessionFeedEvent.Profile("pm"), events[0])
@@ -112,7 +112,7 @@ class SessionRepositoryTest {
         val link = FakeLink(lists(listOf(rows("a")), listOf(rows("h"))))
         val repository = SessionRepository(link, fast).apply { show("pm") }
         run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
         }
         val (live, stored) = link.calls.filter { it.method == "session.list" }.map { it.params }
@@ -128,7 +128,7 @@ class SessionRepositoryTest {
         )
         val link = FakeLink(lists(listOf(rows("tip-1", running = true)), listOf(stored)))
         val listing = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
         }.listings().single()
         assertEquals(listOf("tip-1"), listing.live.map { it.key })
@@ -148,7 +148,7 @@ class SessionRepositoryTest {
         }
         val repository = SessionRepository(link, fast)
         val events = run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
             for (expected in 3..5) {
                 assertTrue(repository.loadMore())
@@ -168,7 +168,7 @@ class SessionRepositoryTest {
     fun aShortHistoryHasNoMore() {
         val link = FakeLink(lists(listOf(rows()), listOf(rows("h1", "h2"))))
         val listing = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
         }.listings().single()
         assertFalse(listing.more)
@@ -181,7 +181,7 @@ class SessionRepositoryTest {
         val link = FakeLink(lists(listOf(rows("a")), listOf(rows(*Array(50) { "h$it" }))))
         val repository = SessionRepository(link, fast)
         val events = run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
             repository.loadMore()
             seen.until(3)
@@ -198,10 +198,10 @@ class SessionRepositoryTest {
     fun everyNewConnectionListsAgain() {
         val link = FakeLink(lists(listOf(rows("first"), rows("second"))))
         val events = run(link) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
-            link.state.value = LinkState.Offline(0, OfflineCause.ConnectionLost, "close 1001", endpoint, 1, null)
-            link.state.value = LinkState.Online(endpoint, 2)
+            link.state.value = LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "close 1001", endpoint, 1, null)
+            link.state.value = LinkState.Online("pc", endpoint, 2)
             seen.until(4)
         }
         assertEquals(listOf("first", "second"), events.listings().map { it.live.single().title })
@@ -212,7 +212,7 @@ class SessionRepositoryTest {
         val link = FakeLink(lists(listOf(rows("first"), rows("second"), rows("third"))))
         val events = run(link) { seen ->
             link.sessionsChanged() // before Online: nobody listens yet
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
             repeat(3) { link.sessionsChanged() }
             seen.until(3)
@@ -228,7 +228,7 @@ class SessionRepositoryTest {
         val link = FakeLink(lists(listOf(rows("first"), rows("second")), listOf(rows("h"))))
         val repository = SessionRepository(link, fast)
         val events = run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
             link.sessionsChanged()
             seen.until(3)
@@ -248,7 +248,7 @@ class SessionRepositoryTest {
         val link = FakeLink(lists(listOf(rows("a"))))
         val repository = SessionRepository(link, FeedTimings(refreshDebounceMillis = 50, liveRefetchMillis = window))
         run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
             val start = System.currentTimeMillis()
             while (System.currentTimeMillis() - start < window * 3 + 50) {
@@ -275,7 +275,7 @@ class SessionRepositoryTest {
         }
         val repository = SessionRepository(link, fast)
         val events = run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
             storedFails = false
             repository.reload()
@@ -295,7 +295,7 @@ class SessionRepositoryTest {
         val link = FakeLink { call -> if (call.method == "session.list") throw mismatch else describePm }
         val repository = SessionRepository(link, fast).apply { show("gone") }
         val events = run(link, repository) { seen ->
-            link.state.value = LinkState.Online(endpoint, 1)
+            link.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
         }
         assertEquals(SessionFeedEvent.ListFailed("session.list failed: 4001", "gone", unserved = true), events[1])
@@ -307,7 +307,7 @@ class SessionRepositoryTest {
             if (call.method == "session.list") throw RpcException(RpcError(5006, "storage"), "session.list failed: 5006") else describePm
         }
         val events = run(failing) { seen ->
-            failing.state.value = LinkState.Online(endpoint, 1)
+            failing.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(2)
         }
         assertEquals(SessionFeedEvent.ListFailed("session.list failed: 5006"), events[1])
@@ -316,7 +316,7 @@ class SessionRepositoryTest {
             if (call.method == "session.list") throw RpcException(null, "relay closed", linkClosed = true) else describePm
         }
         val quiet = run(closed) { seen ->
-            closed.state.value = LinkState.Online(endpoint, 1)
+            closed.state.value = LinkState.Online("pc", endpoint, 1)
             seen.until(1)
             delay(100)
         }

@@ -95,7 +95,7 @@ class StockDetailViewModelTest {
     private fun quotes() = sent.count { it.path == "quotes" }
 
     private fun show() {
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
         vm.visible(true)
         waitFor("the first reads") { quotes() == 1 && charts("1d") == 1 && charts("1mo") == 1 && sent.any { it.path == "news" } }
     }
@@ -103,10 +103,10 @@ class StockDetailViewModelTest {
     @Test
     fun nothingIsReadUntilShownAndReachable() {
         vm.visible(true)
-        link.value = LinkState.Offline(1_000, OfflineCause.Unreachable, "", lan, 1, null)
+        link.value = LinkState.Offline("pc1", 1_000, OfflineCause.Unreachable, "", lan, 1, null)
         settle()
         assertTrue(sent.isEmpty())
-        link.value = LinkState.HermesDown("close 4503", lan)
+        link.value = LinkState.HermesDown("pc1", "close 4503", lan)
         waitFor("reads once the server answers, Hermes or not") { quotes() == 1 && charts("1mo") == 1 }
     }
 

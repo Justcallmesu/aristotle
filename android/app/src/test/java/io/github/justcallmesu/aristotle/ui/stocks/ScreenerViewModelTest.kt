@@ -62,7 +62,7 @@ class ScreenerViewModelTest {
     fun stop() = scope.cancel()
 
     private fun online() {
-        link.value = LinkState.Online(lan, 1)
+        link.value = LinkState.Online("pc1", lan, 1)
     }
 
     @Test

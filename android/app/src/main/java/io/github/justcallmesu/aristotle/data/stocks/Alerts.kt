@@ -5,7 +5,7 @@ import io.github.justcallmesu.aristotle.data.KeyValueStore
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
-import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.serverEndpointFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -141,10 +141,13 @@ object AlertPolicy {
     fun polling(paired: Boolean, serverReachable: Boolean, appVisible: Boolean, keepRunning: Boolean): Boolean =
         paired && serverReachable && (appVisible || keepRunning)
 
-    /** The PC and address to long-poll now, or null (Q109): [credentials] paired, [link] answering, [visible] or [keep]. */
+    /**
+     * The PC and address to long-poll now, or null (Q109): [credentials] paired, [link] answering for that same PC
+     * (MP2b: another PC's address is never long-polled with this PC's token), [visible] or [keep].
+     */
     fun target(credentials: CredentialState, link: LinkState, visible: Boolean, keep: Boolean): AlertTarget? {
         val pc = (credentials as? CredentialState.Paired)?.credentials
-        val endpoint = link.serverEndpoint
+        val endpoint = pc?.let { link.serverEndpointFor(it.pcId) }
         return if (pc != null && endpoint != null && polling(paired = true, serverReachable = true, appVisible = visible, keepRunning = keep)) AlertTarget(pc, endpoint) else null
     }
 }

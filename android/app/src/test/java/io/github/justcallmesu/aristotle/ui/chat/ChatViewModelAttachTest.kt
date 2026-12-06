@@ -52,7 +52,7 @@ class ChatViewModelAttachTest {
     private class Call(val method: String, val params: JsonObject)
 
     private class FakeLink(private val snapshot: String = IDLE) : RelayLink {
-        override val state = MutableStateFlow<LinkState>(LinkState.Online(ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
+        override val state = MutableStateFlow<LinkState>(LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 1))
         override val events: SharedFlow<InboundFrame> = MutableSharedFlow(extraBufferCapacity = 64)
         val calls = CopyOnWriteArrayList<Call>()
         val timeouts = CopyOnWriteArrayList<Pair<String, Long>>()

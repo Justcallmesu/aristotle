@@ -1,0 +1,29 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+gate exit 0
+== M17 revoke removes the active PC
+PcForgetTest > aRevokeHandledAfterTheUserSwitchedRemovesTheRevokedPcNotTheActiveOne FAILED
+PcForgetTest > aRevokeHandledAfterTheSwitchRemovesOnlyTheRevokedPc FAILED
+    java.lang.AssertionError at PcForgetTest.kt:88
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 32s
+KILLED: tests failed (exit 1); restored sha256 match
+M17 exit 0
+== M18 forPc ignores the pc id
+LinkPcIdentityTest > theUpdaterNeverAsksAnotherPcsAddressWithThisPcsToken FAILED
+    java.lang.AssertionError at LinkPcIdentityTest.kt:46
+LinkPcIdentityTest > anotherPcsStateReadsAsConnectingAndGivesNoAddress FAILED
+    java.lang.AssertionError at LinkPcIdentityTest.kt:33
+LinkPcIdentityTest > theAlertsLongPollNeverGoesToAnotherPcsAddress FAILED
+    java.lang.AssertionError at LinkPcIdentityTest.kt:54
+StocksViewModelTest > anotherPcsLinkIsNotReachableAndShowsAsConnecting FAILED
+    java.lang.AssertionError at StocksViewModelTest.kt:210
+KILLED: tests failed (exit 1); restored sha256 match
+M18 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.LinkPcIdentityTest.xml
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.ui.stocks.StocksViewModelTest.xml
+== flake PcStatusPollerTest x10
+PcStatusPollerTest fails=0/10
+ 63 files changed, 589 insertions(+), 313 deletions(-)

@@ -138,7 +138,7 @@ class SessionsViewModel(
     /** Whether Home is on screen and resumed (Q78): the PC status is read only then, and only while online. */
     private val homeVisible = MutableStateFlow(false)
     private val poller = statusSource?.let { source ->
-        PcStatusPoller(work, link.state, homeVisible, { endpoint -> source.pcStatus(pc, endpoint) }, pause = statusPause)
+        PcStatusPoller(work, link.state, pc.pcId, homeVisible, { endpoint -> source.pcStatus(pc, endpoint) }, pause = statusPause)
     }
 
     /** The Claude limits row (Q83): `model.options` without a session, read when Home shows and at most every 5 min ([HomeLimitsPoller]). */

@@ -603,7 +603,7 @@ private const val MARK_STAND_IN = "\u2060"
 /** The link state when it is not plain online; null: online. */
 @Composable
 private fun linkLabel(link: LinkState): String? = when (link) {
-    is LinkState.Online, LinkState.Revoked -> null
+    is LinkState.Online, is LinkState.Revoked -> null
     LinkState.Idle, LinkState.Connecting -> stringResource(R.string.chat_link_connecting)
     is LinkState.Offline -> stringResource(if (link.trying) R.string.chat_link_reconnecting else R.string.chat_link_offline)
     is LinkState.HermesDown -> stringResource(R.string.chat_link_hermes_down)

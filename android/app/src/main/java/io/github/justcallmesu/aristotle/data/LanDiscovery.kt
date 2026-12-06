@@ -369,12 +369,12 @@ object DiscoveryRule {
         LinkState.Idle, LinkState.Connecting -> false
         is LinkState.Online -> link.endpoint.network != Network.Lan || SubnetScan.onLink(link.endpoint.host, wifi)
         is LinkState.Offline -> !link.trying
-        is LinkState.HermesDown, is LinkState.HermesUpdated, LinkState.Stopped, LinkState.Revoked -> true
+        is LinkState.HermesDown, is LinkState.HermesUpdated, LinkState.Stopped, is LinkState.Revoked -> true
     }
 
     /** Discover after a join unless the link works on this Wi-Fi's LAN, or there is no link to help (unpaired, stopped, revoked). */
     fun shouldDiscover(link: LinkState, wifi: WifiLink): Boolean = when (link) {
-        LinkState.Idle, LinkState.Stopped, LinkState.Revoked -> false
+        LinkState.Idle, LinkState.Stopped, is LinkState.Revoked -> false
         else -> !onWorkingLan(link, wifi)
     }
 }
@@ -432,7 +432,8 @@ data class FinderTimings(
 /**
  * Finds the paired PC on the phone's Wi-Fi (spec Q65, protocol §15). Discovery is a hint; trust is the pin: an
  * address is used only after a `/healthz` call through the PC's pinned client answered, and then the link gets it as
- * a one-shot LAN candidate ([onFound]); it is stored only once a relay connects through it ([LinkManager.useFound]).
+ * a one-shot LAN candidate ([onFound], with the pcId the search ran for); it is stored only once a relay connects
+ * through it ([LinkManager.useFound], which drops a find for any PC but the running session's).
  * Every probe and check goes to the Wi-Fi network itself ([WifiRoute]); with no such route nothing is sent. A
  * wrong or unpinned PC is dropped without a trace; only counts are logged.
  */
@@ -441,7 +442,7 @@ class PcFinder(
     private val multicast: MulticastGuard,
     private val health: PinnedHealth,
     private val ports: PortProbe,
-    private val onFound: (ServerEndpoint) -> Unit,
+    private val onFound: (pcId: String, ServerEndpoint) -> Unit,
     private val log: (String) -> Unit = {},
     private val timings: FinderTimings = FinderTimings(),
     private val events: ConnectionEvents = ConnectionEvents.None,
@@ -470,7 +471,7 @@ class PcFinder(
         }
         log("lan discovery: discovered=$discovered verified=${if (found != null) 1 else 0} rejected=$rejected")
         if (found != null && auto) events.record(ConnectionEvent.Found(found, auto = true))
-        found?.let(onFound)
+        found?.let { onFound(pc.pcId, it) }
         return found
     }
 
@@ -513,7 +514,7 @@ class PcFinder(
             endpoint.takeIf { verified(pc, it, route) }.also { if (it == null) rejected.incrementAndGet() }
         }
         log("lan scan: probed=${targets.size} open=${open.get()} verified=${if (found != null) 1 else 0} rejected=${rejected.get()}")
-        found?.let(onFound)
+        found?.let { onFound(pc.pcId, it) }
         return found
     }
 
@@ -575,7 +576,8 @@ class ResolveSlot(
  * The automatic half of Q65: each time the phone joins a Wi-Fi network ([DiscoveryRule.joined]) it gives the link up to
  * [settleMillis] to come up on that network, then discovers through that Wi-Fi ([routes]) unless the link already works
  * on its LAN. A newer Wi-Fi cancels a search still running for the old one. Never probes the /24: that is the manual
- * button only.
+ * button only. The link is read as the paired PC's ([forPc]): another PC's state (its session still ending) has not
+ * settled anything for this one, nor does its LAN relay make a search for this PC needless.
  */
 class LanAutoFind(
     private val scope: CoroutineScope,
@@ -592,11 +594,13 @@ class LanAutoFind(
             val joined = DiscoveryRule.joined(previous, now)
             previous = now
             if (!joined || now == null) return@collectLatest
-            val state = withTimeoutOrNull(settleMillis) { link.first { DiscoveryRule.settled(it, now) } } ?: link.value
+            val state = withTimeoutOrNull(settleMillis) { link.first { DiscoveryRule.settled(forPaired(it), now) } } ?: link.value
             val pc = paired() ?: return@collectLatest
-            if (!DiscoveryRule.shouldDiscover(state, now)) return@collectLatest
+            if (!DiscoveryRule.shouldDiscover(state.forPc(pc.pcId), now)) return@collectLatest
             val route = routes.access().routeOrNull() ?: return@collectLatest
             finder.discover(pc, route)
         }
     }
+
+    private fun forPaired(state: LinkState): LinkState = paired()?.let { state.forPc(it.pcId) } ?: state
 }
