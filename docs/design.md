@@ -194,7 +194,8 @@ stay the title (Q92). Head height: 12 top + 36 + 48 + 4 = 100 dp (P17: the chip 
 - Accessibility: one node, `Role.Button`, name `pc_switch_description` "Switch PC. Current: little-boy, connected" (state word:
   connected / offline / connecting), `onClickLabel` "Switch PC"; `clearAndSetSemantics`, so the visible name is not read twice. The computer and
   caret icons have `contentDescription = null`. Long names are read in full.
-- Name rules: display name = the user's rename, else the server name, else the address. Strip Cc/Cf characters (bidi U+202A–202E, U+2066–2069) before
+- Name rules: display name = the user's rename, else the server name (`pc.name`, the PC's host name), else the host of the PC's address, with `:port`
+  only when the port is not 8760 (`https://192.168.1.5:8760` → `192.168.1.5`, `https://box:9000` → `box:9000`; never the base URL). Strip Cc/Cf characters (bidi U+202A–202E, U+2066–2069) before
   storing or showing. Cap at 32 characters, then "…". Two PCs with the same display name show a suffix `· 4F2A` (first 4 hex of the pin
   fingerprint; 8 if those still collide); TalkBack reads "little-boy, fingerprint 4F2A".
 
@@ -233,6 +234,12 @@ active one: `pc_unpair_stays`; with the last PC, `pc_unpair_last` "Aristotle the
 `On this phone 4F2A 91C0` / `This PC 77D1 03BE` (first 8 hex of each pin). Three actions: **Replace** (`Button`, filled; keeps the PC's settings, so it is not
 destructive), **Add as a separate PC** (`FilledTonalButton`; the two PCs then show the fingerprint suffix), **Cancel** (text). Shown after the pair request
 succeeds, because the name arrives in the pair reply.
+
+*Several-namesakes variant* (P22: two or more stored PCs carry the offered server name, compared without regard to case like the PC list): there is no one
+row to replace, so the title is `pc_replace_title_several` "Several PCs are called %1$s" (not "Replace %1$s?"), the text `pc_replace_several` (replace one from
+Settings › Connection & PCs), and the mono block holds only the `This PC 77D1 03BE` row (an `On this phone` pin would single out one of several rows). Actions:
+**Add as a separate PC** and **Cancel**; no Replace button. A re-pair of PC A (Settings, Home, Keystore page) that PC B answers is refused before this dialog
+(P21): the pair form returns to the entry step with `pair_message_wrong_pc` "This is B, not A", nothing is stored, and the spent code is cleared.
 
 **Rename PC**: `AlertDialog` with an `OutlinedTextField` (label "Name", `maxLength` 32, counter "6/32", TalkBack "6 of 32"). Supporting text
 `pc_rename_hint`: "The PC calls itself cachyos-asus-1. Empty uses that name." (the server name stays visible as the hint). Save is disabled while
@@ -284,6 +291,8 @@ filled Answer. Multi-select uses checkboxes. Same withdrawn behaviour.
   (non-text), title `titleSmall` `onSurface` `pc_banner_title` "%1$s removed this phone", body `bodyMedium` `onSurfaceVariant` `pc_banner_body` "You're now on %1$s.",
   `TextButton` "Pair again" (opens Add a PC, P19: the removed PC's data is already gone, so nothing is carried over; `onClickLabel` "Pair again with <name>") and a 48 dp close `IconButton` "Dismiss". Live region polite,
   read once. Stays until dismissed or Pair again is tapped. Names the PC that removed the phone, not the active one. One at a time: a second removal replaces the first.
+  Variant for a pairing that could not be read (P18, `RemovalReason.Unreadable`: the Keystore entry can never be opened again): the same banner with the title
+  `pc_banner_title_unreadable` "%1$s's pairing couldn't be read" instead of "removed this phone"; body, Pair again and Dismiss unchanged. The PC is forgotten in both cases.
 - What's new card (Q64, `Surface`, `medium`, `surfaceContainerLow`, sessions list top, after an update): title `titleSmall`, text buttons Dismiss / What's new; opening the page from the card or from About dismisses it.
 
 **Error pages** (session-list pages replace the list, top bar stays; chat pages replace the transcript, chat top bar stays): a **link strip**

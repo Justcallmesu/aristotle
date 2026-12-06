@@ -25,6 +25,8 @@ class PcStringsTest {
         "pc_unpair_last" to "", "pc_unpair_log_cleared" to "", "pc_banner_title" to "%1\$s", "pc_banner_body" to "%1\$s", "pc_banner_dismiss" to "",
         // MP6b: P18, P21, P22.
         "pc_banner_title_unreadable" to "%1\$s", "pair_message_wrong_pc" to "%1\$s %2\$s", "pc_replace_several" to "%1\$s",
+        // MPF item 4: the namesake dialog's title.
+        "pc_replace_title_several" to "%1\$s",
         // MP6c: the Unpair text split (MINOR 2, NIT 12).
         "pc_unpair_text_last" to "%1\$s", "pc_unpair_knows" to "%1\$s", "pc_unpair_knows_no_command" to "%1\$s",
     )

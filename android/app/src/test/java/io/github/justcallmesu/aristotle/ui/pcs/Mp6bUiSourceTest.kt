@@ -23,6 +23,18 @@ class Mp6bUiSourceTest {
     }
 
     @Test
+    fun theNamesakeDialogDoesNotAskToReplaceAndDropsTheOnThisPhonePin() {
+        val dialog = PcUi.between(pair, "private fun ReplaceDialog(", "private fun PairForm(")
+        assertTrue("the title says several PCs share the name, not \"Replace X?\"", dialog.contains("if (offer.several) R.string.pc_replace_title_several else R.string.pc_replace_title"))
+        assertTrue("the pin of one of the namesakes is not shown", dialog.contains("if (!offer.several) Text(\"\${stringResource(R.string.pc_replace_on_phone)}"))
+        assertTrue("This PC stays", dialog.contains("R.string.pc_replace_this_pc"))
+        val en = PcUi.strings("values")
+        val id = PcUi.strings("values-in")
+        assertEquals("Several PCs are called %1\$s", en["pc_replace_title_several"])
+        assertEquals("Beberapa PC bernama %1\$s", id["pc_replace_title_several"])
+    }
+
+    @Test
     fun theSheetOpensWithTheActiveRowFocused() {
         assertTrue(sheet.contains("val activeFocus = remember { FocusRequester() }"))
         assertTrue(sheet.contains("activeFocus.requestFocus()"))

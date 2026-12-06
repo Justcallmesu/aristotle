@@ -156,12 +156,21 @@ sealed interface PickResult {
 class PcPicker(private val switchTo: suspend (pcId: String) -> SwitchResult) {
     suspend fun pick(pcId: String, activePcId: String?): PickResult {
         if (pcId == activePcId) return PickResult.Close
-        return when (switchTo(pcId)) {
-            SwitchResult.Activated -> PickResult.Close
-            // The PC was forgotten by the switch; Home's banner says so (Q157).
-            SwitchResult.Unreadable -> PickResult.Close
-            SwitchResult.Unavailable -> PickResult.Message(R.string.pc_switch_unavailable)
-            SwitchResult.Missing -> PickResult.Message(R.string.pc_switch_missing)
+        return when (val message = messageFor(switchTo(pcId))) {
+            null -> PickResult.Close
+            else -> PickResult.Message(message)
+        }
+    }
+
+    companion object {
+        /**
+         * What a switch that did not land says: the same text in the sheet and in Settings' "Pair again" on another row (MPF
+         * item 7). Null: nothing to say (landed, or the PC was forgotten and Home's banner says so, Q157).
+         */
+        fun messageFor(result: SwitchResult): Int? = when (result) {
+            SwitchResult.Activated, SwitchResult.Unreadable -> null
+            SwitchResult.Unavailable -> R.string.pc_switch_unavailable
+            SwitchResult.Missing -> R.string.pc_switch_missing
         }
     }
 }

@@ -22,6 +22,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -575,6 +576,28 @@ class PcSwitcherTest {
         runBlocking { app.switcher.switchTo(b.pcId) }
         runBlocking { withTimeout(5_000) { while (changes.size < 2) delay(5) } }
         assertNull(app.switcher.repairRequest.value)
+    }
+
+    @Test
+    fun `MPF item 8 - a switch that throws leaves no re-pair marker for a later plain switch`() {
+        val flaky = object : KeyValueStore by credentialsFile {
+            var fail = false
+            override fun edit(changes: Map<String, String?>, durable: Boolean) {
+                if (fail) throw IllegalStateException("disk")
+                credentialsFile.edit(changes, durable)
+            }
+        }
+        val app = App(flaky)
+        runBlocking { app.credentials.load(); app.credentials.save(b); app.credentials.save(a) }
+        app.start()
+        runBlocking { withTimeout(5_000) { while (changes.isEmpty()) delay(5) } }
+        flaky.fail = true
+        assertThrows(IllegalStateException::class.java) { runBlocking { app.switcher.switchAndPairAgain(b.pcId) } }
+        flaky.fail = false
+        runBlocking { assertEquals(SwitchResult.Activated, app.switcher.switchTo(b.pcId)) }
+        runBlocking { withTimeout(5_000) { while (changes.size < 2) delay(5) } }
+        assertEquals(CredentialState.Paired(b), app.credentials.state.value)
+        assertNull("a plain switch does not open B's re-pair form unasked", app.switcher.repairRequest.value)
     }
 
     @Test

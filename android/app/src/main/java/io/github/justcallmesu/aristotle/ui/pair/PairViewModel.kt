@@ -297,8 +297,11 @@ class PairViewModel(
                 if (replacing != null) {
                     // P21: an explicit re-pair of A answered by ANOTHER stored PC (its pin) stores nothing; A stays.
                     val other = (matcher.match(step.fingerprint, null) as? PairMatch.SamePc)?.pcId?.takeIf { it != replacing }
-                    if (other != null) backToEntry(message = PairMessage.WrongPc(thisName = labelOf(other), expectedName = labelOf(replacing)))
-                    else store(paired, replacing, result.pcName)
+                    if (other != null) {
+                        // The code is spent (the PC consumed it): a retry starts with an empty field, as Cancel does.
+                        backToEntry(message = PairMessage.WrongPc(thisName = labelOf(other), expectedName = labelOf(replacing)))
+                        state.update { it.copy(code = "") }
+                    } else store(paired, replacing, result.pcName)
                 } else when (val match = matcher.match(step.fingerprint, result.pcName)) {
                     PairMatch.None -> store(paired, null, result.pcName)
                     // Q153: the PC that is stored already, again: that row, no second one.

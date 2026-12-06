@@ -1513,6 +1513,7 @@
     <string name="pc_add_title">Tambah PC</string>
     <string name="pc_add_note">PC Anda yang lain tetap tersandingkan dan menyimpan pengaturannya. Kembali membatalkan.</string>
     <string name="pc_replace_title">Ganti %1$s?</string>
+    <string name="pc_replace_title_several">Beberapa PC bernama %1$s</string>
     <string name="pc_replace_text">PC bernama %1$s sudah disandingkan, tetapi yang ini memakai sertifikat berbeda. Ganti mempertahankan pengaturan, draf, dan riwayat PC lama. Tambahkan sebagai PC terpisah menyimpan keduanya.</string>
     <string name="pc_replace_on_phone">Di ponsel ini</string>
     <string name="pc_replace_this_pc">PC ini</string>

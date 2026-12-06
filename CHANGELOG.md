@@ -13,8 +13,8 @@ file at build time and shows the `Phone:` entries only.
 - Phone: You can pair several PCs with one phone. Tap the PC name on Home to switch to another PC in one tap, or choose Add a PC there (up to 8) to pair one more. Settings › Connection & PCs lists your PCs, where you can rename one, pair it again or unpair it.
 - Phone: Each PC keeps its own things: your chat drafts, pinned chats, the profile you picked, the Home view, Chats or Stocks, the connection history and the stock alerts. Switching PC never mixes them, and pairing the same PC again keeps them.
 - Phone: A PC's name now comes from the PC itself (its host name). You can give it your own name, and two PCs with the same name are told apart by a short code.
-- Phone: Pairing a PC you already know with a new certificate asks "Replace <name>?". You can replace it and keep its settings, or add it as a separate PC.
-- Phone: When a PC removes this phone, or its pairing can no longer be read, Aristotle moves to another PC and shows a note on Home with Pair again.
+- Phone: Pairing a PC you already know with a new certificate asks "Replace <name>?". You can replace it and keep its settings, or add it as a separate PC. When several of your PCs already have that name there is nothing to replace, so it only offers to add it as a separate PC.
+- Phone: When a PC removes this phone, or its pairing can no longer be read, Aristotle forgets that PC, stays on or moves to another PC, and shows a note on Home with Pair again.
 
 ### Changed
 

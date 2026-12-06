@@ -46,7 +46,8 @@ class StoredPairMatcher(
         stored.firstOrNull { info -> info.fingerprint?.let(Fingerprint::parse)?.contentEquals(pin) == true }
             ?.let { return PairMatch.SamePc(it.pcId) }
         val name = serverName?.let { PcNames.clean(it) } ?: return PairMatch.None
-        val same = stored.filter { names.of(it.pcId).server == name }
+        // Like the PC list (PcLabels groups by lower-cased name): "Desk" and "desk" are namesakes.
+        val same = stored.filter { names.of(it.pcId).server.equals(name, ignoreCase = true) }
         val first = same.firstOrNull() ?: return PairMatch.None
         return PairMatch.SameName(first.pcId, name, first.fingerprint.orEmpty(), several = same.size > 1)
     }

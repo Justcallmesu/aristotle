@@ -1,6 +1,7 @@
 package io.github.justcallmesu.aristotle.ui
 
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import io.github.justcallmesu.aristotle.ui.pcs.HomePcActions
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
 import io.github.justcallmesu.aristotle.ui.pcs.PcEntries
 import io.github.justcallmesu.aristotle.ui.pcs.PcLabels
+import io.github.justcallmesu.aristotle.ui.pcs.PcPicker
 import io.github.justcallmesu.aristotle.ui.settings.PcListActions
 import io.github.justcallmesu.aristotle.ui.settings.SettingsPcs
 import kotlinx.coroutines.NonCancellable
@@ -347,6 +349,7 @@ private fun PairedPages(
     val settings = container.settings
     val showTerminal by settings.showTerminal.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var page by rememberSaveable(pc.pcId) {
         mutableStateOf(if (container.isXiaomiFamily && !settings.batteryGuideShown) PairedPage.FirstRunGuide else PairedPage.Sessions)
     }
@@ -491,7 +494,11 @@ private fun PairedPages(
                     repairCount += 1
                     page = PairedPage.Repair
                 } else {
-                    scope.launch { withContext(NonCancellable) { container.pcSwitcher.switchAndPairAgain(pcId) } }
+                    scope.launch {
+                        val result = withContext(NonCancellable) { container.pcSwitcher.switchAndPairAgain(pcId) }
+                        // The sheet's words for a switch that did not land (item 7); Unreadable has Home's banner.
+                        PcPicker.messageFor(result)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                    }
                 }
             }
             override fun addPc() = container.addPc()

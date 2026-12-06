@@ -126,13 +126,13 @@ fun PairContent(state: PairUiState, notice: PairNotice?, actions: PairActions, r
 private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
     AlertDialog(
         onDismissRequest = actions.onReplaceCancelled,
-        title = { Text(stringResource(R.string.pc_replace_title, offer.name)) },
+        title = { Text(stringResource(if (offer.several) R.string.pc_replace_title_several else R.string.pc_replace_title, offer.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Text(stringResource(if (offer.several) R.string.pc_replace_several else R.string.pc_replace_text, offer.name))
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)) {
-                        Text("${stringResource(R.string.pc_replace_on_phone)} ${offer.onPhone}", fontFamily = AtkinsonMonoFamily, style = MaterialTheme.typography.bodyMedium)
+                        if (!offer.several) Text("${stringResource(R.string.pc_replace_on_phone)} ${offer.onPhone}", fontFamily = AtkinsonMonoFamily, style = MaterialTheme.typography.bodyMedium)
                         Text("${stringResource(R.string.pc_replace_this_pc)} ${offer.thisPc}", fontFamily = AtkinsonMonoFamily, style = MaterialTheme.typography.bodyMedium)
                     }
                 }

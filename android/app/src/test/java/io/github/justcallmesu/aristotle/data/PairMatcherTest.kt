@@ -81,6 +81,21 @@ class PairMatcherTest {
     }
 
     @Test
+    fun namesakesAreCountedWithoutRegardToCaseLikeThePcList() {
+        // MPF item 6: "Desk" and "desk" are namesakes in the list (host names are case-insensitive), so no row is replaced.
+        stored += info("dev_one", Fingerprint.format(pinB))
+        stored += info("dev_two", Fingerprint.format(ByteArray(32) { 7 }))
+        names.recordServer("dev_one", "Desk")
+        names.recordServer("dev_two", "desk")
+        val match = matcher.match(pinA, "desk") as PairMatch.SameName
+        assertEquals(true, match.several)
+        assertEquals("desk", match.name)
+        // One row differing only by case is the one namesake.
+        stored.removeAt(1)
+        assertEquals(false, (matcher.match(pinA, "DESK") as PairMatch.SameName).several)
+    }
+
+    @Test
     fun aRowWithNoStoredPinNeverMatchesByPin() {
         stored += info("dev_nopin", null)
         assertEquals(PairMatch.None, matcher.match(pinA, null))

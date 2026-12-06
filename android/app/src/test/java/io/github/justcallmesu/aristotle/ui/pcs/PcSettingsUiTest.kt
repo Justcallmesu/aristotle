@@ -80,6 +80,11 @@ class PcSettingsUiTest {
         assertTrue(action.contains("if (pcId == pc.pcId)"))
         assertTrue(action.contains("page = PairedPage.Repair"))
         assertTrue("one atomic switcher call, no delay", action.contains("container.pcSwitcher.switchAndPairAgain(pcId)"))
+        assertTrue("MPF item 7: the result is not dropped, it says what the sheet says", action.contains("PcPicker.messageFor(result)"))
+        assertEquals(io.github.justcallmesu.aristotle.R.string.pc_switch_unavailable, PcPicker.messageFor(io.github.justcallmesu.aristotle.data.SwitchResult.Unavailable))
+        assertEquals(io.github.justcallmesu.aristotle.R.string.pc_switch_missing, PcPicker.messageFor(io.github.justcallmesu.aristotle.data.SwitchResult.Missing))
+        assertNull(PcPicker.messageFor(io.github.justcallmesu.aristotle.data.SwitchResult.Activated))
+        assertNull("Unreadable has Home's banner", PcPicker.messageFor(io.github.justcallmesu.aristotle.data.SwitchResult.Unreadable))
         assertFalse("no settle delay any more", app.contains("REPAIR_AFTER_SWITCH_MS") || app.contains("pendingRepair"))
         assertTrue(app.contains("withContext(NonCancellable) { container.pcSwitcher.switchTo(id) }"))
     }

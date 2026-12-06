@@ -174,9 +174,14 @@ class PcSwitcher(
             return SwitchResult.Activated
         }
         repairAfterSwitch = pcId
-        val result = switchTo(pcId)
-        if (result != SwitchResult.Activated) repairAfterSwitch = null
-        return result
+        try {
+            val result = switchTo(pcId)
+            if (result != SwitchResult.Activated) repairAfterSwitch = null
+            return result
+        } finally {
+            // A throw (storage) must not leave the marker for a later plain switch to turn into a re-pair form.
+            if (repairAfterSwitch == pcId && credentials.pointer.value != pcId) repairAfterSwitch = null
+        }
     }
 
     /** The re-pair form for [pcId] was opened. */

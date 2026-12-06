@@ -159,6 +159,7 @@ class Mp6bPairTest {
         assertEquals("A's draft stays on A", "draft of $idA", phone.drafts.get(idA, "s1"))
         assertEquals("", phone.drafts.get(newId, "s1"))
         assertNull(phone.names.of(newId).server)
+        assertEquals("MPF item 13: the spent code is cleared, a retry starts with an empty field", "", vm.uiState.value.code)
     }
 
     @Test
