@@ -109,6 +109,18 @@ class CredentialCodec(private val cipher: TokenCipher) {
     }
 
     /**
+     * What an entry holds in clear (pc id, pin, addresses), for the PC list. Never touches the Keystore. Null when the
+     * entry does not parse.
+     */
+    fun peek(text: String): StoredPcInfo? {
+        val stored = parse(text) ?: return null
+        val legacy = legacyAddresses(stored.baseUrls).map { StoredAddress(it.url, it.kind) }
+        val view = viewOf(stored.copy(addresses = (stored.addresses + legacy).distinctBy { it.url }))
+        val shown = view.typed ?: view.lastGood ?: view.addresses.firstOrNull()
+        return StoredPcInfo(stored.pcId, stored.fingerprint, view.addresses, shown?.baseUrl)
+    }
+
+    /**
      * The entry in its current form when it comes from an earlier build: the one T07c `base_urls` entry becomes the
      * only address ([httpsBaseUrl] for a pre-Q49 Tailscale URL), and the typed one, until `GET /v1/addresses` adds the
      * rest; a format-1 entry (T09 to TL1e) becomes format 2 with every address's source [AddressSource.Earlier] and no

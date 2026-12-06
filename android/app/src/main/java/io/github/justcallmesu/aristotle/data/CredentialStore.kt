@@ -54,7 +54,11 @@ sealed interface CredentialState {
 /**
  * Paired PCs, keyed per PC (Q25), and which one is active. The token is sealed by [codec]. All file
  * and Keystore work runs on [io], never on the caller's (main) thread. Addresses saved or deleted go to [events]
- * (the connection history, Q73); [clock] stamps an address's last success.
+ * (the connection history, Q73); [clock] stamps an address's last success and when a PC last became active.
+ *
+ * Layout of the preferences file: `pc.<pcId>` the sealed entry, `active_pc` the pointer, `used.<pcId>` when that PC
+ * last became active (epoch millis; a key of its own, so an older build's codec never meets an unknown field in an
+ * entry). Every operation that changes more than one of them writes them in one commit.
  */
 class CredentialStore(
     private val storage: KeyValueStore,
@@ -67,13 +71,24 @@ class CredentialStore(
     private val current = MutableStateFlow<CredentialState>(CredentialState.Loading)
     val state: StateFlow<CredentialState> = current.asStateFlow()
 
+    private val listed = MutableStateFlow<List<StoredPcInfo>>(emptyList())
+
+    /**
+     * Every stored PC, most recently used first (then by pc id), from the entries' clear-text fields only: it never
+     * opens the Keystore. Empty until [load]; updated by every save, remember, remove, activate and wipe.
+     */
+    val pcs: StateFlow<List<StoredPcInfo>> = listed.asStateFlow()
+
     /**
      * Reads the active PC. Call at start and again to retry after [CredentialState.Unavailable]. Returns true
      * when a stored pairing could never be used again and was removed, so the pair screen can say why (D28).
+     * An empty pointer with entries stored (an older build removed the active PC, Q159) picks the most recently used
+     * readable PC, else the first by pc id, and writes the pointer.
      */
     suspend fun load(): Boolean = locked {
         val (state, wiped) = readActive()
         current.value = state
+        refreshPcs()
         wiped
     }
 
@@ -82,21 +97,79 @@ class CredentialStore(
      * re-pair (TS1) replaces. It stays stored and active until the new pairing is written, and is removed in the same
      * commit, so a kill leaves either pairing, never an orphaned sealed token (TS1b). [commitIf] is asked last, under
      * the lock: false (the re-pair was cancelled meanwhile) writes nothing. Returns whether it was written.
+     *
+     * A stored entry with this pc id and a different pin is never overwritten (red-team m2): false, nothing written.
+     * That holds for a re-pair too, unless the new pc id is [replacing] itself. The same pin overwrites. The PC becomes the active one and its last used time is stamped.
      */
     suspend fun save(credentials: PcCredentials, replacing: String? = null, commitIf: () -> Boolean = { true }): Boolean = locked {
+        if (replacing == null || credentials.pcId != replacing) {
+            val held = storage.get(entryKey(credentials.pcId))?.let(codec::peek)?.fingerprint
+            if (held != null && !samePin(held, credentials.fingerprint)) return@locked false
+        }
         val sealed = codec.encode(credentials)
         if (!commitIf()) return@locked false
-        val changes = linkedMapOf<String, String?>(entryKey(credentials.pcId) to sealed, ACTIVE_KEY to credentials.pcId)
-        if (replacing != null && replacing != credentials.pcId) changes[entryKey(replacing)] = null
+        val changes = linkedMapOf<String, String?>(
+            entryKey(credentials.pcId) to sealed,
+            ACTIVE_KEY to credentials.pcId,
+            usedKey(credentials.pcId) to clock().toString(),
+        )
+        if (replacing != null && replacing != credentials.pcId) {
+            changes[entryKey(replacing)] = null
+            changes[usedKey(replacing)] = null
+        }
         storage.edit(changes)
         current.value = CredentialState.Paired(credentials)
+        refreshPcs()
         true
     }
 
-    /** Removes the active PC's entry (revoked, or the user chose to pair again). */
+    /**
+     * Makes [pcId] the active PC. It is decoded first (red-team m4); only then the pointer moves and `Paired` is
+     * published, in one commit with its last used time. [ActivateResult.Unavailable]: nothing changes, the current PC
+     * stays. [ActivateResult.Unreadable]: that entry alone is removed (as [remove] does when it was the active one).
+     */
+    suspend fun activate(pcId: String): ActivateResult = locked {
+        val stored = storage.get(entryKey(pcId)) ?: return@locked ActivateResult.Missing
+        val upgraded = codec.upgrade(stored)
+        when (val decoded = codec.decode(upgraded ?: stored)) {
+            is DecodeResult.Ok -> {
+                val changes = linkedMapOf<String, String?>()
+                upgraded?.let { changes[entryKey(pcId)] = it }
+                changes[ACTIVE_KEY] = pcId
+                changes[usedKey(pcId)] = clock().toString()
+                storage.edit(changes)
+                current.value = CredentialState.Paired(decoded.credentials)
+                refreshPcs()
+                ActivateResult.Activated
+            }
+            DecodeResult.Unavailable -> ActivateResult.Unavailable
+            DecodeResult.Unreadable -> {
+                removeLocked(pcId)
+                ActivateResult.Unreadable
+            }
+        }
+    }
+
+    /**
+     * Removes [pcId]: its entry and last used time in one commit. When it was the active PC the pointer moves, in that
+     * same commit, to the most recently used remaining readable PC (Q157, Q159), or is cleared and the state is
+     * `Unpaired` when none is left; entries met on the way that can never be read again are removed with it. When
+     * the Keystore is unavailable for the next candidate the pointer moves to that candidate all the same and the
+     * state is [CredentialState.Unavailable]; [load] retries that PC. Removing another PC leaves the pointer and the state alone.
+     */
+    suspend fun remove(pcId: String) = locked { removeLocked(pcId) }
+
+    /** Removes the active PC's entry (revoked, or the user chose to pair again). The pointer is cleared, not moved. */
     suspend fun wipeActive() = locked {
-        removeActive()
+        val changes = linkedMapOf<String, String?>()
+        storage.get(ACTIVE_KEY)?.let {
+            changes[entryKey(it)] = null
+            changes[usedKey(it)] = null
+        }
+        changes[ACTIVE_KEY] = null
+        storage.edit(changes)
         current.value = CredentialState.Unpaired
+        refreshPcs()
     }
 
     private suspend fun <T> locked(block: () -> T): T = withContext(io) { mutex.withLock { block() } }
@@ -113,6 +186,7 @@ class CredentialStore(
         val linked = codec.withLink(stored, fresh, lastGood, found, clock()) ?: return@locked
         if (linked.text != stored) storage.put(key, linked.text)
         publish(pcId, linked)
+        if (linked.text != stored) refreshPcs()
         linked.added.forEach { (endpoint, source) -> events.record(ConnectionEvent.Saved(endpoint, source)) }
     }
 
@@ -126,6 +200,7 @@ class CredentialStore(
         val linked = codec.withoutAddress(stored, endpoint) ?: return@locked false
         storage.put(key, linked.text)
         publish(pcId, linked)
+        refreshPcs()
         events.record(ConnectionEvent.Deleted(endpoint))
         true
     }
@@ -150,39 +225,153 @@ class CredentialStore(
     }
 
     /**
-     * The active PC and whether an entry was removed. An entry from an earlier build is upgraded in memory and
-     * written back only once it decodes, so a pairing that must be wiped is never rewritten first (D28).
+     * What [pickReadable] found: the PC to take over ([pcId], [credentials], [upgraded] entry text), or why none;
+     * when [unavailable], [pcId] is the candidate the Keystore could not open.
      */
-    private fun readActive(): Pair<CredentialState, Boolean> {
-        val pcId = storage.get(ACTIVE_KEY) ?: return CredentialState.Unpaired to false
-        val key = entryKey(pcId)
-        val stored = storage.get(key)
-        val upgraded = stored?.let(codec::upgrade)
-        val decoded = (upgraded ?: stored)?.let(codec::decode) ?: DecodeResult.Unreadable
-        return when (decoded) {
-            is DecodeResult.Ok -> {
-                upgraded?.let { storage.put(key, it) }
-                CredentialState.Paired(decoded.credentials) to false
-            }
-            DecodeResult.Unavailable -> CredentialState.Unavailable to false
-            DecodeResult.Unreadable -> {
-                removeActive()
-                CredentialState.Unpaired to (stored != null)
+    private class Pick(
+        val pcId: String? = null,
+        val credentials: PcCredentials? = null,
+        val upgraded: String? = null,
+        val unavailable: Boolean = false,
+        /** Entries met before the result that can never be read again. */
+        val dead: List<String> = emptyList(),
+    )
+
+    /**
+     * The most recently used stored PC (else by pc id) that decodes, skipping [exclude]. An entry that can never be
+     * read is listed in [Pick.dead]; a Keystore that is unavailable ends the search ([Pick.unavailable]).
+     */
+    private fun pickReadable(exclude: Set<String>): Pick {
+        val dead = mutableListOf<String>()
+        for (pcId in candidates(exclude)) {
+            val stored = storage.get(entryKey(pcId)) ?: continue
+            val upgraded = codec.upgrade(stored)
+            when (val decoded = codec.decode(upgraded ?: stored)) {
+                is DecodeResult.Ok -> return Pick(pcId, decoded.credentials, upgraded, dead = dead)
+                DecodeResult.Unavailable -> return Pick(pcId, unavailable = true, dead = dead)
+                DecodeResult.Unreadable -> dead += pcId
             }
         }
+        return Pick(dead = dead)
     }
 
-    /** The entry and the active pointer in one commit. */
-    private fun removeActive() {
+    private fun candidates(exclude: Set<String>): List<String> {
+        val keys = storage.keys()
+        return keys.filter { it.startsWith(ENTRY_PREFIX) }.map { it.removePrefix(ENTRY_PREFIX) }.filter { it !in exclude }
+            .sortedWith(compareByDescending<String> { lastUsed(it, keys) ?: Long.MIN_VALUE }.thenBy { it })
+    }
+
+    private fun lastUsed(pcId: String, keys: Set<String> = storage.keys()): Long? =
+        if (usedKey(pcId) in keys) storage.get(usedKey(pcId))?.toLongOrNull() else null
+
+    /**
+     * The active PC and whether an entry was removed. An entry from an earlier build is upgraded in memory and
+     * written back only once it decodes, so a pairing that must be wiped is never rewritten first (D28). When the
+     * active one is gone or unreadable, or the pointer is empty, another stored PC takes over ([pickReadable]); the
+     * removals and the new pointer are one commit.
+     */
+    private fun readActive(): Pair<CredentialState, Boolean> {
         val changes = linkedMapOf<String, String?>()
-        storage.get(ACTIVE_KEY)?.let { changes[entryKey(it)] = null }
-        changes[ACTIVE_KEY] = null
-        storage.edit(changes)
+        val gone = mutableSetOf<String>()
+        var wiped = false
+        val pointer = storage.get(ACTIVE_KEY)
+        if (pointer != null) {
+            val key = entryKey(pointer)
+            val stored = storage.get(key)
+            val upgraded = stored?.let(codec::upgrade)
+            when (val decoded = (upgraded ?: stored)?.let(codec::decode) ?: DecodeResult.Unreadable) {
+                is DecodeResult.Ok -> {
+                    upgraded?.let { storage.put(key, it) }
+                    return CredentialState.Paired(decoded.credentials) to false
+                }
+                DecodeResult.Unavailable -> return CredentialState.Unavailable to false
+                DecodeResult.Unreadable -> {
+                    changes[key] = null
+                    changes[usedKey(pointer)] = null
+                    changes[ACTIVE_KEY] = null
+                    gone += pointer
+                    wiped = stored != null
+                }
+            }
+        }
+        val pick = pickReadable(gone)
+        pick.dead.forEach { dead ->
+            changes[entryKey(dead)] = null
+            changes[usedKey(dead)] = null
+        }
+        wiped = wiped || pick.dead.isNotEmpty()
+        val state = when {
+            pick.credentials != null -> {
+                pick.upgraded?.let { changes[entryKey(pick.pcId!!)] = it }
+                changes[ACTIVE_KEY] = pick.pcId
+                CredentialState.Paired(pick.credentials)
+            }
+            pick.unavailable -> CredentialState.Unavailable
+            else -> CredentialState.Unpaired
+        }
+        if (changes.isNotEmpty()) storage.edit(changes)
+        return state to wiped
     }
 
-    private fun entryKey(pcId: String) = "pc.$pcId"
+    private fun removeLocked(pcId: String) {
+        val active = storage.get(ACTIVE_KEY)
+        val changes = linkedMapOf<String, String?>()
+        changes[entryKey(pcId)] = null
+        changes[usedKey(pcId)] = null
+        if (active != pcId) {
+            if (storage.keys().none { it == entryKey(pcId) || it == usedKey(pcId) }) return
+            storage.edit(changes)
+            refreshPcs()
+            return
+        }
+        val pick = pickReadable(setOf(pcId))
+        pick.dead.forEach { dead ->
+            changes[entryKey(dead)] = null
+            changes[usedKey(dead)] = null
+        }
+        val state = when {
+            pick.credentials != null -> {
+                pick.upgraded?.let { changes[entryKey(pick.pcId!!)] = it }
+                changes[ACTIVE_KEY] = pick.pcId
+                CredentialState.Paired(pick.credentials)
+            }
+            pick.unavailable -> {
+                changes[ACTIVE_KEY] = pick.pcId
+                CredentialState.Unavailable
+            }
+            else -> {
+                changes[ACTIVE_KEY] = null
+                CredentialState.Unpaired
+            }
+        }
+        storage.edit(changes)
+        current.value = state
+        refreshPcs()
+    }
+
+    /** Rebuilds [pcs] from the stored entries' clear-text fields; no Keystore call. */
+    private fun refreshPcs() {
+        val keys = storage.keys()
+        listed.value = keys.filter { it.startsWith(ENTRY_PREFIX) }.mapNotNull { key ->
+            val id = key.removePrefix(ENTRY_PREFIX)
+            val info = storage.get(key)?.let(codec::peek) ?: return@mapNotNull null
+            info.copy(pcId = id, lastUsedAt = lastUsed(id, keys))
+        }.sortedWith(compareByDescending<StoredPcInfo> { it.lastUsedAt ?: Long.MIN_VALUE }.thenBy { it.pcId })
+    }
+
+    private fun samePin(held: String, offered: String): Boolean {
+        val a = Fingerprint.parse(held)
+        val b = Fingerprint.parse(offered)
+        return if (a != null && b != null) a.contentEquals(b) else held == offered
+    }
+
+    private fun entryKey(pcId: String) = ENTRY_PREFIX + pcId
+
+    private fun usedKey(pcId: String) = USED_PREFIX + pcId
 
     private companion object {
         const val ACTIVE_KEY = "active_pc"
+        const val ENTRY_PREFIX = "pc."
+        const val USED_PREFIX = "used."
     }
 }

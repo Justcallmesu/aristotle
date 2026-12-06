@@ -66,15 +66,15 @@ class PcRecordsOrderTest {
     @Test
     fun aSaveIsOneCommit() {
         runBlocking { credentials.save(pc("dev_a")) }
-        assertEquals(listOf("credentials edit active_pc,pc.dev_a"), log)
+        assertEquals(listOf("credentials edit active_pc,pc.dev_a,used.dev_a"), log)
     }
 
     @Test
     fun aReplaceWritesTheNewEntryAndDropsTheOldOneInOneCommit() {
         seed("dev_old")
         assertTrue(runBlocking { records.replace("dev_old", pc("dev_new")) })
-        assertEquals("credentials edit active_pc,pc.dev_new,pc.dev_old", log.first())
-        assertEquals(setOf("pc.dev_new", "active_pc"), credentialStore.keys())
+        assertEquals("credentials edit active_pc,pc.dev_new,pc.dev_old,used.dev_new,used.dev_old", log.first())
+        assertEquals(setOf("pc.dev_new", "active_pc", "used.dev_new"), credentialStore.keys())
         // Only then the old PC's settings, on disk.
         assertTrue(log.drop(1).all { it.startsWith("settings edit durable") || it.startsWith("pins edit durable") })
     }
@@ -92,7 +92,7 @@ class PcRecordsOrderTest {
         seed("dev_a")
         runBlocking { records.unpair("dev_a") }
         val credentialWrites = log.filter { it.startsWith("credentials") }
-        assertEquals(listOf("credentials edit active_pc,pc.dev_a"), credentialWrites)
+        assertEquals(listOf("credentials edit active_pc,pc.dev_a,used.dev_a"), credentialWrites)
         val last = log.indexOf(credentialWrites.single())
         assertEquals(log.size - 1, last)
         val before = log.take(last)
