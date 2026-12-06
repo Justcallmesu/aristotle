@@ -142,6 +142,7 @@
     <string name="link_connected_wifi">Tersambung ke %1$s lewat Wi-Fi</string>
     <string name="link_connected_tailscale">Tersambung ke %1$s lewat Tailscale</string>
     <string name="link_reconnecting">Menyambung ulang…</string>
+    <string name="link_reconnecting_to">Menyambung ulang ke %1$s…</string>
     <string name="link_offline_since">PC offline sejak %1$s</string>
     <string name="link_hermes_down">Hermes tidak berjalan di %1$s</string>
     <string name="link_stop">Hentikan</string>

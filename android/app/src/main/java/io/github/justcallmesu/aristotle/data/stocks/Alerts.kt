@@ -162,15 +162,25 @@ data class AlertTarget(val pc: PcCredentials, val endpoint: ServerEndpoint)
  * one it holds takes an answer or lists. Thread-safe: the watcher writes from its coroutine, the screens read [feed] and
  * mark it seen.
  */
-class StockAlertStore(private val store: KeyValueStore) {
+class StockAlertStore(
+    private val store: KeyValueStore,
+    /**
+     * MP4 (red-team M2): whether [pcId] is the active PC now. An answer or a list read for any other PC is dropped: a late
+     * long-poll answer of the PC the user left never writes its cursor, never fills the feed and is never notified.
+     */
+    private val isActive: (pcId: String) -> Boolean = { true },
+) {
     private val state = MutableStateFlow(AlertFeed())
     val feed: StateFlow<AlertFeed> = state.asStateFlow()
 
     /** The PC [feed] holds; null before the first answer. */
     private var feedPc: String? = null
 
+    /** The PC switched to whose backlog has not been read yet ([switchedTo]); null when none waits. */
+    private var catchUpPc: String? = null
+
     /**
-     * Bumped by [clear] and [clearAll]. The watcher reads it before each poll and hands it back to [take], so an answer that
+     * Bumped by [clear], [clearAll] and [switchedTo]. The watcher reads it before each poll and hands it back to [take], so an answer that
      * was on its way while the user unpaired is dropped instead of writing the old PC's cursor and alerts back.
      */
     val generation: Long @Synchronized get() = epoch
@@ -181,14 +191,17 @@ class StockAlertStore(private val store: KeyValueStore) {
 
     /**
      * Takes one answer for [pcId] read with [after]: the list gets the items, the cursor moves to the answer's seq, and the
-     * alerts to notify come back ([AlertFeeds.toNotify]). The first read of a PC (or a reset) also marks everything seen.
-     * An answer read under an older [generation] (a clear came in between) is dropped: nothing written, nothing returned.
-     * Only [pcId]'s keys are written.
+     * alerts to notify come back ([AlertFeeds.toNotify]). The first read of a PC (or a reset) also marks everything seen,
+     * and so does the first read after a switch to [pcId] ([catchingUp], Q156): what that PC raised while the user was on
+     * another one shows as seen and is never notified. An answer read under an older [generation] (a clear or a switch
+     * came in between), or for a PC that is not the active one, is dropped: nothing written, nothing returned. Only
+     * [pcId]'s keys are written.
      */
     @Synchronized
     fun take(pcId: String, after: Long?, body: AlertsBody, nowMillis: Long, generation: Long): List<StockAlert> {
-        if (generation != epoch) return emptyList()
-        val first = after == null || body.reset
+        if (generation != epoch || !isActive(pcId)) return emptyList()
+        val first = after == null || body.reset || catchingUp(pcId)
+        if (catchUpPc == pcId) catchUpPc = null
         bind(pcId)
         store.edit(mapOf(afterKey(pcId) to body.seq.toString()) + if (first) mapOf(seenKey(pcId) to body.seq.toString()) else emptyMap())
         state.update { feed ->
@@ -198,19 +211,41 @@ class StockAlertStore(private val store: KeyValueStore) {
                 autoRuns = body.autoRuns ?: feed.autoRuns,
             )
         }
-        return AlertFeeds.toNotify(body, after, nowMillis)
+        return if (first) emptyList() else AlertFeeds.toNotify(body, after, nowMillis)
     }
 
-    /** The list page's own read of [pcId] (newest 50, no cursor): merged in, the cursor untouched. */
+    /**
+     * True while [pcId]'s next answer is its first since the user switched to it ([switchedTo], Q156, red-team M3): the
+     * watcher asks without waiting then, and [take] marks the backlog seen and notifies nothing. The switch runs on the
+     * credentials change, before the link to the new PC can even connect, so before its long-poll can answer.
+     */
+    @Synchronized
+    fun catchingUp(pcId: String): Boolean = catchUpPc == pcId
+
+    /**
+     * The user switched to [pcId] (MP4, red-team M2): an answer still on its way for the PC left is dropped ([generation]
+     * moves), the feed shows [pcId]'s own last look, and its next answer only catches up ([catchingUp]). Nothing is
+     * deleted: every PC's cursor stays where it was.
+     */
+    @Synchronized
+    fun switchedTo(pcId: String) {
+        epoch++
+        catchUpPc = pcId
+        bind(pcId)
+    }
+
+    /** The list page's own read of [pcId] (newest 50, no cursor): merged in, the cursor untouched. Dropped for a PC not active. */
     @Synchronized
     fun list(pcId: String, body: AlertsBody) {
+        if (!isActive(pcId)) return
         bind(pcId)
         state.update { it.copy(items = AlertFeeds.merge(it.items, body.items, reset = false), autoRuns = body.autoRuns ?: it.autoRuns) }
     }
 
-    /** The user looked at [pcId]'s list: nothing is new any more. */
+    /** The user looked at [pcId]'s list: nothing is new any more. Ignored for a PC that is not the active one. */
     @Synchronized
     fun markSeen(pcId: String) {
+        if (!isActive(pcId)) return
         bind(pcId)
         val newest = state.value.items.maxOfOrNull { it.seq } ?: return
         if ((state.value.seenSeq ?: -1) >= newest) return

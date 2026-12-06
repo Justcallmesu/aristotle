@@ -331,6 +331,28 @@ class AppUpdatesTest {
         assertTrue(installs.isEmpty())
     }
 
+    // MP4 (red-team m8): forgetting the PC a download comes from stops it; forgetting another PC does not.
+    @Test
+    fun `forgetting the PC the download comes from stops it, another PC's forget does not`() {
+        val started = CompletableDeferred<Unit>()
+        download = { file, progress ->
+            file.writeBytes(byteArrayOf(1, 2))
+            progress(2)
+            started.complete(Unit)
+            awaitCancellation()
+        }
+        val updates = offered()
+        updates.update()
+        runBlocking { withTimeout(5_000) { started.await() } }
+        updates.forgotten("pc-other")
+        settle()
+        assertEquals(UpdateStep.Downloading(2, 4), updates.view.value.step)
+        updates.forgotten(pc.pcId)
+        waitFor("idle") { updates.view.value.step == UpdateStep.Idle }
+        assertTrue(dir.listFiles().orEmpty().isEmpty())
+        assertTrue(installs.isEmpty())
+    }
+
     @Test
     fun `an install the user cancelled or Android refused shows in the row`() {
         val updates = installing()

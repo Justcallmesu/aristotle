@@ -135,7 +135,7 @@ private fun UnlockedApp(container: AppContainer, defaultDeviceName: String) {
         CredentialState.Loading -> BlankPage()
         CredentialState.Unavailable -> CredentialsUnavailablePage(
             onRetry = container::reloadCredentials,
-            onPairAgain = { container.forgetPc(reason = null) },
+            onPairAgain = container::pairAgainUnavailable,
         )
         CredentialState.Unpaired -> RouteScope(routes, "pair-$epoch") {
             val pairViewModel = viewModel {
@@ -298,7 +298,10 @@ private fun PairedPages(
     // back stack, so Back unwinds each once and ends on Home ([StocksBackStack]).
     var stockCode by rememberSaveable(pc.pcId) { mutableStateOf<String?>(null) }
     var stockStack by rememberSaveable(pc.pcId, stateSaver = StockStackSaver) { mutableStateOf(emptyList<StockPlace>()) }
-    val homeMode by settings.homeMode.collectAsStateWithLifecycle()
+    // Q162: Home's Chats/Stocks view is this PC's own.
+    val homeModes by container.homeModes.all.collectAsStateWithLifecycle()
+    val homeMode = homeModes[pc.pcId] ?: HomeMode.Chats
+    val setHomeMode: (HomeMode) -> Unit = { mode -> container.homeModes.set(pc.pcId, mode) }
     fun stocksStack() = StocksBackStack(page, stockCode.takeIf { page == PairedPage.StockDetail }, stockStack)
     fun show(nav: StocksBackStack) {
         if (nav.code != null) stockCode = nav.code
@@ -312,7 +315,7 @@ private fun PairedPages(
     val briefOpened = briefViewModel(container, stocksRoutes, pc)::opened
     LaunchedEffect(stockRequest) {
         val request = stockRequest ?: return@LaunchedEffect
-        settings.setHomeMode(HomeMode.Stocks)
+        setHomeMode(HomeMode.Stocks)
         if (request == StockOpen.Brief) briefOpened()
         val from = if (page in StocksBackStack.PAGES) stocksStack() else StocksBackStack(PairedPage.Sessions)
         show(from.open(request))
@@ -329,9 +332,28 @@ private fun PairedPages(
         page = PairedPage.SettingsAbout
         container.openUpdate.value = false
     }
-    // Each "Pair again" starts from an empty form.
+    // Each "Pair again" starts from an empty form; Back from it returns where it was opened (Settings or Home, Q160).
     var repairCount by rememberSaveable(pc.pcId) { mutableIntStateOf(0) }
+    var repairBack by rememberSaveable(pc.pcId) { mutableStateOf(PairedPage.SettingsConnection) }
     LaunchedEffect(page) { if (page == PairedPage.FirstRunGuide) settings.markBatteryGuideShown() }
+    // Home's "Pair again" (Q160, red-team M5): the re-pair form for this PC, never a forget.
+    val repairRequest by container.pcSwitcher.repairRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(repairRequest) {
+        val request = repairRequest ?: return@LaunchedEffect
+        if (request != pc.pcId) return@LaunchedEffect
+        repairBack = PairedPage.Sessions
+        repairCount += 1
+        page = PairedPage.Repair
+        container.pcSwitcher.repairShown(request)
+    }
+    // Q158: a tap on another PC's notification shows Home and nothing else.
+    val homeRequest by container.openHome.collectAsStateWithLifecycle()
+    LaunchedEffect(homeRequest) {
+        if (!homeRequest) return@LaunchedEffect
+        stockStack = emptyList()
+        page = PairedPage.Sessions
+        container.openHome.value = false
+    }
     // A notification tap: that session's chat (ChatRoute raises the prompt sheet and takes the request).
     val openRequest by container.openChat.collectAsStateWithLifecycle()
     LaunchedEffect(openRequest) {
@@ -359,7 +381,7 @@ private fun PairedPages(
                 }
                 SessionsScreen(
                     sessionsViewModel,
-                    onPairAgain = { container.forgetPc(reason = null) },
+                    onPairAgain = { container.pairAgain(pc.pcId) },
                     onSettings = { page = PairedPage.Settings },
                     pcId = pc.pcId,
                     onOpen = { request ->
@@ -405,7 +427,7 @@ private fun PairedPages(
                             openAlerts = { openStockTarget(StockOpen.Alerts) },
                             openTrackRecord = { show(stocksStack().openTrackRecord()) },
                         )
-                        HomeStocks(homeMode, settings::setHomeMode) {
+                        HomeStocks(homeMode, setHomeMode) {
                             StocksHomeBody(stocksViewModel, nav, sessionsViewModel::timeText, screenerViewModel, briefViewModel, alertsViewModel)
                         }
                     },
@@ -433,6 +455,7 @@ private fun PairedPages(
                     page = PairedPage.SettingsWhatsNew
                 },
                 onRepair = {
+                    repairBack = PairedPage.SettingsConnection
                     repairCount += 1
                     page = PairedPage.Repair
                 },
@@ -447,12 +470,12 @@ private fun PairedPages(
                 },
             )
             PairedPage.SettingsHistory -> ConnectionHistoryScreen(settingsViewModel(container), onBack = { page = page.back })
-            PairedPage.Repair -> RepairRoute(container, routes, pc, "repair-${pc.pcId}-$repairCount", defaultDeviceName, onCancel = { page = page.back })
+            PairedPage.Repair -> RepairRoute(container, routes, pc, "repair-${pc.pcId}-$repairCount", defaultDeviceName, onCancel = { page = repairBack })
             PairedPage.FirstRunGuide, PairedPage.SettingsGuide ->
                 BatteryGuideScreen(settings = settings, xiaomi = container.isXiaomiFamily, onBack = { page = page.back })
             PairedPage.WhatsNew, PairedPage.SettingsWhatsNew -> WhatsNewScreen(onBack = { page = page.back })
             PairedPage.SettingsLicences -> LicencesScreen(onBack = { page = page.back })
-            PairedPage.Scheduled -> CronRoute(container, cronRoutes, cronProfile, cronLabel, onBack = { page = page.back })
+            PairedPage.Scheduled -> CronRoute(container, cronRoutes, pc.pcId, cronProfile, cronLabel, onBack = { page = page.back })
             PairedPage.StocksHoldings -> HoldingsScreen(stocksViewModel(container, stocksRoutes, pc), onBack = goBack, screener = screenerViewModel(container, stocksRoutes, pc))
             // TSC3: a candidate opens its stock through [openStock] (show(...)), never a plain page change (MINOR-B).
             PairedPage.StocksScreener -> ScreenerScreen(
@@ -494,6 +517,7 @@ private fun PairedPages(
             PairedPage.Running -> RunningRoute(
                 container,
                 runningRoutes,
+                pc.pcId,
                 onBack = goBack,
                 // A row opens its chat as a Home row does (T14: the chat keeps the row's profile).
                 onOpen = { open ->
@@ -668,7 +692,7 @@ private fun ChatRoute(container: AppContainer, chatRoutes: RouteStores, pcId: St
             if (activity?.isChangingConfigurations != true && !container.appLock.locked.value) chatRoutes.clear()
         }
     }
-    RouteScope(chatRoutes, "chat-${target.profile.orEmpty()}-$sessionId") {
+    RouteScope(chatRoutes, "chat-$pcId-${target.profile.orEmpty()}-$sessionId") {
         val chatViewModel = viewModel {
             ChatViewModel(
                 sessionId,
@@ -698,14 +722,14 @@ private fun ChatRoute(container: AppContainer, chatRoutes: RouteStores, pcId: St
     }
 }
 
-/** The Running page (TY1); leaving it clears its ViewModel, which ends its polling. */
+/** The Running page (TY1); leaving it clears its ViewModel, which ends its polling. Keyed by [pcId] (red-team m6). */
 @Composable
-private fun RunningRoute(container: AppContainer, runningRoutes: RouteStores, onBack: () -> Unit, onOpen: (RunningOpen) -> Unit) {
+private fun RunningRoute(container: AppContainer, runningRoutes: RouteStores, pcId: String, onBack: () -> Unit, onOpen: (RunningOpen) -> Unit) {
     val activity = LocalActivity.current
     DisposableEffect(Unit) {
         onDispose { if (activity?.isChangingConfigurations != true && !container.appLock.locked.value) runningRoutes.clear() }
     }
-    RouteScope(runningRoutes, "running") {
+    RouteScope(runningRoutes, "running-$pcId") {
         val runningViewModel = viewModel { RunningViewModel(container.link) }
         RunningScreen(runningViewModel, onBack, onOpen)
     }
@@ -736,14 +760,14 @@ private fun StockRoute(
     }
 }
 
-/** The "Scheduled" page of [profile]; leaving it clears its ViewModel, which ends its listing and polling. */
+/** The "Scheduled" page of [profile] on [pcId] (red-team m6); leaving it clears its ViewModel, which ends its listing and polling. */
 @Composable
-private fun CronRoute(container: AppContainer, cronRoutes: RouteStores, profile: String?, label: String?, onBack: () -> Unit) {
+private fun CronRoute(container: AppContainer, cronRoutes: RouteStores, pcId: String, profile: String?, label: String?, onBack: () -> Unit) {
     val activity = LocalActivity.current
     DisposableEffect(Unit) {
         onDispose { if (activity?.isChangingConfigurations != true && !container.appLock.locked.value) cronRoutes.clear() }
     }
-    RouteScope(cronRoutes, "cron-${profile.orEmpty()}") {
+    RouteScope(cronRoutes, "cron-$pcId-${profile.orEmpty()}") {
         val cronViewModel = viewModel { CronViewModel(container.link, profile) }
         CronScreen(cronViewModel, label, onBack)
     }

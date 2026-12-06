@@ -113,14 +113,16 @@ class MainActivity : FragmentActivity() {
      */
     private fun openFrom(intent: Intent?) {
         intent ?: return
+        val container = (application as AristotleApplication).container
         // UP2: the update notification opens Settings › About.
         if (OpenUpdate.read(intent.action, intent.component?.className, intent.flags)) {
-            (application as AristotleApplication).container.openUpdate.value = true
+            container.openUpdate.value = true
             return
         }
-        // TBA2: a stock notification opens its stock's page, the brief or the alerts list.
-        OpenStock.read(intent.action, intent.component?.className, intent.getStringExtra(OpenStock.EXTRA_TARGET), intent.getStringExtra(OpenStock.EXTRA_CODE), intent.flags)?.let {
-            (application as AristotleApplication).container.stockOpen.value = it
+        val pc = intent.getStringExtra(OpenSession.EXTRA_PC)
+        // TBA2: a stock notification opens its stock's page, the brief or the alerts list (Q158: only its own PC's).
+        OpenStock.read(intent.action, intent.component?.className, intent.getStringExtra(OpenStock.EXTRA_TARGET), intent.getStringExtra(OpenStock.EXTRA_CODE), intent.flags, pc)?.let {
+            container.openTap(pc) { container.stockOpen.value = it }
             return
         }
         val request = OpenSession.read(
@@ -131,16 +133,17 @@ class MainActivity : FragmentActivity() {
             prompt = intent.getBooleanExtra(OpenSession.EXTRA_PROMPT, false),
             flags = intent.flags,
             profile = intent.getStringExtra(OpenSession.EXTRA_PROFILE),
+            pc = pc,
         ) ?: return
-        (application as AristotleApplication).container.openChat.value = request
+        container.openTap(request.pcId) { container.openChat.value = request }
     }
 
     companion object {
         /**
          * Brings the running app forward (no second copy) and delivers this to [onNewIntent], or starts it. Targets
-         * [OpenSession.ALIAS], so only the app's own PendingIntents carry it.
+         * [OpenSession.ALIAS], so only the app's own PendingIntents carry it. [pcId]: the PC it was posted for (Q158).
          */
-        fun openIntent(context: Context, sessionId: String, title: String?, showPrompt: Boolean, profile: String? = null): Intent =
+        fun openIntent(context: Context, sessionId: String, title: String?, showPrompt: Boolean, profile: String? = null, pcId: String? = null): Intent =
             Intent()
                 .setClassName(context, OpenSession.ALIAS)
                 .setAction(OpenSession.ACTION)
@@ -148,6 +151,7 @@ class MainActivity : FragmentActivity() {
                 .putExtra(OpenSession.EXTRA_TITLE, title)
                 .putExtra(OpenSession.EXTRA_PROMPT, showPrompt)
                 .apply { if (profile != null) putExtra(OpenSession.EXTRA_PROFILE, profile) }
+                .apply { if (pcId != null) putExtra(OpenSession.EXTRA_PC, pcId) }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         /** The update notification's tap ([OpenUpdate]): the same alias and flags as [openIntent]. */
@@ -158,13 +162,14 @@ class MainActivity : FragmentActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         /** A stock notification's tap ([OpenStock]): the same alias and flags as [openIntent]. */
-        fun openStockIntent(context: Context, open: StockOpen): Intent {
+        fun openStockIntent(context: Context, open: StockOpen, pcId: String? = null): Intent {
             val (target, code) = OpenStock.extras(open)
             return Intent()
                 .setClassName(context, OpenSession.ALIAS)
                 .setAction(OpenStock.ACTION)
                 .putExtra(OpenStock.EXTRA_TARGET, target)
                 .apply { if (code != null) putExtra(OpenStock.EXTRA_CODE, code) }
+                .apply { if (pcId != null) putExtra(OpenSession.EXTRA_PC, pcId) }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
     }

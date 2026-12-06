@@ -79,17 +79,28 @@ class CredentialStore(
      */
     val pcs: StateFlow<List<StoredPcInfo>> = listed.asStateFlow()
 
+    private val pointed = MutableStateFlow<String?>(null)
+
+    /**
+     * The pc id the active pointer names (clear text, MPD2): the active PC, also while its token cannot be opened
+     * ([CredentialState.Unavailable]); null when none is stored. Updated with [pcs].
+     */
+    val pointer: StateFlow<String?> = pointed.asStateFlow()
+
     /**
      * Reads the active PC. Call at start and again to retry after [CredentialState.Unavailable]. Returns true
      * when a stored pairing could never be used again and was removed, so the pair screen can say why (D28).
      * An empty pointer with entries stored (an older build removed the active PC, Q159) picks the most recently used
      * readable PC, else the first by pc id, and writes the pointer.
      */
-    suspend fun load(): Boolean = locked {
-        val (state, wiped) = readActive()
-        current.value = state
+    suspend fun load(): Boolean = open().wiped
+
+    /** [load] with what it removed (MP4: the Q157 notice names the PC) and the state it published. */
+    suspend fun open(): LoadResult = locked {
+        val result = readActive()
+        current.value = result.state
         refreshPcs()
-        wiped
+        result
     }
 
     /**
@@ -270,10 +281,10 @@ class CredentialStore(
      * active one is gone or unreadable, or the pointer is empty, another stored PC takes over ([pickReadable]); the
      * removals and the new pointer are one commit.
      */
-    private fun readActive(): Pair<CredentialState, Boolean> {
+    private fun readActive(): LoadResult {
         val changes = linkedMapOf<String, String?>()
         val gone = mutableSetOf<String>()
-        var wiped = false
+        val removed = mutableListOf<StoredPcInfo>()
         val pointer = storage.get(ACTIVE_KEY)
         if (pointer != null) {
             val key = entryKey(pointer)
@@ -282,24 +293,24 @@ class CredentialStore(
             when (val decoded = (upgraded ?: stored)?.let(codec::decode) ?: DecodeResult.Unreadable) {
                 is DecodeResult.Ok -> {
                     upgraded?.let { storage.put(key, it) }
-                    return CredentialState.Paired(decoded.credentials) to false
+                    return LoadResult(CredentialState.Paired(decoded.credentials))
                 }
-                DecodeResult.Unavailable -> return CredentialState.Unavailable to false
+                DecodeResult.Unavailable -> return LoadResult(CredentialState.Unavailable)
                 DecodeResult.Unreadable -> {
                     changes[key] = null
                     changes[usedKey(pointer)] = null
                     changes[ACTIVE_KEY] = null
                     gone += pointer
-                    wiped = stored != null
+                    if (stored != null) removed += infoOf(pointer, stored)
                 }
             }
         }
         val pick = pickReadable(gone)
         pick.dead.forEach { dead ->
+            storage.get(entryKey(dead))?.let { removed += infoOf(dead, it) }
             changes[entryKey(dead)] = null
             changes[usedKey(dead)] = null
         }
-        wiped = wiped || pick.dead.isNotEmpty()
         val state = when {
             pick.credentials != null -> {
                 pick.upgraded?.let { changes[entryKey(pick.pcId!!)] = it }
@@ -310,8 +321,12 @@ class CredentialStore(
             else -> CredentialState.Unpaired
         }
         if (changes.isNotEmpty()) storage.edit(changes)
-        return state to wiped
+        return LoadResult(state, removed)
     }
+
+    /** What the list knew of an entry that is being removed; only its pc id when even its clear text does not parse. */
+    private fun infoOf(pcId: String, stored: String): StoredPcInfo =
+        codec.peek(stored)?.copy(pcId = pcId) ?: StoredPcInfo(pcId, fingerprint = null, addresses = emptyList(), displayAddress = null)
 
     private fun removeLocked(pcId: String) {
         val active = storage.get(ACTIVE_KEY)
@@ -357,6 +372,7 @@ class CredentialStore(
             val info = storage.get(key)?.let(codec::peek) ?: return@mapNotNull null
             info.copy(pcId = id, lastUsedAt = lastUsed(id, keys))
         }.sortedWith(compareByDescending<StoredPcInfo> { it.lastUsedAt ?: Long.MIN_VALUE }.thenBy { it.pcId })
+        pointed.value = storage.get(ACTIVE_KEY)
     }
 
     private fun samePin(held: String, offered: String): Boolean {

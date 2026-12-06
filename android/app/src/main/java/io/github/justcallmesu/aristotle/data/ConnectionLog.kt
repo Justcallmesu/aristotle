@@ -122,6 +122,8 @@ class ConnectionLog(
     private val maxEntries: Int = MAX_ENTRIES,
     private val maxAgeMillis: Long = MAX_AGE_MILLIS,
     private val paired: () -> Boolean = { true },
+    /** MP4 (red-team m7): a line of a PC that is not stored (forgotten meanwhile) is dropped, like one after Unpair. */
+    private val keeps: (pcId: String?) -> Boolean = { true },
 ) : ConnectionEvents, ConnectionHistory {
     private class Pending(val entry: LogEntry, val generation: Int)
 
@@ -144,7 +146,7 @@ class ConnectionLog(
         mutex.withLock { current.value = prune(read()) }
         for (pending in queue) {
             mutex.withLock {
-                if (pending.generation != generationOf(pending.entry.pc) || !paired()) return@withLock
+                if (pending.generation != generationOf(pending.entry.pc) || !paired() || !keeps(pending.entry.pc)) return@withLock
                 val next = prune(listOf(pending.entry) + current.value)
                 write(next)
                 current.value = next
@@ -155,6 +157,7 @@ class ConnectionLog(
     override fun record(event: ConnectionEvent) {
         if (!paired()) return
         val line = LogEntry.of(event, clock())
+        if (!keeps(line.pc)) return
         queue.trySend(Pending(line, generationOf(line.pc)))
     }
 

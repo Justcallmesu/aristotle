@@ -14,6 +14,12 @@ data class StoredPcInfo(
     val lastUsedAt: Long? = null,
 )
 
+/** What [CredentialStore.open] did: the state it published and the entries it removed as never readable again (D28). */
+data class LoadResult(val state: CredentialState, val removed: List<StoredPcInfo> = emptyList()) {
+    /** A stored pairing was removed: the pair screen or Home says why. */
+    val wiped: Boolean get() = removed.isNotEmpty()
+}
+
 /** What [CredentialStore.activate] did. */
 enum class ActivateResult {
     /** The PC decoded; it is now the active one and [CredentialStore.state] is `Paired` with it. */

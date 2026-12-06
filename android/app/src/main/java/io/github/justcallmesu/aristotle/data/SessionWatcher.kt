@@ -87,28 +87,46 @@ class SessionWatcher(
     private val profile: StateFlow<String?> = MutableStateFlow(null),
     /** Hermes refused [profile] as not served (`profile_mismatch`): the owner of the selection falls back to the launch profile. */
     private val onUnserved: (String) -> Unit = {},
+    /**
+     * MP4 (red-team M1): the selected profile WITH its PC. When given it replaces [profile]: a watch runs only while the
+     * link is online for that same PC, so a switch never lists the new PC's profile on the old PC's socket.
+     */
+    private val selection: StateFlow<PcProfile>? = null,
+    /** [onUnserved] with the PC whose socket refused the profile; when given it replaces [onUnserved]. */
+    private val onUnservedOn: ((pcId: String, profile: String) -> Unit)? = null,
 ) {
-    private data class Watch(val generation: Long, val profile: String?)
+    /** One watch: the socket ([generation], on [pcId]'s session) and the profile listed there. */
+    private data class Watch(val pcId: String, val generation: Long, val profile: String?)
 
     /** Runs until cancelled; starts over on every new relay and every profile switch. */
-    fun alerts(): Flow<SessionAlert> = channelFlow {
+    fun alerts(): Flow<SessionAlert> = pcAlerts().map { it.second }
+
+    /**
+     * [alerts] with the PC each came from (the session's pcId on [LinkState.Online]), so the app can drop one that
+     * arrives after its PC stopped being the active one (Q150, Q158).
+     */
+    fun pcAlerts(): Flow<Pair<String, SessionAlert>> = channelFlow {
         var watching: Watch? = null
-        combine(link.state.map { (it as? LinkState.Online)?.generation }.distinctUntilChanged(), profile) { generation, profile ->
-            generation?.let { Watch(it, profile) }
+        val online = link.state.map { (it as? LinkState.Online)?.let { o -> o.pcId to o.generation } }.distinctUntilChanged()
+        val wanted = selection ?: profile.map { PcProfile(null, it) }
+        combine(online, wanted) { socket, chosen ->
+            // Without [selection] every PC's socket lists the one profile (single-PC callers and tests).
+            val ours = socket != null && (selection == null || chosen.pcId == socket.first)
+            socket?.takeIf { ours }?.let { (pcId, generation) -> Watch(pcId, generation, chosen.profile) }
         }
             .distinctUntilChanged()
             .collectLatest { watch ->
                 if (watch == null) return@collectLatest
-                watching?.takeIf { it.generation == watch.generation && it.profile != watch.profile }?.let { leave(it, channel) }
+                watching?.takeIf { it.pcId == watch.pcId && it.generation == watch.generation && it.profile != watch.profile }?.let { leave(it, watch.pcId, channel) }
                 watching = watch
-                Connection(channel, watch.generation, watch.profile).run()
+                Connection(channel, watch.pcId, watch.generation, watch.profile).run()
             }
     }
 
     /** Detaches the sessions the watcher holds in [old]'s profile on that socket; an open chat keeps its own. */
-    private suspend fun leave(old: Watch, out: SendChannel<SessionAlert>) {
+    private suspend fun leave(old: Watch, pcId: String, sink: SendChannel<Pair<String, SessionAlert>>) {
         for ((id, subscription) in resumed.leave(old.generation, old.profile)) {
-            out.send(SessionAlert.Unwatched(id))
+            sink.send(pcId to SessionAlert.Unwatched(id))
             if (subscription == null) continue
             try {
                 link.call("session.detach", SessionFrames.detach(id, subscription, old.profile))
@@ -118,10 +136,24 @@ class SessionWatcher(
         }
     }
 
-    private inner class Connection(private val out: SendChannel<SessionAlert>, private val generation: Long, private val profile: String?) {
+    private inner class Connection(
+        private val channel: SendChannel<Pair<String, SessionAlert>>,
+        private val pcId: String,
+        private val generation: Long,
+        private val profile: String?,
+    ) {
         private val calls = ProfileLink(link, profile)
         private val titles = ConcurrentHashMap<String, String>()
         private val relist = Channel<Unit>(Channel.CONFLATED)
+
+        /** Every alert of this watch goes out with its PC. */
+        private suspend fun emit(alert: SessionAlert) = channel.send(pcId to alert)
+
+        /** This socket's PC refused [name]; with [onUnservedOn] the owner checks it is still that PC's selection. */
+        private fun unserved(name: String) {
+            val named = onUnservedOn
+            if (named != null) named(pcId, name) else onUnserved(name)
+        }
 
         suspend fun run() = coroutineScope {
             launch(start = CoroutineStart.UNDISPATCHED) {
@@ -131,7 +163,7 @@ class SessionWatcher(
                         // D32: sudo, secret, batch clarify and vault requests need the user too.
                         // Only this profile's own (session ids repeat across profiles on this host-scoped socket).
                         is InboundFrame.ServerRequest -> frame.sessionId.takeIf { it.isNotEmpty() && ours(it) }?.let { id ->
-                            Prompts.fromRequest(frame)?.let { out.send(needsYou(id, it)) }
+                            Prompts.fromRequest(frame)?.let { emit(needsYou(id, it)) }
                         }
                         else -> Unit
                     }
@@ -164,11 +196,11 @@ class SessionWatcher(
                 SESSION_REPLAY_GAP -> if (!resumed.chatOpen(id, profile) && resumed.release(generation, id, profile)) scope.launch { resume(id) }
                 SESSION_INFO -> payload.text("title")?.takeIf { it.isNotBlank() }?.let { titles[id] = it }
                 MESSAGE_COMPLETE -> if (payload.text("outcome") != OUTCOME_CANCELLED) {
-                    out.send(SessionAlert.TurnFinished(id, titles[id], payload.text("text").orEmpty(), profile))
+                    emit(SessionAlert.TurnFinished(id, titles[id], payload.text("text").orEmpty(), profile))
                 }
-                APPROVAL_REQUEST, CLARIFY_REQUEST -> Prompts.fromEvent(payload, at = null)?.let { out.send(needsYou(id, it)) }
-                APPROVAL_SETTLED, CLARIFY_SETTLED -> payload.text("prompt_id")?.let { out.send(SessionAlert.Settled(id, it)) }
-                REQUEST_CANCEL -> payload.text("id")?.let { out.send(SessionAlert.Settled(id, it)) }
+                APPROVAL_REQUEST, CLARIFY_REQUEST -> Prompts.fromEvent(payload, at = null)?.let { emit(needsYou(id, it)) }
+                APPROVAL_SETTLED, CLARIFY_SETTLED -> payload.text("prompt_id")?.let { emit(SessionAlert.Settled(id, it)) }
+                REQUEST_CANCEL -> payload.text("id")?.let { emit(SessionAlert.Settled(id, it)) }
             }
         }
 
@@ -179,7 +211,7 @@ class SessionWatcher(
                 HermesJson.decodeFromJsonElement(SessionListResult.serializer(), result).sessions
             } catch (e: RpcException) {
                 // The selection follows (profile flow); the watcher starts over on the launch profile.
-                if (profile != null && e.error?.reason == "profile_mismatch") onUnserved(profile)
+                if (profile != null && e.error?.reason == "profile_mismatch") unserved(profile)
                 return
             } catch (_: IllegalArgumentException) {
                 return // SerializationException: an answer of another shape
@@ -209,8 +241,8 @@ class SessionWatcher(
             (snapshot["info"] as? JsonObject)?.text("title")?.takeIf { it.isNotBlank() }?.let { titles[id] = it }
             val prompts = (snapshot["prompts"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { p -> Prompts.fromEvent(p, at = null) } } +
                 (snapshot["open_requests"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(Prompts::fromOpenRequest) }
-            prompts.forEach { out.send(needsYou(id, it)) }
-            out.send(SessionAlert.PromptsOpen(id, prompts.mapTo(mutableSetOf()) { it.key }))
+            prompts.forEach { emit(needsYou(id, it)) }
+            emit(SessionAlert.PromptsOpen(id, prompts.mapTo(mutableSetOf()) { it.key }))
             return true
         }
 

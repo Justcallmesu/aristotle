@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -49,21 +50,25 @@ class TerminalAccess(
     private var hiddenGeneration: Long? = null
 
     fun start(): Job = scope.launch {
-        link.map { it as? LinkState.Online }.distinctUntilChanged().collectLatest { online ->
-            current.value = null
-            val pc = (credentials.value as? CredentialState.Paired)?.credentials
-            if (online == null || pc == null || online.onlineFor(pc.pcId) == null) return@collectLatest
-            val allowed = try {
-                dialer.terminalAllowed(pc, online.endpoint)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
+        // MP4 (MP2b NIT 8): keyed on the active PC too, so a switch hides the old PC's entry at once, while its relay is
+        // still ending; the entry comes back only once the new PC's own relay is online.
+        val activePc = credentials.map { (it as? CredentialState.Paired)?.credentials?.pcId }
+        combine(link.map { it as? LinkState.Online }, activePc) { online, pcId -> online?.takeIf { pcId != null && it.pcId == pcId } }
+            .distinctUntilChanged().collectLatest { online ->
+                current.value = null
+                val pc = (credentials.value as? CredentialState.Paired)?.credentials
+                if (online == null || pc == null || online.onlineFor(pc.pcId) == null) return@collectLatest
+                val allowed = try {
+                    dialer.terminalAllowed(pc, online.endpoint)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (allowed == true && hiddenGeneration != online.generation) {
+                    current.value = TerminalTarget(pc, online.endpoint, online.generation)
+                }
             }
-            if (allowed == true && hiddenGeneration != online.generation) {
-                current.value = TerminalTarget(pc, online.endpoint, online.generation)
-            }
-        }
     }
 
     /** The PC said `4403` (switched off, or this phone's grant removed): hide the entry until the next connect. */

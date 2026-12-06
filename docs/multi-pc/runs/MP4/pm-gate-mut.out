@@ -1,0 +1,29 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+gate exit 0
+== M21 PcForget.forget removes the active PC
+PcForgetTest > aRevokeHandledAfterTheUserSwitchedRemovesTheRevokedPcNotTheActiveOne FAILED
+PcForgetTest > aRevokeHandledAfterTheSwitchRemovesOnlyTheRevokedPc FAILED
+    java.lang.AssertionError at PcForgetTest.kt:88
+PcSwitcherTest > a - a revoke of the active PC forgets it alone and moves to the other with the banner FAILED
+    java.lang.AssertionError at PcSwitcherTest.kt:154
+PcSwitcherTest > a revoke of A followed at once by a switch to B still removes A, and A is dialled at most twice FAILED
+PcSwitcherTest > d - the Keystore page's Pair again forgets the PC the pointer names and moves to the other FAILED
+    java.lang.AssertionError at PcSwitcherTest.kt:255
+KILLED: tests failed (exit 1); restored sha256 match
+M21 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcForgetTest.xml
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcSwitcherTest.xml
+== M22 service stops on a revoke even with another PC stored
+BackgroundPerPcTest > aRevokeOfTheActivePcWithAnotherStoredKeepsTheService FAILED
+    java.lang.AssertionError at BackgroundPerPcTest.kt:38
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 25s
+KILLED: tests failed (exit 1); restored sha256 match
+M22 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.BackgroundPerPcTest.xml
+== flake PcSwitcherTest x5
+PcSwitcherTest fails=0/5
+ 40 files changed, 809 insertions(+), 247 deletions(-)

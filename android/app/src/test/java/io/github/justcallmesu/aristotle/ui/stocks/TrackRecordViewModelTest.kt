@@ -185,4 +185,19 @@ class TrackRecordViewModelTest {
         vm.showSheet(false)
         assertFalse(vm.uiState.value.sheet)
     }
+
+    // MP4 (MP2b review MINOR 2): right after a switch the link may still be another PC's; this PC's record is never read there.
+    @Test
+    fun `another PC's link is not reachable and shows as connecting`() {
+        vm.pageVisible(true)
+        for (other in listOf(LinkState.Online("pcA", lan, 1), LinkState.HermesDown("pcA", "close 4503", lan))) {
+            link.value = other
+            runBlocking { delay(100) }
+            assertTrue("$other called ${sent.map { it.path }}", sent.isEmpty())
+            assertFalse("$other", vm.uiState.value.reachable)
+            assertEquals("$other", LinkState.Connecting, vm.uiState.value.link)
+        }
+        link.value = LinkState.Online("pc1", lan, 2)
+        waitFor("the record is read on its own PC") { sent.toList() == listOf(StocksRequest("GET", "track-record")) }
+    }
 }

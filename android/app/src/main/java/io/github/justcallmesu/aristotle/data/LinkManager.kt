@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -116,6 +118,15 @@ class LinkManager(
 
     private val wakes = Channel<Wake>(Channel.UNLIMITED)
     private val stopped = MutableStateFlow(false)
+
+    private val revoked = Channel<String>(Channel.UNLIMITED)
+
+    /**
+     * Every PC that refused this phone's token, in order, each once (MP4, MP2b review item 2). Sent before [state]
+     * shows [LinkState.Revoked], and never conflated: a switch that overwrites the state at once cannot hide it. One
+     * collector only (the app's forget wiring, [PcSwitcher]).
+     */
+    val revokes: Flow<String> = revoked.receiveAsFlow()
 
     @Volatile
     private var live: RelayRpc? = null
@@ -244,6 +255,7 @@ class LinkManager(
                 LinkHistory.reasonOf(end)?.let(::wentOffline)
                 when (end) {
                     RoundEnd.Revoked -> {
+                        revoked.trySend(pcId)
                         current.value = LinkState.Revoked(pcId)
                         return
                     }

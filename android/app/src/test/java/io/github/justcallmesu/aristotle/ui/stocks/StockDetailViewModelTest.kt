@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -213,5 +214,20 @@ class StockDetailViewModelTest {
         retryGate.trySend(Unit)
         waitFor("read again") { vm.uiState.value.chart.body != null }
         assertEquals(2, charts("6mo"))
+    }
+
+    // MP4 (MP2b review MINOR 2): right after a switch the link may still be another PC's; this PC's stock page never calls it.
+    @Test
+    fun anotherPcsLinkIsNotReachableAndShowsAsConnecting() {
+        vm.visible(true)
+        for (other in listOf(LinkState.Online("pcA", lan, 1), LinkState.HermesDown("pcA", "close 4503", lan))) {
+            link.value = other
+            settle()
+            assertTrue("$other called ${sent.map { it.path }}", sent.isEmpty())
+            assertFalse("$other", vm.uiState.value.reachable)
+            assertEquals("$other", LinkState.Connecting, vm.uiState.value.link)
+        }
+        link.value = LinkState.Online("pc1", lan, 2)
+        waitFor("reads on its own PC") { quotes() == 1 && charts("1mo") == 1 }
     }
 }

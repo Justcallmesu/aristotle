@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
+/** The selected profile of [pcId] (null = the launch profile); [pcId] null while no PC is followed. */
+data class PcProfile(val pcId: String?, val profile: String?)
+
 /**
  * The Hermes profile the phone lists and watches (spec Q25, T14), remembered per PC. null = the relay's launch
  * profile (calls without `profile`); otherwise the profile's name, as calls send it. Thread-safe.
@@ -14,6 +17,13 @@ class ProfileSelection(private val store: KeyValueStore) {
     private var pcId: String? = null
     private val current = MutableStateFlow<String?>(null)
     val selected: StateFlow<String?> = current.asStateFlow()
+    private val paired = MutableStateFlow(PcProfile(null, null))
+
+    /**
+     * [selected] with the PC it belongs to, published together (red-team M1): a watcher compares [PcProfile.pcId] with
+     * the link's PC, so one PC's profile is never listed on another PC's socket during a switch.
+     */
+    val selection: StateFlow<PcProfile> = paired.asStateFlow()
     private val unserved = MutableStateFlow<String?>(null)
 
     /** The remembered profile the PC stopped serving, until the user has been told ([noticeShown]); null otherwise. */
@@ -24,7 +34,7 @@ class ProfileSelection(private val store: KeyValueStore) {
     fun follow(pcId: String?) {
         if (pcId == this.pcId) return
         this.pcId = pcId
-        current.value = pcId?.let { store.get(key(it)) }?.takeIf { it.isNotEmpty() }
+        publish(pcId?.let { store.get(key(it)) }?.takeIf { it.isNotEmpty() })
     }
 
     /** The user picked [profile] on the active PC; remembered for the next start. */
@@ -32,7 +42,7 @@ class ProfileSelection(private val store: KeyValueStore) {
     fun select(profile: String?) {
         val pc = pcId ?: return
         if (profile == null) store.remove(key(pc)) else store.put(key(pc), profile)
-        current.value = profile
+        publish(profile)
     }
 
     /**
@@ -47,16 +57,28 @@ class ProfileSelection(private val store: KeyValueStore) {
         return true
     }
 
+    /**
+     * [fallBack], only when [pcId] is the PC followed (red-team M1): a `profile_mismatch` that another PC's socket gave
+     * for this PC's profile changes nothing and forgets nothing.
+     */
+    @Synchronized
+    fun fallBack(pcId: String, profile: String): Boolean = pcId == this.pcId && fallBack(profile)
+
     /** [pcId] was unpaired or replaced (TS1): its remembered profile goes ([durable]: on disk before it returns); the active one falls back to the launch profile. */
     @Synchronized
     fun forget(pcId: String, durable: Boolean = false) {
         store.edit(mapOf(key(pcId) to null), durable)
-        if (pcId == this.pcId) current.value = null
+        if (pcId == this.pcId) publish(null)
     }
 
     /** The user was told about [fellBackFrom]. */
     fun noticeShown() {
         unserved.value = null
+    }
+
+    private fun publish(profile: String?) {
+        paired.value = PcProfile(pcId, profile)
+        current.value = profile
     }
 
     private fun key(pcId: String) = "profile.$pcId"

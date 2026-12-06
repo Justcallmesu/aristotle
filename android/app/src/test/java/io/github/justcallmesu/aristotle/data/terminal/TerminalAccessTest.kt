@@ -118,4 +118,20 @@ class TerminalAccessTest {
         link.value = LinkState.Online("pc", lan, 2)
         assertEquals(TerminalTarget(pc, lan, 2), access.awaitTarget())
     }
+
+    // MP4 (MP2b review NIT 8): the entry follows the active PC. A switch hides A's Terminal at once, while A's relay is
+    // still up; it comes back only on B's own relay.
+    @Test
+    fun aSwitchHidesTheOldPcsTerminalWhileItsRelayIsStillUp() {
+        val dialer = FakeDialer(answer = true)
+        val access = access(dialer)
+        link.value = LinkState.Online("pc", lan, 1)
+        assertEquals(TerminalTarget(pc, lan, 1), access.awaitTarget())
+        val b = pc.copy(pcId = "pcB", token = DeviceToken("tb"))
+        credentials.value = CredentialState.Paired(b)
+        assertNull("A's relay is still up, but A is no longer the active PC", access.target.value)
+        assertEquals("nothing asked of A's address with B", 1, dialer.asked.size)
+        link.value = LinkState.Online("pcB", tailnet, 2)
+        assertEquals(TerminalTarget(b, tailnet, 2), access.awaitTarget())
+    }
 }

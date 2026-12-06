@@ -1,7 +1,7 @@
 package io.github.justcallmesu.aristotle.data.stocks
 
-import io.github.justcallmesu.aristotle.data.AppSettings
 import io.github.justcallmesu.aristotle.data.HomeMode
+import io.github.justcallmesu.aristotle.data.HomeModes
 import io.github.justcallmesu.aristotle.data.MemoryStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,22 +180,22 @@ class SparkGeometryTest {
     }
 }
 
-/** Q92: the Home switch remembers its view across starts. */
+/** Q92: the Home switch remembers its view across starts; Q162 (MP4): per PC, in `homemode.<pcId>`. */
 class HomeModeSettingTest {
     @Test
     fun chatsFirstThenWhatTheUserPicked() {
         val store = MemoryStore()
-        assertEquals(HomeMode.Chats, AppSettings(store).homeMode.value)
-        AppSettings(store).setHomeMode(HomeMode.Stocks)
-        assertEquals("stocks", store.map["home_mode"])
-        assertEquals(HomeMode.Stocks, AppSettings(store).homeMode.value)
-        AppSettings(store).setHomeMode(HomeMode.Chats)
-        assertEquals(HomeMode.Chats, AppSettings(store).homeMode.value)
+        assertEquals(HomeMode.Chats, HomeModes(store).of("pc1"))
+        HomeModes(store).set("pc1", HomeMode.Stocks)
+        assertEquals("stocks", store.map["homemode.pc1"])
+        assertEquals(HomeMode.Stocks, HomeModes(store).of("pc1"))
+        HomeModes(store).set("pc1", HomeMode.Chats)
+        assertEquals(HomeMode.Chats, HomeModes(store).of("pc1"))
     }
 
     @Test
     fun aDamagedValueFallsBackToChats() {
-        val store = MemoryStore().apply { map["home_mode"] = "charts" }
-        assertEquals(HomeMode.Chats, AppSettings(store).homeMode.value)
+        val store = MemoryStore().apply { map["homemode.pc1"] = "charts" }
+        assertEquals(HomeMode.Chats, HomeModes(store).of("pc1"))
     }
 }

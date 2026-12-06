@@ -23,10 +23,12 @@ class StockAlertWatcher<T : Any>(
     private val pcIdOf: (T) -> String,
     private val poll: suspend (target: T, after: Long?, waitSeconds: Int) -> StocksResult<AlertsBody>,
     private val store: StockAlertStore,
-    private val notify: (List<StockAlert>) -> Unit,
+    private val notify: (List<StockAlert>) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
     private val pause: suspend (Long) -> Unit = { delay(it) },
     private val backoff: Backoff = Backoff(),
+    /** [notify] with the PC the alerts came from, so the poster can re-check it is still the active one (MP4, M2). */
+    private val notifyFor: (pcId: String, alerts: List<StockAlert>) -> Unit = { _, alerts -> notify(alerts) },
 ) {
     private var job: Job? = null
 
@@ -46,13 +48,14 @@ class StockAlertWatcher<T : Any>(
         while (true) {
             val generation = store.generation
             val after = store.cursor(pcId)
-            val wait = if (after == null) 0 else AlertFeeds.WAIT_SECONDS
+            // The first read, and the first after a switch to this PC (Q156), ask without waiting: the backlog, at once.
+            val wait = if (after == null || store.catchingUp(pcId)) 0 else AlertFeeds.WAIT_SECONDS
             val began = clock()
             when (val result = poll(target, after, wait)) {
                 is StocksResult.Ok -> {
                     failures = 0
                     val fresh = store.take(pcId, after, result.value, clock(), generation)
-                    if (fresh.isNotEmpty()) notify(fresh)
+                    if (fresh.isNotEmpty()) notifyFor(pcId, fresh)
                     val early = after != null && result.value.items.none { it.seq > after } && clock() - began < MIN_GAP_MILLIS
                     if (early) pause(MIN_GAP_MILLIS)
                 }

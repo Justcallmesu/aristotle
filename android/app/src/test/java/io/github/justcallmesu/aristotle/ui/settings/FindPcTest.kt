@@ -69,4 +69,38 @@ class FindPcTest {
         vm.findPc()
         assertEquals(FindState.CantScan, vm.find.value)
     }
+
+    // MP4 (red-team M4): a search runs for the PC active when it started; a switch cancels it and its result never shows.
+    @Test
+    fun aSwitchCancelsTheSearchAndItsResultNeverShows() {
+        val active = MutableStateFlow<String?>("pcA")
+        val answers = mutableListOf<CompletableDeferred<FindResult>>()
+        var cancelled = 0
+        val vm = SettingsViewModel(
+            AppSettings(MemoryStore()),
+            MutableStateFlow<LinkState>(LinkState.Idle),
+            search = { onPhase ->
+                onPhase(FindPhase.Announcement)
+                val answer = CompletableDeferred<FindResult>().also { answers += it }
+                try {
+                    answer.await()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    cancelled++
+                    throw e
+                }
+            },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            activePc = active,
+        )
+        vm.findPc()
+        assertEquals(FindState.Looking(FindPhase.Announcement), vm.find.value)
+        active.value = "pcB"
+        assertEquals(1, cancelled)
+        assertEquals(FindState.Idle, vm.find.value)
+        answers[0].complete(FindState.Found(found)) // too late: A's search is over
+        assertEquals(FindState.Idle, vm.find.value)
+        vm.findPc() // B searches for itself
+        answers[1].complete(FindState.NotFound)
+        assertEquals(FindState.NotFound, vm.find.value)
+    }
 }

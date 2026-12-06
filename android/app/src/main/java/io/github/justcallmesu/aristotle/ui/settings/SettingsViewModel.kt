@@ -74,21 +74,45 @@ class SettingsViewModel(
 
     private val finding = MutableStateFlow<FindState>(FindState.Idle)
     val find: StateFlow<FindState> = finding.asStateFlow()
+    private var findJob: Job? = null
+
+    /** The search whose phases and result the row shows; a search cancelled by a switch writes nothing after it. */
+    private var findRun: Any? = null
+
+    init {
+        // MP4 (red-team M4): a search runs for the PC active when it started; a switch cancels it and clears its result.
+        work.launch {
+            var shown = activePc.value
+            activePc.collect { pcId ->
+                if (pcId == shown) return@collect
+                shown = pcId
+                findRun = null
+                findJob?.cancel()
+                findJob = null
+                finding.value = FindState.Idle
+            }
+        }
+    }
 
     /** "Find PC on this Wi-Fi": one search at a time; the row shows its phase, then the result. */
     fun findPc() {
         val search = search ?: return
         if (finding.value is FindState.Looking) return
         finding.value = FindState.Looking(FindPhase.Announcement)
-        work.launch {
-            finding.value = try {
-                search.find { phase -> finding.value = FindState.Looking(phase) }
+        val run = Any().also { findRun = it }
+        fun show(state: FindState) {
+            if (findRun === run) finding.value = state
+        }
+        findJob = work.launch {
+            val result = try {
+                search.find { phase -> show(FindState.Looking(phase)) }
             } catch (e: CancellationException) {
-                finding.value = FindState.Idle
+                show(FindState.Idle)
                 throw e
             } catch (_: Exception) {
                 FindState.NotFound
             }
+            show(result)
         }
     }
 

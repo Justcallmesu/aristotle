@@ -65,7 +65,11 @@ private data class PairBody(
 private data class AddressesBody(val addresses: List<WireAddress>)
 
 @Serializable
-private data class MeBody(val terminal: TerminalFlags? = null, val server: ServerBlock? = null)
+private data class MeBody(val terminal: TerminalFlags? = null, val server: ServerBlock? = null, val pc: PcBlock? = null)
+
+/** `/v1/me` `pc` (MP1, Q154): the PC's short hostname, sanitised by the server; absent on an older server. */
+@Serializable
+private data class PcBlock(val name: String? = null)
 
 @Serializable
 private data class ServerBlock(
@@ -91,8 +95,14 @@ class HttpPairingApi(private val httpClients: HttpClients) : PairingApi {
         ServerClient(httpClients.pinnedTo(pin, endpoint.network), endpoint.baseUrl).pair(code, deviceName)
 }
 
-/** The link's calls over HTTPS with the PC's pin; one client per pin and address kind ([HttpClients]). */
-class HttpLinkDialer(private val httpClients: HttpClients) : LinkDialer, TerminalDialer, PinnedHealth, PcStatusSource, StocksTransport, AppUpdateSource {
+/**
+ * The link's calls over HTTPS with the PC's pin; one client per pin and address kind ([HttpClients]). [onPcName]: what
+ * a PC's `/v1/me` says it is called (Q154), with the pc id it was asked of.
+ */
+class HttpLinkDialer(
+    private val httpClients: HttpClients,
+    private val onPcName: (pcId: String, name: String) -> Unit = { _, _ -> },
+) : LinkDialer, TerminalDialer, PinnedHealth, PcStatusSource, StocksTransport, AppUpdateSource {
     private val clients = ConcurrentHashMap<Pair<String, Network>, OkHttpClient>()
 
     override fun openRelay(pc: PcCredentials, endpoint: ServerEndpoint): RelayChannel =
@@ -122,7 +132,7 @@ class HttpLinkDialer(private val httpClients: HttpClients) : LinkDialer, Termina
         TerminalSocket(clientFor(pc, endpoint), endpoint.baseUrl, pc.token)
 
     override suspend fun terminalAllowed(pc: PcCredentials, endpoint: ServerEndpoint): Boolean? =
-        ServerClient(clientFor(pc, endpoint), endpoint.baseUrl).terminalAllowed(pc.token, pc.pcId)
+        ServerClient(clientFor(pc, endpoint), endpoint.baseUrl).terminalAllowed(pc.token, pc.pcId, onPcName)
 
     override suspend fun pcStatus(pc: PcCredentials, endpoint: ServerEndpoint): PcStatus? =
         ServerClient(clientFor(pc, endpoint), endpoint.baseUrl).pcStatus(pc.token)
@@ -180,14 +190,16 @@ class ServerClient(private val client: OkHttpClient, baseUrl: String) {
     /**
      * `GET /v1/me` (protocol §11.2, §14): whether this phone may open a terminal (switch on **and** granted); false
      * for a server without the `terminal` object; null on any failure. The `server` block is recorded under [pcId],
-     * the PC the call was made to, even if the caller was cancelled meanwhile.
+     * the PC the call was made to, even if the caller was cancelled meanwhile. The PC's name (`pc.name`, MP1) goes to
+     * [onPcName] under [pcId] when the server sends one; the receiver keeps it only while that PC is stored.
      */
-    suspend fun terminalAllowed(token: DeviceToken, pcId: String): Boolean? {
+    suspend fun terminalAllowed(token: DeviceToken, pcId: String, onPcName: (pcId: String, name: String) -> Unit = { _, _ -> }): Boolean? {
         val request = Request.Builder().url(base.resolve("/v1/me")!!).header("Authorization", "Bearer ${token.value}").build()
         return execute(request, { null }) { response ->
             if (response.code != 200) null else decode(response, MeBody.serializer())?.let { me ->
                 // A missing `server` block is an old server: version unknown, protocol 1 (Q63).
                 ServerVersions.record(pcId, me.server?.let { ServerInfo(it.version, it.protocol, it.minPhoneProtocol) } ?: ServerInfo.OLD)
+                me.pc?.name?.let { onPcName(pcId, it) }
                 me.terminal?.let { TerminalAccess.visible(it.enabled, it.granted) } ?: false }
         }
     }

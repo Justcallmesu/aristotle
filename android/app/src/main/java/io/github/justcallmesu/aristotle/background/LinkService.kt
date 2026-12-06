@@ -69,11 +69,13 @@ class LinkService : Service() {
         }
     }
 
-    private fun notices(): Flow<ConnectionNotice?> = combine(container.link.state, container.credentials.state, ::noticeOf)
+    private fun notices(): Flow<ConnectionNotice?> = combine(container.link.state, container.credentials.state, container.pcNames.all) { link, credentials, _ -> noticeOf(link, credentials) }
 
+    /** Q164: the active PC by its name (spec P11), else its address; another PC's state reads as reconnecting to it. */
     private fun noticeOf(link: LinkState, credentials: CredentialState): ConnectionNotice? {
-        val pc = (credentials as? CredentialState.Paired)?.credentials?.let(ConnectionNotice::pcLabel).orEmpty()
-        return ConnectionNotice.of(link, pc)
+        val paired = (credentials as? CredentialState.Paired)?.credentials
+        val pc = paired?.let(ConnectionNotice::pcLabel).orEmpty()
+        return ConnectionNotice.of(link, pc, paired?.pcId, paired?.let { container.pcNames.of(it.pcId).shown })
     }
 
     private fun finish() {

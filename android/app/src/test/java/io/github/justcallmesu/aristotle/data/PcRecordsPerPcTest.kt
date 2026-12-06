@@ -47,7 +47,7 @@ class PcRecordsPerPcTest {
         runBlocking {
             credentials.save(a)
             credentials.save(b)
-            PcForget(credentials) { cleared += it.orEmpty() }.revoked(a.pcId)
+            PcForget(credentials, clearLogs = { cleared += it.orEmpty() }).revoked(a.pcId)
         }
         assertEquals(listOf(a.pcId), cleared)
     }
@@ -57,7 +57,7 @@ class PcRecordsPerPcTest {
         runBlocking {
             credentials.save(a)
             credentials.save(b)
-            PcForget(credentials) { cleared += it.orEmpty() }.active()
+            PcForget(credentials, clearLogs = { cleared += it.orEmpty() }).active()
         }
         assertEquals(listOf(b.pcId), cleared)
     }

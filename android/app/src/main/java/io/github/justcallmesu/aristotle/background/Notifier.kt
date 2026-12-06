@@ -28,8 +28,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The app's notification channels and notifications (T10). Texts come from the pure builders in `data/`. */
-class Notifier(private val context: Context) {
+/**
+ * The app's notification channels and notifications (T10). Texts come from the pure builders in `data/`. [postedFor]: the
+ * PC a session or stock notification is posted for (the active one: only it posts, Q150); its tap carries it (Q158).
+ */
+class Notifier(private val context: Context, private val postedFor: () -> String? = { null }) {
     private val manager = NotificationManagerCompat.from(context)
 
     /** Creating again only renames them, so the names follow the phone's language (EN/ID). */
@@ -151,7 +154,7 @@ class Notifier(private val context: Context) {
     private fun openStock(notice: StockNotice): PendingIntent = PendingIntent.getActivity(
         context,
         notice.tag.hashCode(),
-        MainActivity.openStockIntent(context, notice.open),
+        MainActivity.openStockIntent(context, notice.open, postedFor()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -208,7 +211,7 @@ class Notifier(private val context: Context) {
             if (notice.network == Network.Tailscale) R.string.link_connected_tailscale else R.string.link_connected_wifi,
             notice.pc,
         )
-        is ConnectionNotice.Reconnecting -> context.getString(R.string.link_reconnecting)
+        is ConnectionNotice.Reconnecting -> if (notice.pc.isEmpty()) context.getString(R.string.link_reconnecting) else context.getString(R.string.link_reconnecting_to, notice.pc)
         is ConnectionNotice.OfflineSince -> context.getString(R.string.link_offline_since, clock(notice.sinceMillis))
         is ConnectionNotice.HermesDown -> context.getString(R.string.link_hermes_down, notice.pc)
         null -> context.getString(R.string.link_reconnecting)
@@ -230,7 +233,7 @@ class Notifier(private val context: Context) {
     private fun openSession(notice: AlertNotice): PendingIntent = PendingIntent.getActivity(
         context,
         notice.tag.hashCode(),
-        MainActivity.openIntent(context, notice.sessionId, notice.title, showPrompt = notice.channel == AlertChannel.NeedsYou, profile = notice.profile),
+        MainActivity.openIntent(context, notice.sessionId, notice.title, showPrompt = notice.channel == AlertChannel.NeedsYou, profile = notice.profile, pcId = postedFor()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

@@ -28,6 +28,7 @@ import io.github.justcallmesu.aristotle.data.SessionFeedEvent
 import io.github.justcallmesu.aristotle.data.SessionPins
 import io.github.justcallmesu.aristotle.data.SessionRepository
 import io.github.justcallmesu.aristotle.data.chat.ChatDrafts
+import io.github.justcallmesu.aristotle.data.forPc
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -129,7 +130,7 @@ class SessionsViewModel(
     limitsSource: (suspend (String?) -> PlanUsage)? = null,
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
-    private val repository = SessionRepository(link)
+    private val repository = SessionRepository(link, pcId = pc.pcId)
     private val state = MutableStateFlow(
         SessionsUiState(address = pc.lastGood ?: pc.addresses.firstOrNull(), profile = selection.selected.value, view = views.of(pc.pcId, selection.selected.value)),
     )
@@ -499,7 +500,9 @@ class SessionsViewModel(
         feed = work.launch { repository.feed().collect(::onFeed) }
     }
 
-    private fun onLink(link: LinkState) {
+    private fun onLink(raw: LinkState) {
+        // MP4 (MPD5): another PC's state (its session still ending after a switch) reads as connecting here.
+        val link = raw.forPc(pc.pcId)
         val wasOnline = state.value.link is LinkState.Online
         state.update {
             val address = when (link) {
@@ -528,7 +531,7 @@ class SessionsViewModel(
             }
             is SessionFeedEvent.ListFailed -> if (event.profile == state.value.profile) {
                 loadingMore = false
-                val fellBack = event.unserved && event.profile != null && selection.fallBack(event.profile)
+                val fellBack = event.unserved && event.profile != null && selection.fallBack(pc.pcId, event.profile)
                 if (fellBack) applyProfile(selection.selected.value) // the notice follows through [SessionsMessage.ProfileFellBack]
                 else state.update { it.copy(listProblem = event.details, refreshing = false) }
             }

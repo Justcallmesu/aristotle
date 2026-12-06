@@ -17,9 +17,10 @@ object OpenStock {
     const val TARGET_BRIEF = "brief"
     const val TARGET_ALERTS = "alerts"
 
-    fun read(action: String?, component: String?, target: String?, code: String?, flags: Int = 0): StockOpen? {
+    fun read(action: String?, component: String?, target: String?, code: String?, flags: Int = 0, pc: String? = null): StockOpen? {
         if (action != ACTION || component != OpenSession.ALIAS) return null
         if (flags and OpenSession.FLAG_LAUNCHED_FROM_HISTORY != 0) return null
+        if (!OpenSession.validPc(pc)) return null
         return when (target) {
             TARGET_STOCK -> code?.takeIf { StockCodes.valid(it) }?.let(StockOpen::Stock)
             TARGET_BRIEF -> StockOpen.Brief

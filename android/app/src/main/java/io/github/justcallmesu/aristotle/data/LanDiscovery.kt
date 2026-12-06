@@ -19,9 +19,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -578,6 +583,9 @@ class ResolveSlot(
  * on its LAN. A newer Wi-Fi cancels a search still running for the old one. Never probes the /24: that is the manual
  * button only. The link is read as the paired PC's ([forPc]): another PC's state (its session still ending) has not
  * settled anything for this one, nor does its LAN relay make a search for this PC needless.
+ *
+ * MP4 (red-team M4): [activePc] is followed with the Wi-Fi: a switch cancels a search still running for the PC left, and
+ * the new PC gets one search of its own on the same Wi-Fi when its link does not work on this LAN.
  */
 class LanAutoFind(
     private val scope: CoroutineScope,
@@ -587,13 +595,19 @@ class LanAutoFind(
     private val paired: () -> PcCredentials?,
     private val finder: PcFinder,
     private val settleMillis: Long = 8_000,
+    private val activePc: Flow<String?> = flowOf(null),
 ) {
     fun start(): Job = scope.launch {
         var previous: WifiLink? = null
-        wifi.collectLatest { now ->
+        var previousPc: String? = null
+        // A PC going null for a moment (Loading, the Keystore page) is no switch: the last PC is kept, so its search runs on.
+        val lastPc = activePc.scan(null as String?) { last, now -> now ?: last }.drop(1).distinctUntilChanged()
+        combine(wifi, lastPc) { now, pcId -> now to pcId }.collectLatest { (now, pcId) ->
             val joined = DiscoveryRule.joined(previous, now)
+            val switched = pcId != null && pcId != previousPc
             previous = now
-            if (!joined || now == null) return@collectLatest
+            if (pcId != null) previousPc = pcId
+            if (!(joined || switched) || now == null) return@collectLatest
             val state = withTimeoutOrNull(settleMillis) { link.first { DiscoveryRule.settled(forPaired(it), now) } } ?: link.value
             val pc = paired() ?: return@collectLatest
             if (!DiscoveryRule.shouldDiscover(state.forPc(pc.pcId), now)) return@collectLatest

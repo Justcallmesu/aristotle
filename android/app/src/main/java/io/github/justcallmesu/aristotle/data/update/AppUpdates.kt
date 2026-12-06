@@ -185,6 +185,10 @@ class AppUpdates(
     @Volatile
     private var session: Int? = null
 
+    /** The PC the running download reads from ([forgotten]); null before the first one. */
+    @Volatile
+    private var downloadingFrom: String? = null
+
     /** Reads what the last run left (an install that finished, files), then checks on every connect. */
     fun start(): Job {
         val installing = store.get(INSTALLING)?.toIntOrNull()
@@ -271,6 +275,15 @@ class AppUpdates(
     /** Stops a download; its file goes. */
     fun cancel() {
         if (state.value.step is UpdateStep.Downloading) running?.cancel()
+    }
+
+    /**
+     * [pcId] is being forgotten (MP4, red-team m8): a download of the APK it serves, or its verification, stops (the file
+     * goes), so nothing goes on against a PC the user removed. Another PC's download goes on.
+     */
+    fun forgotten(pcId: String) {
+        val step = state.value.step
+        if (downloadingFrom == pcId && (step is UpdateStep.Downloading || step == UpdateStep.Verifying)) running?.cancel()
     }
 
     /**
@@ -383,6 +396,7 @@ class AppUpdates(
     /** Null when the file is the announced APK and may be installed. */
     private suspend fun downloadAndVerify(update: AppUpdate, file: File): UpdateFailure? {
         val where = target.value ?: return UpdateFailure.Unreachable
+        downloadingFrom = where.pc.pcId
         state.update { it.copy(step = UpdateStep.Downloading(0, update.size)) }
         val result = source.downloadApp(where.pc, where.endpoint, update, file) { bytes ->
             state.update { it.copy(step = UpdateStep.Downloading(bytes, update.size)) }

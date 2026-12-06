@@ -50,7 +50,15 @@ import io.github.justcallmesu.aristotle.data.TcpPortProbe
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcDataMigration
 import io.github.justcallmesu.aristotle.data.PcForget
+import io.github.justcallmesu.aristotle.data.PcNames
 import io.github.justcallmesu.aristotle.data.PcRecords
+import io.github.justcallmesu.aristotle.data.PcSwitcher
+import io.github.justcallmesu.aristotle.data.ActivePcEffects
+import io.github.justcallmesu.aristotle.data.ActivePcGate
+import io.github.justcallmesu.aristotle.data.HomeModes
+import io.github.justcallmesu.aristotle.data.NotificationTaps
+import io.github.justcallmesu.aristotle.data.RemovalReason
+import io.github.justcallmesu.aristotle.data.TapRoute
 import io.github.justcallmesu.aristotle.data.ProfileSelection
 import io.github.justcallmesu.aristotle.data.SessionPins
 import io.github.justcallmesu.aristotle.data.CredentialState
@@ -94,6 +102,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,9 +118,10 @@ enum class PairNotice {
 
 /**
  * A notification asked to show [sessionId]'s chat; [showPrompt]: with the prompt sheet up (T12). [profile]: the
- * session's Hermes profile (null = the relay's launch profile, T14).
+ * session's Hermes profile (null = the relay's launch profile, T14). [pcId]: the PC it was posted for (null: an older
+ * build's notification, Q158).
  */
-data class OpenChat(val sessionId: String, val title: String?, val showPrompt: Boolean, val profile: String? = null)
+data class OpenChat(val sessionId: String, val title: String?, val showPrompt: Boolean, val profile: String? = null, val pcId: String? = null)
 
 /**
  * The app's long-lived objects, built once per process. No DI framework. [diagnostics]: the debug log and crash report
@@ -136,6 +146,8 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         // After Unpair nothing is written: a late event of the old pairing must not start a new history.
         paired = { credentials.state.value is CredentialState.Paired },
+        // Nor a late line of a PC forgotten while another stays (MP4, red-team m7).
+        keeps = { pc -> pc == null || pc == activePcNow() || credentials.pcs.value.any { it.pcId == pc } },
     )
 
     val credentials: CredentialStore = CredentialStore(
@@ -157,7 +169,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
      * the app (only the error's type is logged, never a message that could hold a token).
      */
     private val linkScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> AppLog.w("link: uncaught", e) })
-    private val dialer = HttpLinkDialer(httpClients)
+    private val dialer = HttpLinkDialer(httpClients) { pcId, name -> pcNames.recordServer(pcId, name) }
 
     /** The phone's network; the link follows it, and a change ends every open terminal (Q55). */
     val network = AndroidNetworkWatch(context)
@@ -203,6 +215,14 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
 
     val settings = AppSettings(ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)))
 
+    /** What each PC is called (Q154): its own name from `/v1/me`, kept only while it is stored; MP6 adds the user's rename. */
+    val pcNames = PcNames(ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE))) { pcId ->
+        credentials.pcs.value.any { it.pcId == pcId }
+    }
+
+    /** Home's Chats/Stocks view per PC (Q162), Chats by default, forgotten with the PC. */
+    val homeModes = HomeModes(ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)))
+
     /**
      * The app lock (Q61, TS2). Built with the process, so a new process starts locked while the lock is on; the
      * activity callbacks below drive it. [auth] asks the activity on screen for a fingerprint or the screen lock.
@@ -239,23 +259,32 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
 
     /** Home's history view per profile (Q81d, TY3); beside the pins, so Unpair ends it with them. */
     val homeViews = HomeViewStore(pinsStore)
-    val notifier = Notifier(context)
+
+    /** Only the active PC's notifications reach the tray (Q150, Q158); a tap carries the PC it was posted for. */
+    private val gate = ActivePcGate()
+    val notifier = Notifier(context) { gate.current }
 
     /**
-     * What this phone keeps per PC, ended together by Unpair and a finished re-pair (TS1). Unpair also empties the
-     * debug log and any crash report (Q80b, TL2).
+     * What this phone keeps per PC, ended together by Unpair and a finished re-pair (TS1), one PC at a time (MP4). The
+     * debug log and any crash report go only with the last PC (Q80b, TL2, spec P14).
      */
-    val records = PcRecords(credentials, profileSelection, pins, drafts, clearHistory = { pcId ->
-        connectionLog.clear(pcId)
-        withContext(Dispatchers.IO) { diagnostics.clear() }
-    })
-    val background = BackgroundController(context, link, credentials.state, settings, scope)
+    val records = PcRecords(
+        credentials, profileSelection, pins, drafts,
+        clearHistory = { pcId -> connectionLog.clear(pcId) },
+        names = pcNames,
+        homeModes = homeModes,
+        clearAlerts = { pcId -> stockAlerts.clear(pcId) },
+        clearDebugLog = { withContext(Dispatchers.IO) { diagnostics.clear() } },
+    )
+    val background = BackgroundController(context, link, credentials.state, settings, scope, stored = credentials.pcs)
 
-    /** What a forgotten PC leaves behind on disk: its entry, the history and debug log, the server versions (B1). */
-    private val forgetting = PcForget(credentials, clearLogs = { pcId ->
-        pcId?.let { connectionLog.clear(it) }
-        withContext(Dispatchers.IO) { diagnostics.clear() }
-    })
+    /** What a PC that ended on its own (revoked, unreadable) or the Keystore page's "Pair again" leaves behind: nothing of it (B1, M5). */
+    private val forgetting = PcForget(
+        credentials,
+        clearLogs = { pcId -> pcId?.let { connectionLog.clear(it) } },
+        clearData = records::forgetData,
+        clearDebugLog = { withContext(Dispatchers.IO) { diagnostics.clear() } },
+    )
 
     /** HyperOS stops background apps unless told otherwise; the battery guide is for these phones (spec Q27). */
     val isXiaomiFamily = DeviceMaker.isXiaomiFamily(Build.MANUFACTURER, Build.BRAND)
@@ -270,7 +299,11 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
      * TBA2: the stock alerts this phone read from the PC (protocol §20.4): the long-poll cursor per PC (a restart neither
      * floods nor loses alerts), the list Stocks home and the alerts page show. Unpair clears it.
      */
-    val stockAlerts = StockAlertStore(ApplyingPreferencesStore(context.getSharedPreferences(STOCK_ALERTS_FILE, Context.MODE_PRIVATE)))
+    val stockAlerts = StockAlertStore(
+        ApplyingPreferencesStore(context.getSharedPreferences(STOCK_ALERTS_FILE, Context.MODE_PRIVATE)),
+        // MP4 (red-team M2): a late answer of a PC that is not the active one writes and notifies nothing.
+        isActive = { pcId -> pcId == activePcNow() },
+    )
 
     /** Set by a stock notification's tap ([OpenStock]), taken (set back to null) by the pages once shown. */
     val stockOpen = MutableStateFlow<StockOpen?>(null)
@@ -300,28 +333,57 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     val resumedSessions = ResumedSessions()
     private val alerts = AlertRouter()
 
-    private val notice = MutableStateFlow<PairNotice?>(null)
-    val pairNotice: StateFlow<PairNotice?> = notice.asStateFlow()
+    private val pairScreenNotice = MutableStateFlow<PairNotice?>(null)
+
+    /** Why the app went back to the pair screen on its own; only when no PC is left (MP2 NIT-2, Q157). */
+    val pairNotice: StateFlow<PairNotice?> = pairScreenNotice.asStateFlow()
 
     /** Bumped on every forget, so the pair screen starts from a fresh form. */
     private val epoch = MutableStateFlow(0)
     val pairEpoch: StateFlow<Int> = epoch.asStateFlow()
 
+    /**
+     * MP4: switching the active PC and forgetting ONE PC, for every caller (revoke, unreadable entry, Keystore page,
+     * Unpair). MP6 draws its [PcSwitcher.pcs], [PcSwitcher.removed] banner and dialogs.
+     */
+    val pcSwitcher = PcSwitcher(
+        scope = scope,
+        credentials = credentials,
+        names = pcNames,
+        forget = { pcId, reason ->
+            when (reason) {
+                RemovalReason.Unpaired -> records.unpair(pcId)
+                // An entry found unreadable keeps the debug log: it is what explains why (spec P14 reading, D28).
+                else -> forgetting.forget(pcId, keepLog = reason == RemovalReason.Unreadable)
+            }
+            // Again once the entry is gone: a long-poll answer that landed in between would have written its cursor back
+            // (TBA2 MINOR-3). The PC is no longer stored, so nothing can write it after this.
+            stockAlerts.clear(pcId)
+        },
+        effects = SwitchEffects(),
+    )
+
+    /** Set when a notification of another PC was tapped (Q158): Home shows, nothing else; taken by the pages. */
+    val openHome = MutableStateFlow(false)
+
     init {
         // First, before anything reads drafts, history or alerts: those readers start below or are built from this container
         // later (screens), and the link, the finder and the alert watcher only start after this line. Credentials are read
         // as clear-text keys, so no Keystore call and no wait for [reloadCredentials].
-        PcDataMigration(credentialsPrefs, ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)), pinsStore, drafts, connectionLog, stockAlerts).run()
+        PcDataMigration(credentialsPrefs, ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)), pinsStore, drafts, connectionLog, stockAlerts, homeModes).run()
         connectionLog.start()
+        // The profile follows the credentials before anything watches it (red-team M1); the watcher also matches it to
+        // the link's PC, so the order with the link does not matter.
+        scope.launch { credentials.state.collect { profileSelection.follow((it as? CredentialState.Paired)?.credentials?.pcId) } }
+        // A revoke is an event that names its PC: that PC goes, even when the user switched meanwhile (B1, MP2b item 2).
+        pcSwitcher.start(link.revokes)
+        scope.launch { pairNoticeFollows() }
         reloadCredentials()
         scope.launch(Dispatchers.Default) { quotes.load() }
         link.start()
-        LanAutoFind(linkScope, wifi.current, wifi, link.state, { (credentials.state.value as? CredentialState.Paired)?.credentials }, finder).start()
+        LanAutoFind(linkScope, wifi.current, wifi, link.state, { (credentials.state.value as? CredentialState.Paired)?.credentials }, finder, activePc = activePcId).start()
         terminalAccess.start()
-        // A revoke names its PC: that PC goes, even when the user switched to another one meanwhile (B1).
-        scope.launch { PcForget.revokes(link.state).collect { pcId -> forgetRevoked(pcId) } }
         scope.launch { link.state.map(::linkLogLine).distinctUntilChanged().collect { AppLog.i(it) } }
-        scope.launch { credentials.state.collect { profileSelection.follow((it as? CredentialState.Paired)?.credentials?.pcId) } }
         notifier.createChannels()
         watchSessions()
         watchStockAlerts()
@@ -329,6 +391,21 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         linkScope.launch(Dispatchers.IO) { appUpdates.start() }
         // A held install confirmation is shown again whenever the app comes to the front (UP2b).
         scope.launch { background.appVisible.filter { it }.collect { appUpdates.appResumed() } }
+    }
+
+    /** The active PC as the credentials say now (Paired only); null while none is, or its token cannot be opened. */
+    private fun activePcNow(): String? = (credentials.state.value as? CredentialState.Paired)?.credentials?.pcId
+
+    /** Today's pair-screen notices, set only when the last PC went ([PcSwitcher.pairScreen]). */
+    private suspend fun pairNoticeFollows() {
+        pcSwitcher.pairScreen.collect { reason ->
+            when (reason) {
+                RemovalReason.Revoked -> pairScreenNotice.value = PairNotice.Revoked
+                RemovalReason.Unreadable -> pairScreenNotice.value = PairNotice.PairAgain
+                RemovalReason.Unpaired, RemovalReason.PairAgain -> pairScreenNotice.value = null
+                null -> Unit
+            }
+        }
     }
 
     /**
@@ -344,14 +421,17 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
             pcIdOf = { it.pc.pcId },
             poll = { t, after, wait -> StocksApi { request -> stocksTransport.send(t.pc, t.endpoint, request) }.alerts(after, wait, alertLang()) },
             store = stockAlerts,
-            notify = ::postStockAlerts,
+            notifyFor = ::postStockAlerts,
         ).start()
     }
 
-    private fun postStockAlerts(alerts: List<StockAlert>) {
-        val words = notifier.stockWords()
-        val recent = stockAlerts.feed.value.items
-        StockNotices.toPost(alerts, recent, words).forEach(notifier::postStock)
+    /** [pcId]'s new stock alerts, posted only while it is the active PC (checked with the tray clear's lock, red-team M2). */
+    private fun postStockAlerts(pcId: String, alerts: List<StockAlert>) {
+        gate.postIf(pcId) {
+            val words = notifier.stockWords()
+            val recent = stockAlerts.feed.value.items
+            StockNotices.toPost(alerts, recent, words).forEach(notifier::postStock)
+        }
     }
 
     /** The language the alert and brief texts are written in (Q105): the app's, sent with every long-poll. */
@@ -361,11 +441,19 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         AppLanguage.System -> AnalysisLang.of(Locale.getDefault())
     }
 
-    /** Notifications from the watched sessions (T10); router and notifier run on the main thread. */
+    /**
+     * Notifications from the watched sessions (T10); router and notifier run on the main thread. The watcher lists a
+     * profile only on its own PC's socket (red-team M1), and an alert of a PC that is no longer active is dropped (Q150).
+     */
     private fun watchSessions() {
         scope.launch {
-            SessionWatcher(link, resumed = resumedSessions, profile = profileSelection.selected, onUnserved = { profileSelection.fallBack(it) }).alerts().flowOn(Dispatchers.Default).collect { alert ->
-                alerts.onAlert(alert, ScreenFocus(background.appVisible.value, openSession.value)).forEach(notifier::apply)
+            SessionWatcher(
+                link,
+                resumed = resumedSessions,
+                selection = profileSelection.selection,
+                onUnservedOn = { pcId, profile -> profileSelection.fallBack(pcId, profile) },
+            ).pcAlerts().flowOn(Dispatchers.Default).collect { (pcId, alert) ->
+                gate.postIf(pcId) { alerts.onAlert(alert, ScreenFocus(background.appVisible.value, openSession.value)).forEach(notifier::apply) }
             }
         }
         scope.launch { openSession.filterNotNull().collect { id -> alerts.onOpened(id).forEach(notifier::apply) } }
@@ -374,48 +462,45 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     /** A "needs you" notification was swiped away (main thread, like the router's other callers). */
     fun onAlertDismissed(sessionId: String, promptId: String) = alerts.onDismissed(sessionId, promptId)
 
-    /** Reads the stored pairing again (at start, and Retry after the Keystore was unavailable). */
+    /** Reads the stored pairing again (at start, and Retry after the Keystore was unavailable); unreadable entries go (D28, Q157). */
     fun reloadCredentials() {
-        scope.launch { if (credentials.load()) notice.value = PairNotice.PairAgain }
+        scope.launch { pcSwitcher.load() }
     }
 
-    /** Forgets the active PC and returns to pairing, optionally telling the user why. */
-    fun forgetPc(reason: PairNotice?) = forget(reason, activePcId.value) { forgetting.active() }
-
     /**
-     * [pcId] revoked this phone: that PC's entry goes, never the one active by then (B1). With no other PC stored this
-     * is the pair screen with the Revoked notice, as before; with another one the store moves to it (MP4 adds its banner).
+     * A notification was tapped ([MainActivity]): [open] runs once the stored PCs are read, only when [pcId] is the active
+     * PC (or the notification names none); a tap posted for another PC opens Home and nothing else (Q158, red-team m6).
      */
-    private fun forgetRevoked(pcId: String) = forget(PairNotice.Revoked, pcId) { forgetting.revoked(pcId) }
-
-    /** [pcId]: the PC that goes, null when it is not known (then every PC's alert state goes, as before MP3). */
-    private fun forget(reason: PairNotice?, pcId: String?, removeEntry: suspend () -> Unit) {
-        notice.value = reason
-        epoch.value += 1
-        clearAlerts()
-        clearStockState(pcId)
+    fun openTap(pcId: String?, open: () -> Unit) {
         scope.launch {
-            // A pairing that ended (Revoked, lost key) leaves no log of it behind, like Unpair ([PcForget]).
-            removeEntry()
-            clearAlerts()
-            clearStockState(pcId)
+            val state = credentials.state.first { it != CredentialState.Loading }
+            val active = (state as? CredentialState.Paired)?.credentials?.pcId
+            when (NotificationTaps.route(pcId, active)) {
+                TapRoute.Open -> open()
+                TapRoute.Home -> openHome.value = true
+            }
         }
     }
 
     /**
-     * Settings' Unpair (TS1): the pairing, its addresses, the PC's settings, every draft and its notifications go;
-     * back to pairing. The tray is swept again once the pairing is gone, for an alert that raced the wipe (TS1b).
+     * The Keystore page's "Pair again" (red-team M5 caller d): the PC the pointer names goes ([PcSwitcher.pairAgainUnavailable]);
+     * with no PC stored at all, whatever is left of the active pairing.
+     */
+    fun pairAgainUnavailable() {
+        scope.launch { if (!pcSwitcher.pairAgainUnavailable()) forgetting.active() }
+    }
+
+    /** Home's "Pair again" on [pcId]'s connection page (Q160): its re-pair form, never a forget (red-team M5 caller c). */
+    fun pairAgain(pcId: String) = pcSwitcher.pairAgain(pcId)
+
+    /**
+     * Settings' Unpair of [pcId] (TS1, Q152): THAT PC's pairing, addresses, settings, drafts and notifications go. With
+     * another PC stored the app moves to the most recently used one ([PcSwitcher.nextAfterRemoving] names it for the
+     * confirm); with none, back to pairing. The tray is swept again once the pairing is gone (the active-PC change),
+     * for an alert that raced the removal (TS1b).
      */
     fun unpair(pcId: String) {
-        notice.value = null
-        epoch.value += 1
-        clearAlerts()
-        clearStockState(pcId)
-        scope.launch {
-            records.unpair(pcId)
-            clearAlerts()
-            clearStockState(pcId)
-        }
+        scope.launch { pcSwitcher.remove(pcId, RemovalReason.Unpaired) }
     }
 
     /**
@@ -427,23 +512,43 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         return credentials.forgetAddress(pc.pcId, endpoint).also { deleted -> if (deleted) link.addressRemoved(endpoint) }
     }
 
-    /** The old PC's session notifications leave the tray (main thread, like the router). */
+    /** The old PC's session and stock notifications leave the tray, and the router forgets them (main thread). */
     private fun clearAlerts() {
         alerts.reset().forEach(notifier::apply)
         notifier.cancelAlerts()
     }
 
-    /**
-     * The old PC's stock alerts (cursor, list, tray) and a pending notification tap go. Run again once the pairing is
-     * gone: a long-poll answer that landed in between would write the old PC's cursor and feed back (TBA2 MINOR-3).
-     */
-    private fun clearStockState(pcId: String?) {
-        if (pcId != null) stockAlerts.clear(pcId) else stockAlerts.clearAll()
-        stockOpen.value = null
+    fun clearPairNotice() {
+        pairScreenNotice.value = null
+        pcSwitcher.pairScreenShown()
     }
 
-    fun clearPairNotice() {
-        notice.value = null
+    /** What the active-PC change and a forget do outside the stores (main thread: the router and the tray). */
+    private inner class SwitchEffects : ActivePcEffects {
+        override fun activeChanged(from: String?, to: String?) {
+            if (from == null) {
+                // The first PC since the process started (or since none was paired): nothing of another PC to clear.
+                gate.follow(to)
+                return
+            }
+            AppLog.i("pc switch")
+            // Q158: the old PC's notifications, the router and the stock tray go, atomically with the gate's change.
+            gate.change(to) { clearAlerts() }
+            // Q156 (red-team M2/M3): the new PC's backlog is caught up as seen, its cursor kept; the old PC's answer is dropped.
+            to?.let(stockAlerts::switchedTo)
+            openChat.value = null
+            stockOpen.value = null
+        }
+
+        override fun forgetting(pcId: String) {
+            epoch.value += 1
+            // m8: a download from the PC being forgotten stops.
+            appUpdates.forgotten(pcId)
+            if (pcId == gate.current) {
+                clearAlerts()
+                stockOpen.value = null
+            }
+        }
     }
 
     /** The debug log's line for a link state: its kind, cause and network only (no address, no server text). */

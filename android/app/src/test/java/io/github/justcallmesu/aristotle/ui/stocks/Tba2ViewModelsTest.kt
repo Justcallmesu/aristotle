@@ -160,4 +160,27 @@ class Tba2ViewModelsTest {
         const val JOBS = """{"jobs":[{"id":"alerts","on":true,"every_min":5,"editable":["on"]},{"id":"brief","on":true,"at":"08:30","editable":["on","at"]}],
             "auto_runs":{"date":"2026-11-05","used":2,"cap":5,"codes":["BBCA","TLKM"]}}"""
     }
+
+    // MP4 (MP2b review MINOR 2): right after a switch the link may still be another PC's; the brief and the alerts pages
+    // of this PC never call it.
+    @Test
+    fun `the brief and the alerts pages treat another PC's link as not reachable and connecting`() {
+        val brief = BriefViewModel(pc, link, transport, scope = scope, pause = { awaitCancellation() })
+        val alerts = StockAlertsViewModel(pc, link, transport, StockAlertStore(MemoryStore()), scope = scope)
+        brief.homeVisible(true)
+        alerts.pageVisible(true)
+        alerts.settingsVisible(true)
+        for (other in listOf(LinkState.Online("pcA", lan, 1), LinkState.HermesDown("pcA", "close 4503", lan))) {
+            link.value = other
+            assertTrue("$other called ${sent.map { it.path }}", sent.isEmpty())
+            assertFalse("$other", brief.uiState.value.reachable)
+            assertFalse("$other", alerts.uiState.value.reachable)
+            assertEquals("$other", LinkState.Connecting, brief.uiState.value.link)
+            assertEquals("$other", LinkState.Connecting, alerts.uiState.value.link)
+        }
+        online()
+        assertTrue(sent.map { it.path }.containsAll(listOf("brief", "alerts", "jobs")))
+        assertEquals(LinkState.Online("pc1", lan, 1), brief.uiState.value.link)
+        assertEquals(LinkState.Online("pc1", lan, 1), alerts.uiState.value.link)
+    }
 }

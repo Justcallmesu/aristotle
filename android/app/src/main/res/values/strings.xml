@@ -147,6 +147,7 @@
     <string name="link_connected_wifi">Connected to %1$s via Wi-Fi</string>
     <string name="link_connected_tailscale">Connected to %1$s via Tailscale</string>
     <string name="link_reconnecting">Reconnecting…</string>
+    <string name="link_reconnecting_to">Reconnecting to %1$s…</string>
     <string name="link_offline_since">PC offline since %1$s</string>
     <string name="link_hermes_down">Hermes isn\'t running on %1$s</string>
     <string name="link_stop">Stop</string>

@@ -253,4 +253,20 @@ class ScreenerViewModelTest {
     }
 
     private fun assertNotNullDraft() = vm.uiState.value.draft.also { assertNotNull(it) }!!
+
+    // MP4 (MP2b review MINOR 2): right after a switch the link may still be another PC's; this PC's screener never calls it.
+    @Test
+    fun `another PC's link is not reachable and shows as connecting`() {
+        vm.homeVisible(true)
+        for (other in listOf(LinkState.Online("pcA", lan, 1), LinkState.HermesDown("pcA", "close 4503", lan))) {
+            link.value = other
+            vm.refresh()
+            assertTrue("$other called ${sent.map { it.path }}", sent.isEmpty())
+            assertFalse("$other", vm.uiState.value.reachable)
+            assertEquals("$other", LinkState.Connecting, vm.uiState.value.link)
+        }
+        link.value = LinkState.Online("pc1", lan, 2)
+        assertEquals(listOf(StocksRequest("GET", "screener")), sent)
+        assertEquals(LinkState.Online("pc1", lan, 2), vm.uiState.value.link)
+    }
 }

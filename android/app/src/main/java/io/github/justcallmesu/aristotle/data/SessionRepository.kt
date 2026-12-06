@@ -66,7 +66,12 @@ private data class ListRequest(val profile: String?, val storedLimit: Int, val n
  * ([SessionFeedEvent.Sessions.historyProblem]). Connecting, reconnecting and their pages are
  * the link's business ([LinkState]). Also the list's actions: new session, rename, the profile roster.
  */
-class SessionRepository(private val link: RelayLink, private val timings: FeedTimings = FeedTimings()) {
+class SessionRepository(
+    private val link: RelayLink,
+    private val timings: FeedTimings = FeedTimings(),
+    /** MP4 (red-team M1, B1): lists only on this PC's socket; null: on any (single-PC callers and tests). */
+    private val pcId: String? = null,
+) {
     private val request = MutableStateFlow(ListRequest(null, SessionFrames.PAGE))
 
     /** Lists [profile] from the first page of history on; the next listing is for it. */
@@ -86,7 +91,7 @@ class SessionRepository(private val link: RelayLink, private val timings: FeedTi
     /** Runs until cancelled. */
     fun feed(): Flow<SessionFeedEvent> = channelFlow {
         link.state
-            .map { (it as? LinkState.Online)?.generation }
+            .map { state -> (state as? LinkState.Online)?.takeIf { pcId == null || it.pcId == pcId }?.generation }
             .distinctUntilChanged()
             .collectLatest { generation -> if (generation != null) Connection(channel).run() }
     }

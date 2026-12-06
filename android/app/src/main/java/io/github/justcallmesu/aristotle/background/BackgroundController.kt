@@ -8,6 +8,7 @@ import io.github.justcallmesu.aristotle.data.AppSettings
 import io.github.justcallmesu.aristotle.data.BackgroundPolicy
 import io.github.justcallmesu.aristotle.data.CredentialState
 import io.github.justcallmesu.aristotle.data.LinkManager
+import io.github.justcallmesu.aristotle.data.StoredPcInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,8 @@ class BackgroundController(
     credentials: StateFlow<CredentialState>,
     settings: AppSettings,
     scope: CoroutineScope,
+    /** The stored PCs (m5): a revoke of the active PC with another one stored switches to it and keeps the service. */
+    stored: StateFlow<List<StoredPcInfo>> = MutableStateFlow(emptyList()),
 ) {
     private val visible = MutableStateFlow(false)
     val appVisible: StateFlow<Boolean> = visible.asStateFlow()
@@ -33,12 +36,15 @@ class BackgroundController(
     private val stoppedByUser = MutableStateFlow(false)
     private var startedActivities = 0
 
-    val keepRunning: StateFlow<Boolean> = combine(credentials, link.state, settings.keepConnected, stoppedByUser) { c, l, keep, stopped ->
-        BackgroundPolicy.keepRunning(c, l, keep, stopped)
+    val keepRunning: StateFlow<Boolean> = combine(credentials, link.state, settings.keepConnected, stoppedByUser, stored) { c, l, keep, stopped, pcs ->
+        BackgroundPolicy.keepRunning(c, l, keep, stopped, BackgroundPolicy.anotherPcStored(c, pcs))
     }.stateIn(
         scope,
         SharingStarted.Eagerly,
-        BackgroundPolicy.keepRunning(credentials.value, link.state.value, settings.keepConnected.value, stoppedByUser.value),
+        BackgroundPolicy.keepRunning(
+            credentials.value, link.state.value, settings.keepConnected.value, stoppedByUser.value,
+            BackgroundPolicy.anotherPcStored(credentials.value, stored.value),
+        ),
     )
 
     fun onActivityStarted() {

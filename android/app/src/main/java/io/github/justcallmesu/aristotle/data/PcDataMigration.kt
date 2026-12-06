@@ -10,7 +10,8 @@ import io.github.justcallmesu.aristotle.data.stocks.StockAlertStore
  *
  * Order: (1) each store moves its legacy keys to the PC active now ([ChatDrafts.migrate], [ConnectionLog.migrate],
  * [StockAlertStore.migrate]); (2) the sweep deletes every per-PC key of a PC that has no `pc.<id>` entry: drafts,
- * `profile.<id>`, `pins.<id>.*` (pins and Home views), alert keys, history lines and `used.<id>`. Legacy keys are never
+ * `profile.<id>`, `pcname.server.<id>`, `pcname.user.<id>`, `homemode.<id>` (MP4), `pins.<id>.*` (pins and Home views),
+ * alert keys, history lines and `used.<id>`. Legacy keys are never
  * swept. The PCs and the active pointer are read from the credentials file's clear-text keys: the Keystore is not
  * opened, so this is cheap enough to run before anything else reads.
  *
@@ -23,6 +24,8 @@ class PcDataMigration(
     private val drafts: ChatDrafts,
     private val history: ConnectionLog,
     private val alerts: StockAlertStore,
+    /** MP4 (Q162): the global Home mode of older builds becomes the active PC's; null: not migrated (tests of MP3). */
+    private val homeModes: HomeModes? = null,
 ) {
     fun run() {
         val keys = credentials.keys()
@@ -32,18 +35,21 @@ class PcDataMigration(
         drafts.migrate(active)
         history.migrate(active)
         alerts.migrate()
+        homeModes?.migrate(active)
 
         drafts.sweep(pcIds)
         history.sweep(pcIds)
         alerts.sweep(pcIds)
-        sweepPrefixed(settings, PROFILE_PREFIX, pcIds)
-        sweepPrefixed(pins, PINS_PREFIX, pcIds)
+        sweepPrefixed(settings, pcIds, PROFILE_PREFIX, PcNames.SERVER_PREFIX, PcNames.USER_PREFIX, HomeModes.PREFIX)
+        sweepPrefixed(pins, pcIds, PINS_PREFIX)
         sweepUsed(keys, pcIds)
     }
 
-    /** `<prefix><pcId>` or `<prefix><pcId>.<anything>`: a pc id holds no `.`. */
-    private fun sweepPrefixed(store: KeyValueStore, prefix: String, pcIds: Set<String>) {
-        val gone = store.keys().filter { it.startsWith(prefix) && it.removePrefix(prefix).substringBefore('.') !in pcIds }
+    /** `<prefix><pcId>` or `<prefix><pcId>.<anything>` for any of [prefixes], in one write: a pc id holds no `.`. */
+    private fun sweepPrefixed(store: KeyValueStore, pcIds: Set<String>, vararg prefixes: String) {
+        val gone = store.keys().filter { key ->
+            prefixes.any { prefix -> key.startsWith(prefix) && key.removePrefix(prefix).substringBefore('.') !in pcIds }
+        }
         if (gone.isNotEmpty()) store.edit(gone.associateWith { null })
     }
 
