@@ -64,3 +64,9 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
 - 2026-12-07 "do all" (user asleep). MP2b 2119b86 (review APPROVE), MP3 84fe6a9 (review CHANGES-REQUIRED MAJOR-1 drafts lost on
   re-pair, PM-verified) -> MP3b b0adce0 (gate GREEN, M23 KILLED; committed without its own review: MP5's review re-checks the
   b0adce0 diff), MP4 8278c94 (review APPROVE, 4 MINOR -> MP5 Part A). MP5 building; MP6 brief written.
+
+## RESUME POINT (2026-12-07 05:45)
+1. All multi-PC tickets DONE and pushed (MP1-MP7 + fix rounds MP1f, MP2f, MP3b, MP6b, MP6c, MPF; last 570a8f3). Final batch review APPROVE.
+2. Nothing is released: 2.4.0 needs the user (U-REL: version, install on little-boy + cachyos-asus-1). Run docs/multi-pc/qa-checklist.md on the phone after install.
+3. Open for the user: U-AE4 (2.3.0 busy-chat check, can be folded into the 2.4.0 QA), U-P (P14, P16, P22 PM readings).
+4. Deferred: MPD9 (after-2.4.0 sweep).
