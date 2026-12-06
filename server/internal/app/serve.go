@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -66,6 +67,7 @@ type server struct {
 	cfg       config.Config
 	stateDir  string
 	version   string
+	pcName    string // short host name for /v1/me and the pair reply, computed once
 	log       *slog.Logger
 	cert      tlscert.Cert
 	codes     *pairing.Codes
@@ -136,12 +138,20 @@ func newServer(cfg config.Config, stateDir, version string, log *slog.Logger, sc
 		Wrap: relay.WrapListener, // the relay sees exactly when a write to a phone waits for it
 	}
 	host, _ := os.Hostname()
+	s.pcName = pcNameOf(host)
 	s.discovery = &discovery.Announcer{Enabled: cfg.Discovery.Enabled, Port: cfg.Port, Fingerprint: cert.Fingerprint,
 		Proto: protover.ProtocolVersion, Hostname: host, Log: log}
 	s.listen.OnChange = s.syncDiscovery
 	ctl.Handlers = s.controlHandlers()
 	ctl.Authorize = s.authorizeControl
 	return s, nil
+}
+
+// pcNameOf is the PC's display name for the phone: the host name up to the first dot (as the mDNS
+// announcement cuts it, discovery.ShortHost), cleaned by httpapi.CleanPCName. "" means no usable name.
+func pcNameOf(host string) string {
+	short, _, _ := strings.Cut(host, ".")
+	return httpapi.CleanPCName(short)
 }
 
 // delegatedUnit names the unit whose cgroup the terminal may split (docs/terminal.md): the installed
@@ -188,7 +198,7 @@ func (s *server) syncDiscovery(eps []listen.Endpoint) {
 
 func (s *server) remoteHandler(kind listen.Kind) http.Handler {
 	deps := httpapi.Deps{Codes: s.codes, Devices: s.devices, Rejects: s.rejects, Relay: s.relay, Terminal: s.terms,
-		Listener: string(kind), Addresses: s.addresses, PCStatus: s.pcstatus.Status, Stocks: s.stocks, AppDir: s.appDir}
+		Listener: string(kind), Addresses: s.addresses, PCStatus: s.pcstatus.Status, Stocks: s.stocks, AppDir: s.appDir, PCName: s.pcName}
 	return httpapi.NewRemoteRouter(s.version, s.log.With("listener", string(kind)), deps)
 }
 

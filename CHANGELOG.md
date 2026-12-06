@@ -8,6 +8,8 @@ file at build time and shows the `Phone:` entries only.
 
 ## [Unreleased]
 
+- Server: `GET /v1/me` and the pairing reply now carry the PC's short host name (`pc.name`), so the phone can show it and spot a known PC behind a new certificate. Older phones ignore it.
+
 ## [2.3.0] - 2026-12-01
 
 ### Added

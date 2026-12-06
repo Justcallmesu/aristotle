@@ -45,6 +45,7 @@ type meResponse struct {
 	Name     string        `json:"name"`
 	Terminal terminalFlags `json:"terminal"`
 	Server   serverInfo    `json:"server"`
+	PC       *pcInfo       `json:"pc,omitempty"`
 }
 
 // serverInfo lets the phone check compatibility (docs/protocol.md §0, §11.2).
@@ -60,10 +61,10 @@ type terminalFlags struct {
 	Granted bool `json:"granted"`
 }
 
-func meHandler(version string, t TerminalServer) http.Handler {
+func meHandler(version, pcName string, t TerminalServer) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		dev, _ := DeviceFrom(r.Context())
-		res := meResponse{DeviceID: dev.ID, Name: dev.Name, Server: serverInfo{Version: version, Protocol: appversion.ProtocolVersion, MinPhoneProtocol: appversion.MinPhoneProtocol}}
+		res := meResponse{DeviceID: dev.ID, Name: dev.Name, Server: serverInfo{Version: version, Protocol: appversion.ProtocolVersion, MinPhoneProtocol: appversion.MinPhoneProtocol}, PC: pcInfoOf(pcName)}
 		if t != nil {
 			res.Terminal.Enabled, res.Terminal.Granted = t.Status(dev.ID)
 		}

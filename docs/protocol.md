@@ -608,8 +608,8 @@ All listeners use the same port (config `port`, default 8760). The server never 
 | Method, path | Auth | Success | Errors |
 |---|---|---|---|
 | `GET /healthz` | none | `200 {"status":"ok","version":"<server semver>","protocol":<N>}` | — |
-| `POST /v1/pair` | none (one-time code in the body) | `201 {"device_id":"dev_<12 hex>","token":"<43 chars>","addresses":[…]}` | `400`, `401`, `500` (below) |
-| `GET /v1/me` | Bearer | `200 {"device_id":"…","name":"…","terminal":{"enabled":<bool>,"granted":<bool>},"server":{"version":"<semver>","protocol":<N>,"min_phone_protocol":<M>}}` (T19a, §14; `server`: §0) | `401` |
+| `POST /v1/pair` | none (one-time code in the body) | `201 {"device_id":"dev_<12 hex>","token":"<43 chars>","addresses":[…],"pc":{"name":"<short host name>"}}` (`pc` optional, below) | `400`, `401`, `500` (below) |
+| `GET /v1/me` | Bearer | `200 {"device_id":"…","name":"…","terminal":{"enabled":<bool>,"granted":<bool>},"server":{"version":"<semver>","protocol":<N>,"min_phone_protocol":<M>},"pc":{"name":"<short host name>"}}` (T19a, §14; `server`: §0; `pc` optional, below) | `401` |
 | `GET /v1/addresses` | Bearer | `200 {"addresses":[…]}` | `401` |
 | `GET /v1/terminal` | Bearer (WebSocket upgrade, §14) | `101` | `401`; `403 {"error":"terminal_disabled"\|"terminal_not_granted"}` before upgrade |
 | `GET /v1/app/update` | Bearer | `200 {"version":"2.1.0","version_code":20100,"sha256":"<64 hex>","size":<bytes>}`; `204` when no APK is installed (§21) | `401` |
@@ -644,6 +644,14 @@ JSON array (`[]` when nothing is bound). One pin covers all of them (§11.3). Th
 pairing and refreshes it with `GET /v1/addresses` after each connect, so a DHCP change or a Tailscale address
 added later reaches it without pairing again. The phone checks each entry itself (HTTPS, an RFC1918 or tailnet IP
 literal whose range matches `kind`) and drops any other.
+
+**`pc`** (optional object in the `POST /v1/pair` 201 reply and in `GET /v1/me`): `{"name":"<short host name>"}`, the PC's
+display name. It is the PC's host name up to the first dot, cleaned: control (Cc), format (Cf: bidi overrides/isolates,
+zero-width), line/paragraph separator (Zl, Zp) characters and invalid UTF-8 removed, spaces trimmed, at most 64 bytes (cut
+on a character boundary); other spaces such as NBSP stay. It may differ from the mDNS instance name (§15), which is cut
+shorter and falls back to "PC". Read once at server start. If nothing is left, `pc` is omitted (never `"name":""`). The phone
+shows the name and, at pairing, compares it with the stored PCs to spot the same name behind a new certificate. Additive
+(§0): no protocol bump; an older phone ignores the key. The pairing QR payload (§11.4) does not carry it.
 
 **Bearer auth.** Every `/v1/*` route except `POST /v1/pair` needs `Authorization: Bearer <token>` (scheme
 case-insensitive). The token is 32 random bytes, base64url without padding (43 chars). The server stores only its

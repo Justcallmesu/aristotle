@@ -46,6 +46,9 @@ type Deps struct {
 	// AppDir holds aristotle.apk + aristotle.json for GET /v1/app/update and /v1/app/apk
 	// (docs/protocol.md §21); empty leaves the routes out.
 	AppDir string
+	// PCName is the short, already cleaned host name for the "pc" object of /v1/me and the pair
+	// reply (CleanPCName); empty leaves "pc" out.
+	PCName string
 }
 
 // Address is one listener URL the phone can use (docs/protocol.md §11.2). Every URL is https://.
@@ -96,7 +99,7 @@ func NewRemoteRouter(version string, log *slog.Logger, d Deps) http.Handler {
 		d.Rejects = NewRejectLog(log)
 	}
 	mux.Handle("POST /v1/pair", pairHandler(d, log, d.Rejects))
-	mux.Handle("GET /v1/me", requireDevice(d.Devices, meHandler(version, d.Terminal)))
+	mux.Handle("GET /v1/me", requireDevice(d.Devices, meHandler(version, d.PCName, d.Terminal)))
 	mux.Handle("GET /v1/addresses", requireDevice(d.Devices, addressesHandler(d)))
 	if d.PCStatus != nil {
 		mux.Handle("GET /v1/pc-status", requireDevice(d.Devices, pcStatusHandler(d.PCStatus)))
