@@ -166,6 +166,78 @@ Trailing: last-activity time, "now" while running. Pinned: pin as leading icon. 
 **Profile chip**: `FilterChip` (small shape) in the top bar with the active profile name only — no status dot. Tap opens
 `ModalBottomSheet` with a radio list of `served_profiles`; selecting re-lists sessions.
 
+**PC chip** (multi-PC, Q161; `PcChip` in `HomeHead`, replaces the old PC line). Placement: under `HomeModeSwitch`, on every Home page
+including Stocks mode and the error pages. Hidden only while searching (search replaces the head). The Chats / Stocks title words
+stay the title (Q92). Head height: 12 top + 36 + 32 + 4 = 84 dp.
+- Layout: `FlowRow(verticalAlignment = Center, horizontalArrangement = spacedBy(8.dp))` with the chip, then the status `Text`
+  (`bodySmall`, `onSurfaceVariant`, 1 line, ellipsis).
+- Chip: `Surface(onClick, shape = shapes.small (12 dp), color = Transparent, border = BorderStroke(1.dp, outline), contentColor = onSurface)`;
+  `Row(Modifier.height(32.dp).padding(start = 10.dp, end = 6.dp), spacedBy(6.dp))` = leading icon 18 dp (`ic_computer`; `ic_cloud_off` while
+  offline), name `labelLarge` (1 line, `TextOverflow.Ellipsis`, `Modifier.weight(1f, fill = false)`), `ic_arrow_drop_down` 18 dp. No fill, so it never
+  competes with the profile mark. Slots: border `outline`, label `onSurface`, icons `onSurfaceVariant`. No red: offline is not an error.
+- Touch area: 48 dp from `minimumInteractiveComponentSize`, not from layout height (§4, Q67).
+- Status text by state: online `via Tailscale` / `via Wi-Fi` (the address is not shown on Home; it stays in the status card tiles, the sheet and
+  Settings); offline `Offline since 09:12` (`sessions_offline_since`, live region polite); connecting `Connecting…` (`pair_connecting`);
+  link not online: the bare address.
+- Offline: the chip keeps the name and swaps the icon. The list stays. "Retry now" is a trailing `TextButton` (min 48 dp, `primary`) in
+  `OfflineNotice` (`onRetry`), not on the chip row.
+- Connecting (after a tap in the sheet): the new PC's name is already in the chip. The list area shows `sessions_connecting`
+  ("Connecting to %1$s…") with the 14 dp spinner and a 4 dp indeterminate `tertiary` line. The old PC's rows are not shown. The profile mark is
+  dimmed to 38 % and the New chat FAB is hidden until online.
+- Error pages (style B, e.g. 4503): the page layout is unchanged (link strip, title, paragraph, retry line, details, one action). The chip in the
+  head is the way to switch; the page gets no extra action.
+- Large text (effective scale 1.15): the `FlowRow` wraps the status text under the chip when the row is full. The name ellipsizes only when the
+  chip alone exceeds the head's width (the profile mark stays fixed).
+- Always shown, with one PC too: the caret and the sheet stay (the sheet holds "Add a PC").
+- Home mode (Chats / Stocks) is remembered per PC, default Chats (Q162). Behaviour only, no visual change.
+- Accessibility: one node, `Role.Button`, name `pc_switch_description` "Switch PC. Current: little-boy, connected" (state word:
+  connected / offline / connecting), `onClickLabel` "Switch PC"; `clearAndSetSemantics`, so the visible name is not read twice. The computer and
+  caret icons have `contentDescription = null`. Long names are read in full.
+- Name rules: display name = the user's rename, else the server name, else the address. Strip Cc/Cf characters (bidi U+202A–202E, U+2066–2069) before
+  storing or showing. Cap at 32 characters, then "…". Two PCs with the same display name show a suffix `· 4F2A` (first 4 hex of the pin
+  fingerprint; 8 if those still collide); TalkBack reads "little-boy, fingerprint 4F2A".
+
+**Switch sheet** (Q149; opened by the PC chip). `ModalBottomSheet`: top shape `extraLarge`, `surfaceContainerLow`, default drag handle.
+- Title `headlineSmall` "Switch PC" (heading).
+- `selectableGroup`, one row per PC: radio (48 dp), name `titleMedium` (1 line, ellipsis), line `bodyMedium` `onSurfaceVariant` (1 line, ellipsis); row
+  min 64 dp, `medium` shape; the active row `surfaceContainerHighest`. Rows are `Role.RadioButton`.
+- Active row line: `192.168.1.42 · via Wi-Fi · connected` (`pc_row_active`; offline: `Offline since 09:12`). Other rows:
+  `address · last used yesterday` (`pc_row_used`). Inactive PCs have no live status: never "last seen" or "offline".
+- A tap on another PC switches at once and closes the sheet (no confirm). A tap on the active row just closes.
+- `outlineVariant` divider, then **Add a PC** (`pc_switch_add`, 56 dp, add icon `onSurfaceVariant`, `titleMedium`), which opens the pair screen. At 8 PCs the
+  row is disabled with the line "Up to 8 PCs" (`pc_max`). The sheet scrolls when the rows do not fit.
+- TalkBack: focus opens on the active row ("little-boy, 100.74.61.96, via Tailscale, connected, selected, radio button, 1 of 3"); closing returns focus to
+  the chip; after a tap, "Connecting to …" is a polite live region, read once.
+
+**Settings › Connection & PCs**: `LargeTopAppBar` like the other Settings pages, title "Connection & PCs". A "PCs" `SubHeader`
+(`settings_pcs_header`), then a `RowGroup` (§3): per PC, name `titleMedium` and line `bodyMedium` `onSurfaceVariant`.
+- The active PC has an "Active" tag (`pc_tag_active`: `labelMedium`, `secondaryContainer` / `onSecondaryContainer`, `extraSmall` shape) and its row is expanded.
+  A tap on another row expands it (chevron `expand_more` ↔ `arrow_drop_up`, `stateDescription` Expanded / Collapsed, `onClickLabel` "Show actions for <name>").
+- Expanded row: `TextButton`s **Rename**, **Pair again**, **Unpair** (Unpair in `error` on `surfaceContainerLow`, 5.3:1 light, so the §1 trap does not apply).
+  Each button's `contentDescription` names its PC ("Rename cachyos-asus-1"). No "Switch" action here: Settings is for add, rename, pair again and unpair.
+- Then a `FilledTonalButton` "Add a PC", then a `bodySmall` line `pc_settings_scope` ("Fingerprint, saved addresses and history below belong to
+  little-boy."), then the existing sections (Saved addresses, Find PC, History, Keep connected) unchanged, acting on the active PC.
+
+**Unpair one PC** (Q152, Q164): `AlertDialog` as the current `UnpairDialog`, title `pc_unpair_title` "Unpair %1$s?" (the PC named in the title and text). Text
+`pc_unpair_text`: this phone forgets only that PC (token, certificate fingerprint, addresses, unsent drafts, settings); other PCs stay paired; the PC
+still knows this phone until revoked there. Then the revoke command in a `SelectionContainer` block (mono 13/18, `surfaceContainerHighest`,
+`aristotle-server devices revoke <id>`). Then one line naming the next PC (`pc_unpair_next`, "Aristotle then switches to %1$s.", next = `lastUsed`
+order, computed before the dialog shows); with the last PC, `pc_unpair_last` "Aristotle then opens the pair screen." Confirm = `OutlinedButton` in
+`error` (4.7:1 light on `surfaceContainerHigh`); Cancel is a text button. Buttons are not auto-focused.
+
+**Replace dialog** (Q160, Q163): `AlertDialog`, title `pc_replace_title` "Replace %1$s?", text `pc_replace_text`, then a two-row mono block
+`On this phone 4F2A 91C0` / `This PC 77D1 03BE` (first 8 hex of each pin). Three actions: **Replace** (`Button`, filled; keeps the PC's settings, so it is not
+destructive), **Add as a separate PC** (`FilledTonalButton`; the two PCs then show the fingerprint suffix), **Cancel** (text). Shown after the pair request
+succeeds, because the name arrives in the pair reply.
+
+**Rename PC**: `AlertDialog` with an `OutlinedTextField` (label "Name", `maxLength` 32, counter "6/32", TalkBack "6 of 32"). Supporting text
+`pc_rename_hint`: "The PC calls itself cachyos-asus-1. Empty uses that name." (the server name stays visible as the hint). Save is disabled while
+the text is unchanged. Stored as the user's rename; the server never overwrites it. Long names: cut at 32, then ellipsis by width.
+
+**Ongoing notification** (Q164): names the PC. "Connected to little-boy via Tailscale" (ID "Tersambung ke little-boy lewat Tailscale");
+"Reconnecting to little-boy…" (ID "Menyambung ulang ke little-boy…"); "Hermes isn't running on little-boy" (ID "Hermes tidak
+berjalan di little-boy") (spec P11).
+
 **Pairing code + fingerprint**: code field mono, two groups of 4, case-insensitive; `401` sets field error "Invalid or
 expired pairing code" + help line (fingerprint stays confirmed); `403` shows an address-field error. Fingerprint card
 (`medium`, `surfaceContainerLow`): 16 groups in a 4 × 4 grid, mono 17/24, `onSurface`; actions "They don't match" (text) and
@@ -204,6 +276,10 @@ filled Answer. Multi-select uses checkboxes. Same withdrawn behaviour.
 - Offline: cloud-off icon, "PC offline since HH:MM", cause line, "Retry now". No spinners anywhere while offline.
 - Reconnecting: `LinearProgressIndicator` (`tertiary`), "Reconnecting… try N, next in S s", cause line. Transcript stays readable.
 - Compatibility (Q63): error-coloured `ic_error` icon (non-text, so the 4.4 trap does not apply), one `onSurface` line, no action; shown while the active PC's server and this app's protocols do not meet.
+- PC removed this phone (Q157, Q164): same `Surface` (`medium`, `surfaceContainerHighest`) under the head, above the status card; error-coloured `ic_error` 20 dp
+  (non-text), title `titleSmall` `onSurface` `pc_banner_title` "%1$s removed this phone", body `bodyMedium` `onSurfaceVariant` `pc_banner_body` "You're now on %1$s.",
+  `TextButton` "Pair again" (re-pairs that PC, keeps its settings; `onClickLabel` "Pair again with <name>") and a 48 dp close `IconButton` "Dismiss". Live region polite,
+  read once. Stays until dismissed or Pair again is tapped. Names the PC that removed the phone, not the active one. One at a time: a second removal replaces the first.
 - What's new card (Q64, `Surface`, `medium`, `surfaceContainerLow`, sessions list top, after an update): title `titleSmall`, text buttons Dismiss / What's new; opening the page from the card or from About dismisses it.
 
 **Error pages** (session-list pages replace the list, top bar stays; chat pages replace the transcript, chat top bar stays): a **link strip**
@@ -212,7 +288,7 @@ tile `errorContainer`, the busy tile `surfaceContainerHighest`, a tile never rea
 16 dp icon and a status word; one accessibility node; above an effective text scale of 1.15 (phone font scale × the app's text size) three stacked rows; the status word sits at the bottom of the tile), then the `headlineSmall` title (heading, the
 only live region), one `bodyLarge` paragraph = cause + the one fix, the retry line (`ic_schedule` icon, text) with a 4 dp `tertiary` determinate bar without an end dot (pages that retry by
 themselves only; once per second, no looping; reduced motion drops the bar), the mono details caption, and the one action as a full-width `Button`
-pinned to the bottom (4505: `FilledTonalButton`). One layout (`ErrorPage`) serves every page. List pages (strip Phone / Server / Hermes; the
+pinned to the bottom (4505: `FilledTonalButton`). One layout (`ErrorPage`) serves every page. On every list page the Home head with the PC chip stays, so the user can switch PC from an error page. List pages (strip Phone / Server / Hermes; the
 address in the body): 4503 `hermes_not_running` "Hermes isn't running", Retry now, a static "tries again every 10 s" line (the link exposes no
 next-attempt time); 4505 `hermes_protocol_unsupported` "Hermes was updated", Check again; changed certificate, Pair again; list failed, Retry.
 Chat pages (strip Phone / Hermes / Chat; the body says "your PC", never its name): busy elsewhere, Retry now with "Trying again in N s" every
@@ -230,7 +306,7 @@ TD1 rated B weak at 48 dp (fist reads as a blob, thin line fades on dark launche
 stroke, fewer interior lines, larger fist, silhouette first) until it reads at 48 dp on the Poco home screen; supply
 adaptive foreground (safe zone 66 dp of 108) + monochrome layer. The user approves on device.
 
-Icons: Material Symbols Outlined, weight 400, 24 dp, everywhere in the UI (launcher/notification icons excepted). (TU2)
+Icons: Material Symbols Outlined, weight 400, 24 dp, everywhere in the UI (launcher/notification icons excepted). (TU2) The PC chip adds one icon, `res/drawable/ic_computer.xml` (`desktop_windows`, weight 400, 24 dp, Apache 2.0, tinted by the composable); fallback: the existing `ic_devices`.
 
 App lock screen (TS2) is the second exception to the no-centred-stack rule: icon, app name, one Unlock button, centred.
 

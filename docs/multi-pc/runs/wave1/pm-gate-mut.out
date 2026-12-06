@@ -1,0 +1,60 @@
+== gate (server + android + scripts)
+PASS server-gofmt (0)
+PASS server-vet (0)
+PASS server-test (0)
+go-tests passed=924 failed=0
+PASS android (0)
+PASS licences (0)
+PASS scripts (0)
+gate exit 0
+== M11 CleanPCName keeps format chars (bidi)
+--- FAIL: TestCleanPCName (0.00s)
+    --- FAIL: TestCleanPCName/bidi_override (0.00s)
+    --- FAIL: TestCleanPCName/zero_width_joiner (0.00s)
+    --- FAIL: TestCleanPCName/all_control (0.00s)
+KILLED: tests failed (exit 1); restored sha256 match
+M11 exit 0
+== M12 empty name still sends pc
+--- FAIL: TestMeOmitsPCWhenNameEmpty (0.00s)
+--- FAIL: TestPairReplyOmitsPCWhenNameEmpty (0.00s)
+KILLED: tests failed (exit 1); restored sha256 match
+M12 exit 0
+== M13 save collision with another pin not refused
+CredentialStorePcListTest > saveRefusesAnIdCollisionWithADifferentFingerprint FAILED
+    java.lang.AssertionError at CredentialStorePcListTest.kt:231
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 30s
+KILLED: tests failed (exit 1); restored sha256 match
+M13 exit 0
+== M14 candidates oldest-used first
+CredentialStorePcListTest > removingTheActivePcMovesToTheMostRecentlyUsedRemaining FAILED
+CredentialStorePcListTest > anEmptyPointerWithEntriesLoadsTheMostRecentlyUsed FAILED
+    java.lang.AssertionError at CredentialStorePcListTest.kt:201
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 31s
+KILLED: tests failed (exit 1); restored sha256 match
+M14 exit 0
+== restore check
+1
+1
+ M CHANGELOG.md
+ M android/app/src/main/java/io/github/justcallmesu/aristotle/data/CredentialCodec.kt
+ M android/app/src/main/java/io/github/justcallmesu/aristotle/data/CredentialStore.kt
+ M android/app/src/test/java/io/github/justcallmesu/aristotle/data/PcRecordsOrderTest.kt
+ M docs/multi-pc/decisions.md
+ M docs/multi-pc/tickets.md
+ M docs/protocol.md
+ M server/internal/app/serve.go
+ M server/internal/httpapi/auth.go
+ M server/internal/httpapi/httpapi.go
+ M server/internal/httpapi/pair.go
+?? android/app/src/main/java/io/github/justcallmesu/aristotle/data/StoredPc.kt
+?? android/app/src/test/java/io/github/justcallmesu/aristotle/data/CredentialStorePcListTest.kt
+?? docs/design/multi-pc/
+?? docs/multi-pc/runs/MP1/
+?? docs/multi-pc/runs/MP2/
+?? docs/multi-pc/runs/MP6-D/
+?? docs/multi-pc/runs/pre-wave1.txt
+?? docs/multi-pc/runs/wave1/
+?? server/internal/httpapi/pcname.go
+?? server/internal/httpapi/pcname_test.go

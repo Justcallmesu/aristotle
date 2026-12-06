@@ -31,7 +31,19 @@ which loses that PC's settings and every draft (`android/app/src/main/java/io/gi
 | Q157 | A PC revoking the phone (or an unreadable pairing) while another PC is stored: switch to another stored PC automatically, with a Home banner ("<PC> removed this phone" + Pair again). With no other PC: pair screen, as today. | User 2026-12-01 (D2, option 1) | MP4: revoke/forget carry the PC id (MP2b) so only THAT PC is removed (red-team B1); banner state on Home. |
 | Q158 | On a switch, the old PC's session and stock notifications are cleared; a leftover tap opens Home and does nothing else. | User 2026-12-01 (D3, option 1) | MP4: clear on every active-PC change; a tap whose PC is not active is ignored (notification intents carry the PC id). |
 | Q159 | PCs stored but none active (after an old app removed one): open the last PC used. | User 2026-12-01 (D4, option 1) | MP2: `lastUsed` per entry; MP4 picks it at start. |
-| Q160 | Home's "Pair again" re-pairs THAT PC and keeps its settings, also when its certificate changed. "Add a PC" with a known PC name but a new certificate asks "Replace <name>?" (yes = re-pair that row, keep settings). | User 2026-12-01 (D5+D6, option 1) | MP5: re-pair by row (pcId), not only by fingerprint; name match prompts. All four forget paths reviewed (red-team M5). |
+| Q160 | Home's "Pair again" re-pairs THAT PC and keeps its settings, also when its certificate changed. "Add a PC" with a known PC name but a new certificate asks "Replace <name>?" (yes = re-pair that row, keep settings). | User 2026-12-01 (D5+D6, option 1) | MP5: re-pair by row (pcId), not only by fingerprint; name match prompts. All four forget paths reviewed (red-team M5). Extended by Q163. |
+| Q161 | Multi-PC look = option A of `docs/design/multi-pc/options.html`: a permanent outlined PC chip (icon, name, caret) under "Chats Stocks" on every Home page incl. error pages; "Retry now" moves into the offline notice; head +~16 dp. Q92 title unchanged. | User 2026-12-06 "just follow your recommendations" (MP6-D Q1) | MP6 builds A; binding values go into `docs/design.md` (MP6-D2). |
+| Q162 | Home mode (Chats/Stocks) is remembered per PC, default Chats (red-team m11). | Same reply (MP6-D Q2) | One settings key per pcId; MP4 forgets it with the PC, MP5 carries it on re-pair. |
+| Q163 | "Add a PC" with a known name but a new certificate offers Replace <name> OR Add as a separate PC (duplicates get the short fingerprint suffix, board 9b). | Same reply (MP6-D Q4) | MP5 + MP6. |
+| Q164 | Board defaults: ongoing notification names the PC ("Connected to little-boy via Tailscale"; Reconnecting / Hermes-down lines too); Settings PC actions behind a tap on the row; caret + sheet shown even with one PC (holds "Add a PC"); Unpair confirm names the PC Aristotle goes to next; a second removal banner replaces the first. | Same reply (MP6-D Q3, Q5-Q8) | MP6; MP4 must pick the next PC before the Unpair dialog shows. |
+
+### PM decisions (technical / copy consistency; the user can change any)
+| Id | Decision | Why |
+|---|---|---|
+| P10 | Indonesian "Pair again" = "Sandingkan lagi" everywhere; MP6 also renames `settings_repair`, `repair_title`, `update_failed_certificate` from "Pasangkan" to the "sandingkan" stem. | The app uses "sandingkan" ~10 times (incl. `conn_pair_again`), "pasangkan" 3 times (MP6-D2 report). One word for one action. |
+| P11 | Notification lines with the PC name: EN "Reconnecting to %1$s…" / "Hermes isn't running on %1$s"; ID "Menyambung ulang ke %1$s…" / "Hermes tidak berjalan di %1$s". | Same stems as the existing `link_reconnecting` / Hermes-down strings; only the name is added. |
+| P12 | "Add as a separate PC" is a `FilledTonalButton` between Replace (filled) and Cancel (text) in the Replace dialog. | Secondary action rank per design.md §5 buttons; MP6-D2 choice, PM accepted. |
+| P13 | The chip's "Connecting…" status uses the existing `pair_connecting` key (VERIFIED `values/strings.xml:17`, `values-in/strings.xml:13`). | Reuse, no new key. |
 
 ## 4. Tickets (option A)
 See `docs/multi-pc/tickets.md`. Add-ons B/C (notifications from other PCs) and the self-revoke are NOT in scope (Q150, Q152).

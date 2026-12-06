@@ -8,14 +8,15 @@ Gate: `GATE_ONLY=android|server bash docs/v1-tickets/gates.sh <run-dir>`.
 |---|---|---|---|---|
 | MP0 | Discovery (read-only, deep) | — | docs | DONE |
 | MP-RT | Red-team of the plan | MP0 | docs | DONE (1 BLOCKER, 8 MAJOR, 12 MINOR; user D1-D6 -> Q156-Q160) |
-| MP1 | Server: optional `pc.name` (short hostname, sanitised: length cap, no control chars) in `/v1/me` and the pair 201 response; protocol §11.2 row; tests. No protocol bump (Q154) | — | server | TODO |
-| MP2 | Android data: `CredentialStore` PC list (clear-text fields, no Keystore), `activate(pcId)`, `remove(pcId)` (entry + pointer in one commit), per-entry wipe, `lastUsed` per entry (Q159); tests incl. kill order + empty pointer with entries | — | android | TODO |
+| MP1 | Server: optional `pc.name` (short hostname, sanitised: length cap, no control chars) in `/v1/me` and the pair 201 response; protocol §11.2 row; tests. No protocol bump (Q154) | — | server | DONE (+MP1f; review APPROVE) |
+| MP2 | Android data: `CredentialStore` PC list (clear-text fields, no Keystore), `activate(pcId)`, `remove(pcId)` (entry + pointer in one commit), per-entry wipe, `lastUsed` per entry (Q159); tests incl. kill order + empty pointer with entries | — | android | DONE (+MP2f; deep review APPROVE) |
 | MP2b | Android: the link says which PC it belongs to (B1): pcId on `LinkState`, connection events, found addresses and `Revoked`; revoke/forget remove THAT pcId only; consumers (stock poll, updater, terminal, ongoing notification) ignore state for a PC that is not active | MP2 | android | TODO (deep) |
 | MP3 | Android data: per-PC drafts (new key prefix, migrated before first read, no overwrite of newer text), connection history (pcId written on disk once), stock alert cursor/seen per PC; migrations idempotent and re-run each start (M6); orphan cleanup for removed PCs; tests (migration twice, kill mid-migration, rollback reads) | MP2b | android | TODO |
 | MP4 | Android: switch / forget per PC. Separate "switched to" from "forget" (M2); on every active-PC change clear notifications + router + stock tray (Q158) and mark the new PC's alert backlog seen (Q156, M3); watcher keyed by PC + generation + profile (M1); LAN finds tagged by PC, searches cancelled on switch, one search after a switch (M4); all four forget paths (revoke, unreadable, Home Pair again, Keystore page) per Q157/Q160 with Home banner (M5); last-used PC at start (Q159); `ServerVersions.clear(pcId)`; notification taps for a non-active PC open Home; race tests (M1, M2, M4) | MP2b, MP3 | android | TODO (deep) |
 | MP5 | Android: "Add a PC" (pair while paired); same fingerprint = re-pair that row; same name + new cert asks "Replace <name>?" (Q160); carry profile/pins/drafts/views/history to the new pcId: copy, then save, then delete; cancel deletes the copies (M7) | MP4 | android | TODO |
-| MP6-D | Design pass: where the PC name sits on Home in every state (Chats/Stocks mode, status card, offline), the switch sheet, the Settings PC list, the banner (M8). Options board for the user | — | design | TODO |
-| MP6 | Android UI per MP6-D: Home PC chip + switch sheet (Q149), Settings PC list (active badge, add, pair again, unpair one, rename stored apart from the server name), PC name from `/v1/me` with address fallback (Q154), ongoing notification names the PC (M8), EN/ID | MP6-D, MP4, MP5, MP1 | android | TODO |
+| MP6-D | Design pass: where the PC name sits on Home in every state (Chats/Stocks mode, status card, offline), the switch sheet, the Settings PC list, the banner (M8). Options board for the user | — | design | DONE — user picked A + defaults (Q161-Q164) |
+| MP6-D2 | Consolidate option A + defaults into binding `docs/design.md` §5 | MP6-D | docs | DONE (PM-confirm items decided as spec P10-P13; commits with MP1/MP2) |
+| MP6 | Android UI per MP6-D: Home PC chip + switch sheet (Q149), Settings PC list (active badge, add, pair again, unpair one, rename stored apart from the server name), PC name from `/v1/me` with address fallback (Q154), ongoing notification names the PC (M8), EN/ID | MP6-D2, MP4, MP5, MP1 | android | TODO |
 | MP7 | Docs: Q25/Q60 amendments, CHANGELOG/What's new, release notes (rollback note), phone QA checklist (switch, unpair one, revoke with 2 PCs, fingerprints differ) | MP6 | docs | TODO |
 
 Order: MP1, MP2 and MP6-D in parallel -> MP2b -> MP3 -> MP4 -> MP5 -> MP6 -> MP7.
@@ -25,3 +26,26 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
 - 2026-12-01 Board opened (Q148). MP0 done. Decisions Q149-Q155.
 - 2026-12-01 MP-RT done; B1 PM-verified (`AppContainer.kt:301`, `:362-375`; `CredentialStore.kt:97-100`); decisions Q156-Q160;
   MP2b and MP6-D added; MP3/MP4/MP5 acceptance from M1-M8. Waiting for the user's go to build.
+- 2026-12-01 User "sure" = go for MP1, MP2, MP6-D in parallel. Briefs in `runs/MP1|MP2|MP6-D/build-brief.md`; tree snapshot
+  `runs/pre-wave1.txt`. PM technical calls in the briefs: MP1 names the pair 201 reply too (red-team m1); MP2 stores last-used as
+  a separate `used.<pcId>` key so an older app's codec never meets an unknown field; empty-pointer pick lives in MP2's `load()`.
+- MP1 built (std): `pc.name` in `/v1/me` + pair 201, `CleanPCName`; old-phone decoders ignore unknown keys
+  (`ServerClient.kt:188`, `:196`; `RpcFrames.kt:18-19`, builder cites). MP2 built (std): `pcs`, `activate`, `remove`, `used.`
+  keys, collision refusal; builder STOPPED on 3 `PcRecordsOrderTest` literals (exact key set of the one commit). PM call: add
+  the `used.` keys to those literals (same single commit, kill-safe; a second commit would break TS1b) — PM edited
+  `PcRecordsOrderTest.kt:69,76,77,95`. MP6-D board built (A recommended).
+- PM gate wave1 (both sides) GREEN: go 924/0, android PASS, scripts PASS. Mutants M11-M14 KILLED (named tests), restored.
+  Reviews dispatched: MP1 std, MP2 deep. Design picks put to the user timed out (away 60 min): OPEN, not assumed.
+- 2026-12-06 User picks Q161-Q164 (recommended). MP6-D2 done; PM P10-P13. Reviews: MP1 APPROVE (3 MINOR, 2 NIT), MP2 APPROVE
+  (6 MINOR, 3 NIT). PM verified MP2 MINOR-1 (`CredentialStore.kt:105-108`: collision check skipped whenever `replacing` is set).
+  Own-file minors -> MP1f (Zl/Zp, `pcNameOf` test, protocol wording) and MP2f (MINOR-1, -4, -6) dispatched in parallel;
+  the rest go to later briefs (deferred table). Commit after both fixes gate + mutants.
+
+## Deferred review findings
+| Id | Finding | Target | Status |
+|---|---|---|---|
+| MPD1 | MP2 MINOR-2: `save` returns false for both a refused collision and a cancel; the pair form stays busy with no message (`PairViewModel.kt:270-281`). Needs a result type. | MP5 | TODO |
+| MPD2 | MP2 MINOR-3: `load()` returns Boolean; nothing exposes the active pcId or which PC was removed/switched to (Q157 banner, Keystore page, MP6 active badge). Also NIT-2: don't leave a "pair again" notice set after a fallback switch. | MP4 | TODO |
+| MPD3 | MP2 MINOR-5: `used.<id>` keys orphaned by v2.3.0 Unpair/re-pair/D28 wipe after a rollback. | MP3 orphan sweep | TODO |
+| MPD4 | MP1 MINOR: `pc.name` may differ from the mDNS instance name (cut ~36 runes, "PC" fallback); MP5 must not compare them literally. | MP5 | TODO |
+- 2026-12-06 MP1f + MP2f built; PM final-tree gate + M15/M16 then commit (script runs/wave1/pm-gate-commit-multipc-wave1b.sh). Next: MP2b, waiting for the user go.
