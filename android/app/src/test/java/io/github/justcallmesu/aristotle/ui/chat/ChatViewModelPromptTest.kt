@@ -82,7 +82,7 @@ class ChatViewModelPromptTest {
 
     /** The sheet came up at 0; the user has looked at it for a second before the test taps. */
     private fun viewModel(link: FakeLink) =
-        ChatViewModel(session, link, ResumedSessions(), background = Dispatchers.Unconfined, scope = scope, clock = { now }).also { now = 1_000 }
+        ChatViewModel(session, "dev_aaaaaaaaaaaa", link, ResumedSessions(), background = Dispatchers.Unconfined, scope = scope, clock = { now }).also { now = 1_000 }
 
     private fun looked() {
         now += PromptSheetLogic.ARM_MS

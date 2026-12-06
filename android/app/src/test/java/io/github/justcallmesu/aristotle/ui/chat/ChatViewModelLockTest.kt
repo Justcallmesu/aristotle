@@ -75,7 +75,7 @@ class ChatViewModelLockTest {
     private var now = 0L
 
     private fun viewModel(link: FakeLink, auth: FreshAuth) =
-        ChatViewModel("s1", link, ResumedSessions(), background = Dispatchers.Unconfined, scope = scope, clock = { now }, freshAuth = auth)
+        ChatViewModel("s1", "dev_aaaaaaaaaaaa", link, ResumedSessions(), background = Dispatchers.Unconfined, scope = scope, clock = { now }, freshAuth = auth)
             .also { now = 1_000 }
 
     private fun ChatViewModel.toAlwaysConfirmation() {

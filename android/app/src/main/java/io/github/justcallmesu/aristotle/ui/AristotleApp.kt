@@ -507,7 +507,7 @@ private fun PairedPages(
             PairedPage.Chat -> {
                 val id = chatId
                 if (id != null) {
-                    ChatRoute(container, chatRoutes, ChatTarget(id, chatTitle, chatProfile, focusComposer), onBack = { page = page.back })
+                    ChatRoute(container, chatRoutes, pc.pcId, ChatTarget(id, chatTitle, chatProfile, focusComposer), onBack = { page = page.back })
                 } else {
                     LaunchedEffect(Unit) { page = PairedPage.Sessions }
                 }
@@ -645,6 +645,7 @@ private fun settingsViewModel(container: AppContainer): SettingsViewModel = view
         search = container.pcSearch,
         history = container.connectionLog,
         deleteAddress = container::deleteAddress,
+        activePc = container.activePcId,
     )
 }
 
@@ -656,7 +657,7 @@ private data class ChatTarget(val sessionId: String, val title: String?, val pro
  * leaving it clears its ViewModel, which ends its subscription work. A rotation keeps both.
  */
 @Composable
-private fun ChatRoute(container: AppContainer, chatRoutes: RouteStores, target: ChatTarget, onBack: () -> Unit) {
+private fun ChatRoute(container: AppContainer, chatRoutes: RouteStores, pcId: String, target: ChatTarget, onBack: () -> Unit) {
     val sessionId = target.sessionId
     val activity = LocalActivity.current
     DisposableEffect(sessionId) {
@@ -671,6 +672,7 @@ private fun ChatRoute(container: AppContainer, chatRoutes: RouteStores, target: 
         val chatViewModel = viewModel {
             ChatViewModel(
                 sessionId,
+                pcId,
                 container.link,
                 container.resumedSessions,
                 container.drafts,

@@ -67,7 +67,7 @@ class StockAlertsViewModel(
             store.feed.collect { feed ->
                 state.update { it.copy(feed = feed) }
                 // On the page, what arrives is seen at once.
-                if (pageVisible.value && feed.unseen > 0) store.markSeen()
+                if (pageVisible.value && feed.unseen > 0) store.markSeen(pc.pcId)
             }
         }
         work.launch { shownAndReachable(pageVisible).collect { on -> if (on) loadList() } }
@@ -79,7 +79,7 @@ class StockAlertsViewModel(
     /** The alerts page is on screen: everything listed counts as seen; the newest 50 are read from the PC. */
     fun pageVisible(visible: Boolean) {
         pageVisible.value = visible
-        if (visible) store.markSeen()
+        if (visible) store.markSeen(pc.pcId)
     }
 
     fun settingsVisible(visible: Boolean) {
@@ -106,8 +106,8 @@ class StockAlertsViewModel(
     private suspend fun loadList() {
         when (val result = api()?.alerts(after = null) ?: return) {
             is StocksResult.Ok -> {
-                store.list(result.value)
-                store.markSeen()
+                store.list(pc.pcId, result.value)
+                store.markSeen(pc.pcId)
                 state.update { it.copy(listProblem = null) }
             }
             is StocksResult.Failed -> state.update { it.copy(listProblem = result.error) }

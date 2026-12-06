@@ -72,7 +72,7 @@ class RepairTest {
         selection.follow(old.pcId)
         selection.select("work")
         pins.set(old.pcId, null, "s1", pinned = true)
-        drafts.put("s1", "half a thought")
+        drafts.put(old.pcId, "s1", "half a thought")
     }
 
     private fun repair(): PairViewModel {
@@ -137,7 +137,7 @@ class RepairTest {
         assertNotNull(storage.get("pc.dev_new000000000"))
         assertNull(settingsStore.get("profile.${old.pcId}"))
         assertEquals(emptySet<String>(), pins.of(old.pcId, null))
-        assertEquals("half a thought", drafts.get("s1"))
+        assertEquals("half a thought", drafts.get(old.pcId, "s1"))
     }
 
     @Test

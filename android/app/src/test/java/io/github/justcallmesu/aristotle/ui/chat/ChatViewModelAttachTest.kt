@@ -127,7 +127,7 @@ class ChatViewModelAttachTest {
     private val source = FakeSource()
 
     private fun viewModel(link: FakeLink, from: AttachmentSource = source) =
-        ChatViewModel(session, link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, newId = { "id-${++ids}" }, attachments = from)
+        ChatViewModel(session, "dev_aaaaaaaaaaaa", link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, newId = { "id-${++ids}" }, attachments = from)
             .also { now = 1_000 }
 
     private fun looked() {

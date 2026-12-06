@@ -43,9 +43,9 @@ class ConnectionLogTest {
         log.record(ConnectionEvent.Offline("pc", OfflineReason.HermesNotRunning))
         log.awaitSize(3)
         val expected = listOf(
-            LogEntry(10 * DAY + 2_000, LogKind.Offline, reason = OfflineReason.HermesNotRunning),
-            LogEntry(10 * DAY + 1_000, LogKind.Switched, "100.74.61.96:8760", Network.Tailscale, from = "192.168.1.61:8760"),
-            LogEntry(10 * DAY, LogKind.Connected, "192.168.1.61:8760", Network.Lan),
+            LogEntry(10 * DAY + 2_000, LogKind.Offline, reason = OfflineReason.HermesNotRunning, pc = "pc"),
+            LogEntry(10 * DAY + 1_000, LogKind.Switched, "100.74.61.96:8760", Network.Tailscale, from = "192.168.1.61:8760", pc = "pc"),
+            LogEntry(10 * DAY, LogKind.Connected, "192.168.1.61:8760", Network.Lan, pc = "pc"),
         )
         assertEquals(expected, log.entries.value)
         val restarted = log()
@@ -73,7 +73,7 @@ class ConnectionLogTest {
         val log = ConnectionLog(storage, scope, clock = { now }, io = Dispatchers.Default, paired = { paired.get() }).also { it.start() }
         log.record(ConnectionEvent.Connected("pc", lan))
         log.awaitSize(1)
-        runBlocking { log.clear() }
+        runBlocking { log.clear("pc") }
         paired.set(false) // Unpair wiped the pairing; a late event of the old one arrives
         log.record(ConnectionEvent.Offline("pc", OfflineReason.Revoked))
         runBlocking { delay(200) }
@@ -86,7 +86,7 @@ class ConnectionLogTest {
         val log = log()
         repeat(ConnectionLog.MAX_ENTRIES + 5) { i ->
             now = 10 * DAY + i
-            log.record(ConnectionEvent.Found(lan, auto = i % 2 == 0))
+            log.record(ConnectionEvent.Found("pc", lan, auto = i % 2 == 0))
             // One at a time: a full queue drops its oldest event by design, which is not what this test is about.
             runBlocking { withTimeout(5_000) { while (log.entries.value.firstOrNull()?.at != now) delay(1) } }
         }
@@ -94,7 +94,7 @@ class ConnectionLogTest {
         assertEquals(now, log.entries.value.first().at)
 
         now += 7 * DAY - 100 // the oldest lines are older than 7 days now
-        log.record(ConnectionEvent.NotFound)
+        log.record(ConnectionEvent.NotFound("pc"))
         runBlocking { withTimeout(5_000) { while (log.entries.value.first().kind != LogKind.NotFound) delay(5) } }
         assertTrue(log.entries.value.all { now - it.at < 7 * DAY })
         assertTrue(log.entries.value.size < ConnectionLog.MAX_ENTRIES)
@@ -108,14 +108,14 @@ class ConnectionLogTest {
     @Test
     fun clearEmptiesTheFileAndDropsWhatWasQueued() = runBlocking {
         val log = log()
-        log.record(ConnectionEvent.CantScan)
+        log.record(ConnectionEvent.CantScan("pc"))
         log.awaitSize(1)
-        log.record(ConnectionEvent.Deleted(lan)) // queued before the clear: must not come back after it
-        log.clear()
+        log.record(ConnectionEvent.Deleted("pc", lan)) // queued before the clear: must not come back after it
+        log.clear("pc")
         delay(200)
         assertTrue(log.entries.value.isEmpty())
         assertFalse(storage.map.values.any { it.isNotBlank() })
-        log.record(ConnectionEvent.Saved(lan, AddressSource.FoundOnWifi))
+        log.record(ConnectionEvent.Saved("pc", lan, AddressSource.FoundOnWifi))
         log.awaitSize(1)
         assertEquals(LogKind.Saved, log.entries.value.single().kind)
         assertEquals(AddressSource.FoundOnWifi, log.entries.value.single().source)
@@ -141,7 +141,7 @@ class ConnectionLogTest {
     fun nothingSecretCanBeStored() {
         // Only addresses, kinds and enums: the event types hold no token, fingerprint, session id or text.
         val line = LogEntry.of(ConnectionEvent.Offline("pc", OfflineReason.Revoked), 1)
-        assertEquals(LogEntry(1, LogKind.Offline, reason = OfflineReason.Revoked), line)
+        assertEquals(LogEntry(1, LogKind.Offline, reason = OfflineReason.Revoked, pc = "pc"), line)
     }
 
     private companion object {

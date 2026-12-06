@@ -86,7 +86,7 @@ class ChatViewModelBusyRetryTest {
         resumed: ResumedSessions = ResumedSessions(),
         sleep: (suspend (Long) -> Unit)? = null,
     ) = ChatViewModel(
-        session, link, resumed, ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, busyRetryMs = busyRetryMs,
+        session, "dev_aaaaaaaaaaaa", link, resumed, ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, busyRetryMs = busyRetryMs,
         busySleep = sleep ?: { delay(it) },
     )
 

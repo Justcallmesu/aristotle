@@ -81,7 +81,7 @@ class ChatViewModelControlsTest {
     private var ids = 0
 
     private fun viewModel(link: FakeLink) =
-        ChatViewModel(session, link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, newId = { "id-${++ids}" })
+        ChatViewModel(session, "dev_aaaaaaaaaaaa", link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, newId = { "id-${++ids}" })
             .also { now = 1_000 }
 
     private fun FakeLink.withOptions() = apply { answers["model.options"] = { HermesJson.parseToJsonElement(options) } }

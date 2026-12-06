@@ -717,14 +717,14 @@ class PcFinderTest {
         val at = ServerEndpoint("192.168.1.80", 8760, Network.Lan)
         val announced = finder({ flowOf(FoundService(listOf("192.168.1.80"), 8760, good)) }, pcAt = setOf("192.168.1.80"))
         announced.discover(pc, route)
-        assertEquals(listOf<ConnectionEvent>(ConnectionEvent.Found(at, auto = true)), recorded.toList())
+        assertEquals(listOf<ConnectionEvent>(ConnectionEvent.Found(pc.pcId, at, auto = true)), recorded.toList())
         recorded.clear()
         finder().discover(pc, route)
         assertTrue("nothing found by itself: no line", recorded.isEmpty())
         announced.findOnWifi(pc, bound(home))
         finder().findOnWifi(pc, { WifiAccess.Unavailable })
         finder().findOnWifi(pc, bound(home))
-        val expected = listOf(ConnectionEvent.Found(at, auto = false), ConnectionEvent.CantScan, ConnectionEvent.NotFound)
+        val expected = listOf(ConnectionEvent.Found(pc.pcId, at, auto = false), ConnectionEvent.CantScan(pc.pcId), ConnectionEvent.NotFound(pc.pcId))
         assertEquals(expected, recorded.toList())
     }
 

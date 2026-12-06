@@ -1,0 +1,45 @@
+package io.github.justcallmesu.aristotle.data
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * MP3, scratch test in the v2.3.0 tree (the real v2.3.0 ConnectionLog): lines written by the MP3 build (with `pc`) and a
+ * line with a field v2.3.0 has never heard of must be read or skipped, never crash, and leave the other lines intact.
+ */
+class V230DecodesMp3LinesTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // Byte for byte what the MP3 build writes (pinned by ConnectionLogPerPcTest.theLineThisBuildWritesIsTheOneTheV230DecoderIsGiven).
+    private val mp3Line = """{"at":1000,"kind":"Connected","address":"192.168.1.61:8760","network":"Lan","pc":"dev_aaaaaaaaaaaa"}"""
+    private val mp3Other = """{"at":900,"kind":"NotFound","pc":"dev_bbbbbbbbbbbb"}"""
+    private val oldLine = """{"at":800,"kind":"CantScan"}"""
+    private val futureLine = """{"at":700,"kind":"Saved","pc":"dev_aaaaaaaaaaaa","somethingNew":{"x":1}}"""
+    private val garbage = "{not json"
+
+    @Test
+    fun linesWithPcAreReadAndTheOthersStayIntact() {
+        val storage = MemoryStore()
+        storage.map["entries"] = listOf(mp3Line, garbage, mp3Other, oldLine, futureLine).joinToString("\n")
+        val log = ConnectionLog(storage, scope, clock = { 2_000 }, io = Dispatchers.Default).also { it.start() }
+        runBlocking { withTimeout(5_000) { while (log.entries.value.size != 4) delay(5) } }
+        // The garbage line is skipped; the four others are read in newest-first order, `pc` ignored.
+        assertEquals(listOf(LogKind.Connected, LogKind.NotFound, LogKind.CantScan, LogKind.Saved), log.entries.value.map { it.kind })
+        assertEquals("192.168.1.61:8760", log.entries.value.first().address)
+        // v2.3.0 then writes a line of its own: the four read lines are written back with it, nothing lost but the unknown fields.
+        log.record(ConnectionEvent.Offline(OfflineReason.ConnectionLost))
+        runBlocking { withTimeout(5_000) { while (log.entries.value.size != 5) delay(5) } }
+        val stored = storage.map["entries"]!!.lines()
+        assertEquals(5, stored.size)
+        assertTrue(stored.none { it.contains("pc") && it.contains("dev_") }) // v2.3.0 writes no pc: MP3's next start stamps it again
+        scope.cancel()
+    }
+}

@@ -42,8 +42,8 @@ class PcRecordsTest {
         pins.set(pc.pcId, null, "s1", pinned = true)
         pins.set(pc.pcId, "work", "s2", pinned = true)
         pins.set("dev_other", null, "s9", pinned = true)
-        drafts.put("s1", "half a thought")
-        drafts.put("s2", "another")
+        drafts.put(pc.pcId, "s1", "half a thought")
+        drafts.put(pc.pcId, "s2", "another")
         settings.setTheme(ThemeChoice.Dark)
         settings.setKeepConnected(false)
 

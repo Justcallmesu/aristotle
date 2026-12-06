@@ -470,7 +470,7 @@ class PcFinder(
             null // discovery failed to start or broke off: nothing found
         }
         log("lan discovery: discovered=$discovered verified=${if (found != null) 1 else 0} rejected=$rejected")
-        if (found != null && auto) events.record(ConnectionEvent.Found(found, auto = true))
+        if (found != null && auto) events.record(ConnectionEvent.Found(pc.pcId, found, auto = true))
         found?.let { onFound(pc.pcId, it) }
         return found
     }
@@ -484,9 +484,9 @@ class PcFinder(
         searchOnWifi(pc, routes, onPhase).also { result ->
             events.record(
                 when (result) {
-                    is FindState.Found -> ConnectionEvent.Found(result.endpoint, auto = false)
-                    FindState.NotFound -> ConnectionEvent.NotFound
-                    FindState.CantScan -> ConnectionEvent.CantScan
+                    is FindState.Found -> ConnectionEvent.Found(pc.pcId, result.endpoint, auto = false)
+                    FindState.NotFound -> ConnectionEvent.NotFound(pc.pcId)
+                    FindState.CantScan -> ConnectionEvent.CantScan(pc.pcId)
                 },
             )
         }

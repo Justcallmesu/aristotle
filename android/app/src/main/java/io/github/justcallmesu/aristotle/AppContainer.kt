@@ -48,6 +48,7 @@ import io.github.justcallmesu.aristotle.data.PcFinder
 import io.github.justcallmesu.aristotle.data.PcSearch
 import io.github.justcallmesu.aristotle.data.TcpPortProbe
 import io.github.justcallmesu.aristotle.data.LinkState
+import io.github.justcallmesu.aristotle.data.PcDataMigration
 import io.github.justcallmesu.aristotle.data.PcForget
 import io.github.justcallmesu.aristotle.data.PcRecords
 import io.github.justcallmesu.aristotle.data.ProfileSelection
@@ -122,22 +123,31 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     /** Process-lifetime work (credential reads and wipes); the store moves it off the main thread. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    // The files the start step ([PcDataMigration]) reads and rewrites before anything else does.
+    private val credentialsPrefs = SharedPreferencesStore(context.getSharedPreferences(CREDENTIALS_FILE, Context.MODE_PRIVATE))
+    private val historyPrefs = SharedPreferencesStore(context.getSharedPreferences(HISTORY_FILE, Context.MODE_PRIVATE))
+
     /**
      * The connection history (Q73): its own app-private file, kept from backups like the credentials (allowBackup off,
      * every domain excluded in the backup rules). Written in the background, on its own queue.
      */
     val connectionLog = ConnectionLog(
-        SharedPreferencesStore(context.getSharedPreferences(HISTORY_FILE, Context.MODE_PRIVATE)),
+        historyPrefs,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         // After Unpair nothing is written: a late event of the old pairing must not start a new history.
         paired = { credentials.state.value is CredentialState.Paired },
     )
 
     val credentials: CredentialStore = CredentialStore(
-        SharedPreferencesStore(context.getSharedPreferences(CREDENTIALS_FILE, Context.MODE_PRIVATE)),
+        credentialsPrefs,
         CredentialCodec(AesGcmTokenCipher(encryptKey = KeystoreTokenKey::getOrCreate, decryptKey = KeystoreTokenKey::existing)),
         events = connectionLog,
     )
+
+    /** The id of the active PC (null: none, or its token cannot be opened right now): the history and Settings follow it. */
+    val activePcId: StateFlow<String?> = credentials.state
+        .map { (it as? CredentialState.Paired)?.credentials?.pcId }
+        .stateIn(scope, SharingStarted.Eagerly, null)
     val httpClients = HttpClients()
     val certificateProbe = CertificateProbe()
 
@@ -235,15 +245,15 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
      * What this phone keeps per PC, ended together by Unpair and a finished re-pair (TS1). Unpair also empties the
      * debug log and any crash report (Q80b, TL2).
      */
-    val records = PcRecords(credentials, profileSelection, pins, drafts, clearHistory = {
-        connectionLog.clear()
+    val records = PcRecords(credentials, profileSelection, pins, drafts, clearHistory = { pcId ->
+        connectionLog.clear(pcId)
         withContext(Dispatchers.IO) { diagnostics.clear() }
     })
     val background = BackgroundController(context, link, credentials.state, settings, scope)
 
     /** What a forgotten PC leaves behind on disk: its entry, the history and debug log, the server versions (B1). */
-    private val forgetting = PcForget(credentials, clearLogs = {
-        connectionLog.clear()
+    private val forgetting = PcForget(credentials, clearLogs = { pcId ->
+        pcId?.let { connectionLog.clear(it) }
         withContext(Dispatchers.IO) { diagnostics.clear() }
     })
 
@@ -298,6 +308,10 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     val pairEpoch: StateFlow<Int> = epoch.asStateFlow()
 
     init {
+        // First, before anything reads drafts, history or alerts: those readers start below or are built from this container
+        // later (screens), and the link, the finder and the alert watcher only start after this line. Credentials are read
+        // as clear-text keys, so no Keystore call and no wait for [reloadCredentials].
+        PcDataMigration(credentialsPrefs, ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)), pinsStore, drafts, connectionLog, stockAlerts).run()
         connectionLog.start()
         reloadCredentials()
         scope.launch(Dispatchers.Default) { quotes.load() }
@@ -366,24 +380,25 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     }
 
     /** Forgets the active PC and returns to pairing, optionally telling the user why. */
-    fun forgetPc(reason: PairNotice?) = forget(reason) { forgetting.active() }
+    fun forgetPc(reason: PairNotice?) = forget(reason, activePcId.value) { forgetting.active() }
 
     /**
      * [pcId] revoked this phone: that PC's entry goes, never the one active by then (B1). With no other PC stored this
      * is the pair screen with the Revoked notice, as before; with another one the store moves to it (MP4 adds its banner).
      */
-    private fun forgetRevoked(pcId: String) = forget(PairNotice.Revoked) { forgetting.revoked(pcId) }
+    private fun forgetRevoked(pcId: String) = forget(PairNotice.Revoked, pcId) { forgetting.revoked(pcId) }
 
-    private fun forget(reason: PairNotice?, removeEntry: suspend () -> Unit) {
+    /** [pcId]: the PC that goes, null when it is not known (then every PC's alert state goes, as before MP3). */
+    private fun forget(reason: PairNotice?, pcId: String?, removeEntry: suspend () -> Unit) {
         notice.value = reason
         epoch.value += 1
         clearAlerts()
-        clearStockState()
+        clearStockState(pcId)
         scope.launch {
             // A pairing that ended (Revoked, lost key) leaves no log of it behind, like Unpair ([PcForget]).
             removeEntry()
             clearAlerts()
-            clearStockState()
+            clearStockState(pcId)
         }
     }
 
@@ -395,11 +410,11 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         notice.value = null
         epoch.value += 1
         clearAlerts()
-        clearStockState()
+        clearStockState(pcId)
         scope.launch {
             records.unpair(pcId)
             clearAlerts()
-            clearStockState()
+            clearStockState(pcId)
         }
     }
 
@@ -422,8 +437,8 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
      * The old PC's stock alerts (cursor, list, tray) and a pending notification tap go. Run again once the pairing is
      * gone: a long-poll answer that landed in between would write the old PC's cursor and feed back (TBA2 MINOR-3).
      */
-    private fun clearStockState() {
-        stockAlerts.clear()
+    private fun clearStockState(pcId: String?) {
+        if (pcId != null) stockAlerts.clear(pcId) else stockAlerts.clearAll()
         stockOpen.value = null
     }
 

@@ -156,35 +156,41 @@ object AlertPolicy {
 data class AlertTarget(val pc: PcCredentials, val endpoint: ServerEndpoint)
 
 /**
- * The phone's alert state for the active PC: the long-poll cursor (`after`, persisted so a restart neither floods nor
- * loses alerts), the alerts read, and the last look. Kept per PC: another PC's cursor is never used; Unpair clears it.
- * Thread-safe: the watcher writes from its coroutine, the screens read [feed] and mark it seen.
+ * The phone's alert state per PC (MP3): each PC's long-poll cursor (`after`, persisted so a restart neither floods nor
+ * loses alerts) and last look (`seen`) live under `alerts_after.<pcId>` and `alerts_seen.<pcId>`; another PC's cursor is
+ * never used. [feed] (the alerts read and the last look) is the active PC's: it is reset when a PC other than the
+ * one it holds takes an answer or lists. Thread-safe: the watcher writes from its coroutine, the screens read [feed] and
+ * mark it seen.
  */
 class StockAlertStore(private val store: KeyValueStore) {
-    private val state = MutableStateFlow(AlertFeed(seenSeq = store.get(SEEN)?.toLongOrNull()))
+    private val state = MutableStateFlow(AlertFeed())
     val feed: StateFlow<AlertFeed> = state.asStateFlow()
 
+    /** The PC [feed] holds; null before the first answer. */
+    private var feedPc: String? = null
+
     /**
-     * Bumped by [clear]. The watcher reads it before each poll and hands it back to [take], so an answer that was on its
-     * way while the user unpaired is dropped instead of writing the old PC's cursor and alerts back.
+     * Bumped by [clear] and [clearAll]. The watcher reads it before each poll and hands it back to [take], so an answer that
+     * was on its way while the user unpaired is dropped instead of writing the old PC's cursor and alerts back.
      */
     val generation: Long @Synchronized get() = epoch
 
     /** The cursor for [pcId]; null before the first read of that PC. */
     @Synchronized
-    fun cursor(pcId: String): Long? = if (store.get(PC) == pcId) store.get(CURSOR)?.toLongOrNull() else null
+    fun cursor(pcId: String): Long? = store.get(afterKey(pcId))?.toLongOrNull()
 
     /**
      * Takes one answer for [pcId] read with [after]: the list gets the items, the cursor moves to the answer's seq, and the
      * alerts to notify come back ([AlertFeeds.toNotify]). The first read of a PC (or a reset) also marks everything seen.
-     * An answer read under an older [generation] (a [clear] came in between) is dropped: nothing written, nothing returned.
+     * An answer read under an older [generation] (a clear came in between) is dropped: nothing written, nothing returned.
+     * Only [pcId]'s keys are written.
      */
     @Synchronized
     fun take(pcId: String, after: Long?, body: AlertsBody, nowMillis: Long, generation: Long): List<StockAlert> {
         if (generation != epoch) return emptyList()
         val first = after == null || body.reset
-        if (store.get(PC) != pcId) state.value = AlertFeed()
-        store.edit(mapOf(PC to pcId, CURSOR to body.seq.toString()) + if (first) mapOf(SEEN to body.seq.toString()) else emptyMap())
+        bind(pcId)
+        store.edit(mapOf(afterKey(pcId) to body.seq.toString()) + if (first) mapOf(seenKey(pcId) to body.seq.toString()) else emptyMap())
         state.update { feed ->
             feed.copy(
                 items = AlertFeeds.merge(feed.items, body.items, body.reset),
@@ -195,34 +201,97 @@ class StockAlertStore(private val store: KeyValueStore) {
         return AlertFeeds.toNotify(body, after, nowMillis)
     }
 
-    /** The list page's own read (newest 50, no cursor): merged in, the cursor untouched. */
+    /** The list page's own read of [pcId] (newest 50, no cursor): merged in, the cursor untouched. */
     @Synchronized
-    fun list(body: AlertsBody) {
+    fun list(pcId: String, body: AlertsBody) {
+        bind(pcId)
         state.update { it.copy(items = AlertFeeds.merge(it.items, body.items, reset = false), autoRuns = body.autoRuns ?: it.autoRuns) }
     }
 
-    /** The user looked at the list: nothing is new any more. */
+    /** The user looked at [pcId]'s list: nothing is new any more. */
     @Synchronized
-    fun markSeen() {
+    fun markSeen(pcId: String) {
+        bind(pcId)
         val newest = state.value.items.maxOfOrNull { it.seq } ?: return
         if ((state.value.seenSeq ?: -1) >= newest) return
-        store.put(SEEN, newest.toString())
+        store.put(seenKey(pcId), newest.toString())
         state.update { it.copy(seenSeq = newest) }
     }
 
-    /** Unpair, or another PC: no cursor, no alerts. */
+    /** Unpair of [pcId]: its cursor and last look go, and the feed too when it holds that PC. */
     @Synchronized
-    fun clear() {
+    fun clear(pcId: String) {
         epoch++
-        store.edit(mapOf(PC to null, CURSOR to null, SEEN to null))
-        state.value = AlertFeed()
+        store.edit(mapOf(afterKey(pcId) to null, seenKey(pcId) to null))
+        if (feedPc == pcId) {
+            state.value = AlertFeed()
+            feedPc = null
+        }
     }
+
+    /** Every PC's cursor and last look, and the feed: for the callers that end all pairings until the switch work (MP4). */
+    @Synchronized
+    fun clearAll() {
+        epoch++
+        store.edit(store.keys().filter { it.startsWith(AFTER_PREFIX) || it.startsWith(SEEN_PREFIX) }.associateWith { null })
+        state.value = AlertFeed()
+        feedPc = null
+    }
+
+    /**
+     * Start step (MP3), before any reader: the one slot of builds before MP3 (`alerts_pc`, `alerts_after`, `alerts_seen`)
+     * moves to the PC it names, in ONE write; when that PC already has its own keys the LARGER cursor and the LARGER last
+     * look are kept, so nothing is notified twice after a rollback. A second run finds no slot and changes nothing.
+     */
+    @Synchronized
+    fun migrate() {
+        // A slot that names no PC has nothing to move to: it stays as it is.
+        val pcId = store.get(LEGACY_PC)?.takeIf { it.isNotEmpty() } ?: return
+        val changes = linkedMapOf<String, String?>()
+        larger(afterKey(pcId), store.get(LEGACY_AFTER))?.let { changes[afterKey(pcId)] = it }
+        larger(seenKey(pcId), store.get(LEGACY_SEEN))?.let { changes[seenKey(pcId)] = it }
+        listOf(LEGACY_PC, LEGACY_AFTER, LEGACY_SEEN).filter { store.get(it) != null }.forEach { changes[it] = null }
+        store.edit(changes)
+    }
+
+    /** Start step, after [migrate]: the keys of a PC that is not in [pcIds] go, in one write. The old slot is never touched. */
+    @Synchronized
+    fun sweep(pcIds: Set<String>) {
+        val gone = store.keys().filter { key ->
+            val owner = when {
+                key.startsWith(AFTER_PREFIX) -> key.removePrefix(AFTER_PREFIX)
+                key.startsWith(SEEN_PREFIX) -> key.removePrefix(SEEN_PREFIX)
+                else -> return@filter false
+            }
+            owner !in pcIds
+        }
+        if (gone.isNotEmpty()) store.edit(gone.associateWith { null })
+    }
+
+    /** The value to write at [key] when [legacy] is larger than what is held there; null: leave [key] as it is. */
+    private fun larger(key: String, legacy: String?): String? {
+        val moved = legacy?.toLongOrNull() ?: return null
+        val held = store.get(key)?.toLongOrNull()
+        return if (held == null || moved > held) moved.toString() else null
+    }
+
+    /** [feed] follows [pcId]: another PC's alerts are dropped and its own last look is read. */
+    private fun bind(pcId: String) {
+        if (feedPc == pcId) return
+        feedPc = pcId
+        state.value = AlertFeed(seenSeq = store.get(seenKey(pcId))?.toLongOrNull())
+    }
+
+    private fun afterKey(pcId: String) = AFTER_PREFIX + pcId
+    private fun seenKey(pcId: String) = SEEN_PREFIX + pcId
 
     private var epoch = 0L
 
     private companion object {
-        const val PC = "alerts_pc"
-        const val CURSOR = "alerts_after"
-        const val SEEN = "alerts_seen"
+        const val LEGACY_PC = "alerts_pc"
+        const val LEGACY_AFTER = "alerts_after"
+        const val LEGACY_SEEN = "alerts_seen"
+        const val AFTER_PREFIX = "alerts_after."
+        const val SEEN_PREFIX = "alerts_seen."
     }
 }

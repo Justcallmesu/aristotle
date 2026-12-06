@@ -11,7 +11,8 @@ import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -23,10 +24,10 @@ class SavedAddressesTest {
     private val deleted = mutableListOf<ServerEndpoint>()
 
     private val history = object : ConnectionHistory {
-        val lines = MutableStateFlow(listOf(LogEntry(1, LogKind.CantScan)))
-        override val entries: StateFlow<List<LogEntry>> = lines
-        override suspend fun clear() {
-            lines.value = emptyList()
+        val lines = MutableStateFlow(listOf(LogEntry(1, LogKind.CantScan, pc = "dev_a")))
+        override fun entries(pcId: String): Flow<List<LogEntry>> = lines.map { all -> all.filter { it.pc == pcId } }
+        override suspend fun clear(pcId: String) {
+            lines.value = lines.value.filter { it.pc != pcId }
         }
     }
 
@@ -35,6 +36,7 @@ class SavedAddressesTest {
         MutableStateFlow<LinkState>(LinkState.Idle),
         scope = CoroutineScope(Dispatchers.Unconfined),
         history = history,
+        activePc = MutableStateFlow("dev_a"),
         deleteAddress = { deleted += it; true },
     )
 

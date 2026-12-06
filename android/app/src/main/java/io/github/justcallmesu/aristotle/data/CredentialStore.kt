@@ -187,7 +187,7 @@ class CredentialStore(
         if (linked.text != stored) storage.put(key, linked.text)
         publish(pcId, linked)
         if (linked.text != stored) refreshPcs()
-        linked.added.forEach { (endpoint, source) -> events.record(ConnectionEvent.Saved(endpoint, source)) }
+        linked.added.forEach { (endpoint, source) -> events.record(ConnectionEvent.Saved(pcId, endpoint, source)) }
     }
 
     /**
@@ -201,7 +201,7 @@ class CredentialStore(
         storage.put(key, linked.text)
         publish(pcId, linked)
         refreshPcs()
-        events.record(ConnectionEvent.Deleted(endpoint))
+        events.record(ConnectionEvent.Deleted(pcId, endpoint))
         true
     }
 

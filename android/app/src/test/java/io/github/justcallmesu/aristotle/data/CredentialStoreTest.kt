@@ -227,7 +227,7 @@ class CredentialStoreTest {
         assertEquals(CredentialState.Paired(expected), store.state.value)
         assertEquals(sealedBefore, entryOf(storage)["token_sealed"])
         assertEquals(CredentialState.Paired(expected), loaded(storage))
-        assertEquals(listOf<ConnectionEvent>(ConnectionEvent.Saved(wifi, AddressSource.ServerList)), events)
+        assertEquals(listOf<ConnectionEvent>(ConnectionEvent.Saved(creds.pcId, wifi, AddressSource.ServerList)), events)
         store.remember("dev_other", listOf(wifi), wifi, null) // not stored: ignored
         assertEquals(CredentialState.Paired(expected), store.state.value)
     }
@@ -311,7 +311,7 @@ class CredentialStoreTest {
         var now = (store.state.value as CredentialState.Paired).credentials
         assertEquals(listOf(lan2), now.addresses)
         assertNull("the typed address was deleted", now.typed)
-        assertEquals(ConnectionEvent.Deleted(lan), events.last())
+        assertEquals(ConnectionEvent.Deleted(twoLan.pcId, lan), events.last())
         assertFalse("the last address stays", store.forgetAddress(twoLan.pcId, lan2))
         assertFalse("not stored", store.forgetAddress(twoLan.pcId, lan))
         assertFalse("another PC", store.forgetAddress("dev_other", lan2))

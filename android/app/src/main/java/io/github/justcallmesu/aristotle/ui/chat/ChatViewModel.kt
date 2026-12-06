@@ -78,6 +78,7 @@ data class ChatUiState(
  */
 class ChatViewModel(
     private val sessionId: String,
+    pcId: String,
     base: RelayLink,
     resumed: ResumedSessions,
     drafts: ChatDrafts? = null,
@@ -105,10 +106,10 @@ class ChatViewModel(
     private val work: CoroutineScope = scope ?: viewModelScope
     private val feed = ChatFeed(link, resumed, sessionId, profile = profile)
     private val state = MutableStateFlow(
-        ChatUiState(ChatFeedState(ChatState(sessionId)), link.state.value, composer = ComposerState(draft = drafts?.get(sessionId).orEmpty())),
+        ChatUiState(ChatFeedState(ChatState(sessionId)), link.state.value, composer = ComposerState(draft = drafts?.get(pcId, sessionId).orEmpty())),
     )
     val uiState: StateFlow<ChatUiState> = state.asStateFlow()
-    private val composer = ChatComposer(sessionId, link, drafts, clock, newId, work, state::value, ::change, attachments)
+    private val composer = ChatComposer(sessionId, pcId, link, drafts, clock, newId, work, state::value, ::change, attachments)
     private val models = ChatModelControl(sessionId, link, newId, clock, work, state::value, ::change)
     private val commands = ChatCommands(sessionId, link, newId, clock, work, state::value, ::change, composer)
     private val subagents = ChatSubagents(sessionId, link, clock, wallClock, work, state::value, ::change, feed::offerSubagents, subagentPacing)

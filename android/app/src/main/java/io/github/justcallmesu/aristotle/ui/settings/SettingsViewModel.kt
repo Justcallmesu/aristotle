@@ -17,10 +17,15 @@ import io.github.justcallmesu.aristotle.data.TextSize
 import io.github.justcallmesu.aristotle.data.ThemeChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The sheet or dialog open over Settings. */
@@ -48,6 +53,8 @@ class SettingsViewModel(
     scope: CoroutineScope? = null,
     private val history: ConnectionHistory? = null,
     private val deleteAddress: (suspend (ServerEndpoint) -> Boolean)? = null,
+    /** The active PC's id: the history shows and clears this PC's lines (MP3). */
+    private val activePc: StateFlow<String?> = MutableStateFlow(null),
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
     val keepConnected: StateFlow<Boolean> = settings.keepConnected
@@ -85,11 +92,19 @@ class SettingsViewModel(
         }
     }
 
-    val historyEntries: StateFlow<List<LogEntry>> = history?.entries ?: MutableStateFlow(emptyList())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val historyEntries: StateFlow<List<LogEntry>> =
+        if (history == null) {
+            MutableStateFlow(emptyList())
+        } else {
+            activePc.flatMapLatest { pcId -> if (pcId == null) flowOf(emptyList()) else history.entries(pcId) }
+                .stateIn(work, SharingStarted.Eagerly, emptyList())
+        }
 
     fun clearHistory() {
         val history = history ?: return
-        work.launch { history.clear() }
+        val pcId = activePc.value ?: return
+        work.launch { history.clear(pcId) }
     }
 
     private val deleting = MutableStateFlow<ServerEndpoint?>(null)

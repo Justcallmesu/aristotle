@@ -550,7 +550,7 @@ class SessionsViewModel(
         val items = sessionListItems(ListInput(current.live, current.stored, pinned, ui.query, end), at, locale())
         val tree = (projects.tree as? TreeLoad.Loaded)?.tree
         val sort = effectiveSort(ui.view, tree)
-        val facts = HistoryFacts(current.stored, current.live, tree, projects.hydrated.values) { drafts?.get(it)?.isNotBlank() == true }
+        val facts = HistoryFacts(current.stored, current.live, tree, projects.hydrated.values) { drafts?.get(pc.pcId, it)?.isNotBlank() == true }
         val searching = ui.query.isNotBlank()
         val excluded = current.live.flatMap { it.ids }.toSet() + current.stored.filter { it.key in pinned }.flatMap { it.ids }
         val ledger = arrangeHistory(homeList(items), ui.view, sort, facts::facts, searching) {

@@ -29,6 +29,7 @@ import kotlinx.serialization.json.JsonElement
  */
 internal class ChatComposer(
     private val sessionId: String,
+    private val pcId: String,
     private val link: RelayLink,
     private val drafts: ChatDrafts?,
     private val clock: () -> Long,
@@ -41,13 +42,13 @@ internal class ChatComposer(
 ) {
     fun edit(text: String) {
         updateComposer { it.copy(draft = text) }
-        drafts?.put(sessionId, text)
+        drafts?.put(pcId, sessionId, text)
     }
 
     /** The ViewModel replaces the field's text (a picked slash command, T15); the field takes it with the cursor at the end. */
     fun replaceDraft(text: String) {
         updateComposer { it.copy(draft = text, draftEpoch = it.draftEpoch + 1) }
-        drafts?.put(sessionId, text)
+        drafts?.put(pcId, sessionId, text)
     }
 
     /**
@@ -215,7 +216,7 @@ internal class ChatComposer(
             )
             if (c.draft.isNotBlank()) rest else rest.copy(draft = item.text, draftEpoch = c.draftEpoch + 1).also { restored = item.text }
         }
-        restored?.let { drafts?.put(sessionId, it) }
+        restored?.let { drafts?.put(pcId, sessionId, it) }
     }
 
     fun messageShown() = updateComposer { it.copy(message = null) }
@@ -346,7 +347,7 @@ internal class ChatComposer(
     /** The words and attachments leave the composer for the outbox in one step: one tap can never send them twice. */
     private fun takeDraft(item: Outgoing) {
         updateComposer { it.copy(draft = "", draftEpoch = it.draftEpoch + 1, outbox = it.outbox + item, attachments = emptyList()) }
-        drafts?.put(sessionId, "")
+        drafts?.put(pcId, sessionId, "")
     }
 
     private fun replace(item: Outgoing) = updateComposer { c -> c.copy(outbox = c.outbox.map { if (it.id == item.id) item else it }) }

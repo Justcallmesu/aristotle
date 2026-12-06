@@ -44,6 +44,8 @@ which loses that PC's settings and every draft (`android/app/src/main/java/io/gi
 | P11 | Notification lines with the PC name: EN "Reconnecting to %1$s…" / "Hermes isn't running on %1$s"; ID "Menyambung ulang ke %1$s…" / "Hermes tidak berjalan di %1$s". | Same stems as the existing `link_reconnecting` / Hermes-down strings; only the name is added. |
 | P12 | "Add as a separate PC" is a `FilledTonalButton` between Replace (filled) and Cancel (text) in the Replace dialog. | Secondary action rank per design.md §5 buttons; MP6-D2 choice, PM accepted. |
 | P13 | The chip's "Connecting…" status uses the existing `pair_connecting` key (VERIFIED `values/strings.xml:17`, `values-in/strings.xml:13`). | Reuse, no new key. |
+| P14 | Forgetting ONE PC while another stays keeps the phone's debug log (diagnostics, not PC data; red-team m9); removing the LAST PC clears it as today. MP6 Unpair text must not promise the log is cleared in the one-of-several case. PM reading — confirm. | The log helps diagnose the remaining PC; clearing it on every single-PC removal destroys evidence the user may need. |
+| P15 | A Stocks wrong-PC answer, a late stock long-poll answer and a revoke are handled per PC id (MP2b/MP4); revoke is delivered as a non-conflated event before the state (MP2b review item 2). | A StateFlow can overwrite `Revoked(A)` with a switch; an event cannot. |
 
 ## 4. Tickets (option A)
 See `docs/multi-pc/tickets.md`. Add-ons B/C (notifications from other PCs) and the self-revoke are NOT in scope (Q150, Q152).

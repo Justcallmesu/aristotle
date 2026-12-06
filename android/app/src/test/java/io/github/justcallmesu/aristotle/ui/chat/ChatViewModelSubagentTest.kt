@@ -78,7 +78,7 @@ class ChatViewModelSubagentTest {
     private var now = 0L
 
     private fun viewModel(link: FakeLink, pacing: SubagentPacing = SubagentPacing()) =
-        ChatViewModel(session, link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, wallClock = { 5_000 }, subagentPacing = pacing)
+        ChatViewModel(session, "dev_aaaaaaaaaaaa", link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, wallClock = { 5_000 }, subagentPacing = pacing)
             .also { now = 1_000 }
 
     private fun ChatViewModel.chat() = uiState.value.feed.chat

@@ -140,7 +140,7 @@ class AlertWatcherTest {
         target.value = "pc1"
         answer(9, alert(9))
         target.value = null
-        store.clear()
+        store.clear("pc1")
         assertNull(store.cursor("pc1"))
         assertTrue(store.feed.value.items.isEmpty())
         target.value = "pc2"
@@ -157,7 +157,7 @@ class AlertWatcherTest {
         val held = calls.last()
         assertEquals(4L, held.after)
         // Unpair clears while the call is still held (the credentials are not wiped yet).
-        store.clear()
+        store.clear("pc1")
         // The held call answers after the clear: the watcher must not write the old PC back or notify it.
         answer(7, alert(7))
         assertNull(store.cursor("pc1"))

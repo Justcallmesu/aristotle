@@ -1,0 +1,21 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+gate exit 0
+== M19 legacy draft overwrites a newer per-PC draft
+ChatDraftsPerPcTest > whenLegacyAndNewHoldTheSameSessionTheNewerTimestampWins FAILED
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 28s
+KILLED: tests failed (exit 1); restored sha256 match
+M19 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.chat.ChatDraftsPerPcTest.xml
+== M20 sweep keeps used.<orphan>
+PcDataMigrationTest > legacyDataMovesToTheActivePcAndTheKeysOfRemovedPcsGo FAILED
+    java.lang.AssertionError at PcDataMigrationTest.kt:83
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 30s
+KILLED: tests failed (exit 1); restored sha256 match
+M20 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcDataMigrationTest.xml
+ 34 files changed, 434 insertions(+), 176 deletions(-)

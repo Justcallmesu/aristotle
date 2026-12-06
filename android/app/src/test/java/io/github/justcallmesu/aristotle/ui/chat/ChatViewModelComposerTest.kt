@@ -84,7 +84,7 @@ class ChatViewModelComposerTest {
 
     /** Opened at 0; the user has looked at the composer for a second before the test taps. */
     private fun viewModel(link: FakeLink) =
-        ChatViewModel(session, link, ResumedSessions(), drafts, background = Dispatchers.Unconfined, scope = scope, clock = { now }, newId = { "id-${++ids}" })
+        ChatViewModel(session, "dev_aaaaaaaaaaaa", link, ResumedSessions(), drafts, background = Dispatchers.Unconfined, scope = scope, clock = { now }, newId = { "id-${++ids}" })
             .also { now = 1_000 }
 
     private fun looked() {
@@ -114,7 +114,7 @@ class ChatViewModelComposerTest {
         vm.send()
         assertEquals(json("""{"session_id":"s1","text":"hello","submission_id":"id-1"}"""), link.sent("prompt.submit").single().params)
         assertEquals("", vm.composer().draft)
-        assertEquals("", drafts.get(session))
+        assertEquals("", drafts.get("dev_aaaaaaaaaaaa", session))
         assertEquals(listOf("hello"), vm.userTexts())
         assertEquals(OutgoingStatus.Sent("a1", 1), vm.composer().outbox.single().status)
 
@@ -147,10 +147,10 @@ class ChatViewModelComposerTest {
     fun draftsArePerSessionAndSurviveANewViewModel() {
         val first = viewModel(FakeLink(idle))
         first.editDraft("half a thought")
-        assertEquals("half a thought", drafts.get(session))
+        assertEquals("half a thought", drafts.get("dev_aaaaaaaaaaaa", session))
         val second = viewModel(FakeLink(idle))
         assertEquals("half a thought", second.composer().draft)
-        assertEquals("", drafts.get("another"))
+        assertEquals("", drafts.get("dev_aaaaaaaaaaaa", "another"))
     }
 
     @Test
@@ -231,7 +231,7 @@ class ChatViewModelComposerTest {
         vm.dismissFailed("id-1")
         assertTrue(vm.composer().outbox.isEmpty())
         assertEquals("hello", vm.composer().draft)
-        assertEquals("hello", drafts.get(session))
+        assertEquals("hello", drafts.get("dev_aaaaaaaaaaaa", session))
     }
 
     // ── busy: Steer, Queue, Stop ──────────────────────────────────────────────────────────────────

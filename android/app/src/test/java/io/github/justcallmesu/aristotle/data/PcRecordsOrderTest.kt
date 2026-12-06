@@ -59,7 +59,7 @@ class PcRecordsOrderTest {
         selection.follow(id)
         selection.select("work")
         pins.set(id, null, "s1", pinned = true)
-        drafts.put("s1", "half a thought")
+        drafts.put(id, "s1", "half a thought")
         log.clear()
     }
 

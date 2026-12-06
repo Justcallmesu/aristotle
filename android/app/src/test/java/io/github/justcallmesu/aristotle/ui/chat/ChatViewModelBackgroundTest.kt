@@ -74,7 +74,7 @@ class ChatViewModelBackgroundTest {
     private var now = 0L
 
     private fun viewModel(link: FakeLink, pollMs: Long = 60_000) =
-        ChatViewModel(session, link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, wallClock = { 5_000 }, backgroundPollMs = pollMs)
+        ChatViewModel(session, "dev_aaaaaaaaaaaa", link, ResumedSessions(), ChatDrafts(MemoryStore()), background = Dispatchers.Unconfined, scope = scope, clock = { now }, wallClock = { 5_000 }, backgroundPollMs = pollMs)
             .also { now = 1_000 }
 
     private fun waitFor(what: String, check: () -> Boolean) {
