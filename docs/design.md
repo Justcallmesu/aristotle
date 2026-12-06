@@ -168,7 +168,7 @@ Trailing: last-activity time, "now" while running. Pinned: pin as leading icon. 
 
 **PC chip** (multi-PC, Q161; `PcChip` in `HomeHead`, replaces the old PC line). Placement: under `HomeModeSwitch`, on every Home page
 including Stocks mode and the error pages. Hidden only while searching (search replaces the head). The Chats / Stocks title words
-stay the title (Q92). Head height: 12 top + 36 + 32 + 4 = 84 dp.
+stay the title (Q92). Head height: 12 top + 36 + 48 + 4 = 100 dp (P17: the chip is drawn 32 dp, but its 48 dp minimum touch target below wins over the 84 dp this line first gave).
 - Layout: `FlowRow(verticalAlignment = Center, horizontalArrangement = spacedBy(8.dp))` with the chip, then the status `Text`
   (`bodySmall`, `onSurfaceVariant`, 1 line, ellipsis).
 - Chip: `Surface(onClick, shape = shapes.small (12 dp), color = Transparent, border = BorderStroke(1.dp, outline), contentColor = onSurface)`;
@@ -278,7 +278,7 @@ filled Answer. Multi-select uses checkboxes. Same withdrawn behaviour.
 - Compatibility (Q63): error-coloured `ic_error` icon (non-text, so the 4.4 trap does not apply), one `onSurface` line, no action; shown while the active PC's server and this app's protocols do not meet.
 - PC removed this phone (Q157, Q164): same `Surface` (`medium`, `surfaceContainerHighest`) under the head, above the status card; error-coloured `ic_error` 20 dp
   (non-text), title `titleSmall` `onSurface` `pc_banner_title` "%1$s removed this phone", body `bodyMedium` `onSurfaceVariant` `pc_banner_body` "You're now on %1$s.",
-  `TextButton` "Pair again" (re-pairs that PC, keeps its settings; `onClickLabel` "Pair again with <name>") and a 48 dp close `IconButton` "Dismiss". Live region polite,
+  `TextButton` "Pair again" (opens Add a PC, P19: the removed PC's data is already gone, so nothing is carried over; `onClickLabel` "Pair again with <name>") and a 48 dp close `IconButton` "Dismiss". Live region polite,
   read once. Stays until dismissed or Pair again is tapped. Names the PC that removed the phone, not the active one. One at a time: a second removal replaces the first.
 - What's new card (Q64, `Surface`, `medium`, `surfaceContainerLow`, sessions list top, after an update): title `titleSmall`, text buttons Dismiss / What's new; opening the page from the card or from About dismisses it.
 

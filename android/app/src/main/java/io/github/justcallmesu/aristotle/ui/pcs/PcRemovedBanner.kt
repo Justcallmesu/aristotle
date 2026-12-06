@@ -53,7 +53,7 @@ fun PcRemovedBanner(removed: PcRemoved, nowOn: String?, onPairAgain: () -> Unit,
             Icon(painter = painterResource(R.drawable.ic_error), contentDescription = null, tint = colors.error, modifier = Modifier.size(BANNER_ICON))
             Column(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                    Text(text = stringResource(R.string.pc_banner_title, removed.name), style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                    Text(text = stringResource(PcRemovedRules.title(removed.reason), removed.name), style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
                     nowOn?.let {
                         Text(text = stringResource(R.string.pc_banner_body, it), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
@@ -77,6 +77,10 @@ object PcRemovedRules {
      * ([RemovalReason.Unreadable]). The user's own Unpair and the Keystore page's "Pair again" removals are not news: no banner.
      */
     fun shown(removed: PcRemoved?): PcRemoved? = removed?.takeIf { it.reason == RemovalReason.Revoked || it.reason == RemovalReason.Unreadable }
+
+    /** P18: the title per reason; "removed this phone" is false for a pairing that could not be read. */
+    fun title(reason: RemovalReason): Int =
+        if (reason == RemovalReason.Unreadable) R.string.pc_banner_title_unreadable else R.string.pc_banner_title
 }
 
 private val BANNER_MIN_HEIGHT = 48.dp

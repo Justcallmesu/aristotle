@@ -506,6 +506,98 @@ class PcSwitcherTest {
 
     private fun delay100() = runBlocking { delay(100) }
 
+    // ---- MP6b ----
+
+    @Test
+    fun `MP6b item 4 - the 8 PC cap counts the pc entries, listed or not, like save does`() {
+        val app = twoPcs()
+        for (i in 3..7) {
+            val pc = PcCredentials("dev_pc${i}pc${i}pc${i}", "dev_pc${i}pc${i}pc${i}", listOf(lanA), "${i}E54 D87B 19C0 A4F2 5B3E 0D96 C1A8 72FE 3E09 B6D4 8A15 F0C3 62D9 4E7A BCA7 EAA2", DeviceToken("t$i"))
+            assertEquals(SaveResult.Saved, runBlocking { app.credentials.save(pc) })
+        }
+        credentialsFile.map["pc.dev_unparseable000"] = "{not json" // stored, never listed
+        assertEquals(7, app.ids().size)
+        assertEquals(8, app.credentials.entryCount())
+        assertEquals(AddPcResult.LimitReached, app.switcher.addPc())
+        assertFalse(app.switcher.addRequest.value)
+    }
+
+    @Test
+    fun `MP6b item 4 - an Add a PC request is cleared by a switch`() {
+        val app = twoPcs()
+        runBlocking { withTimeout(5_000) { while (changes.isEmpty()) delay(5) } }
+        assertEquals(AddPcResult.Started, app.switcher.addPc())
+        runBlocking { assertEquals(SwitchResult.Activated, app.switcher.switchTo(b.pcId)) }
+        runBlocking { withTimeout(5_000) { while (changes.size < 2) delay(5) } }
+        assertFalse("a switch ends a pending Add a PC", app.switcher.addRequest.value)
+    }
+
+    @Test
+    fun `MP6b item 4 - an Add a PC request is cleared when no PC is left`() {
+        val app = App()
+        runBlocking { app.credentials.load(); app.credentials.save(a) }
+        app.start()
+        runBlocking { withTimeout(5_000) { while (changes.isEmpty()) delay(5) } }
+        assertEquals(AddPcResult.Started, app.switcher.addPc())
+        runBlocking { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
+        runBlocking { withTimeout(5_000) { while (changes.size < 2) delay(5) } }
+        assertFalse(app.switcher.addRequest.value)
+    }
+
+    @Test
+    fun `MP6b item 5 - Pair again on another PC switches and records the request in one call that the switch cannot clear`() {
+        val app = twoPcs() // A active
+        runBlocking { withTimeout(5_000) { while (changes.isEmpty()) delay(5) } }
+        runBlocking { assertEquals(SwitchResult.Activated, app.switcher.switchAndPairAgain(b.pcId)) }
+        runBlocking { withTimeout(5_000) { while (changes.size < 2) delay(5) } }
+        assertEquals(CredentialState.Paired(b), app.credentials.state.value)
+        assertEquals("the request survives the switch's own follow-up", b.pcId, app.switcher.repairRequest.value)
+        // The request is for B only: a later switch clears it as before.
+        runBlocking { app.switcher.switchTo(a.pcId) }
+        runBlocking { withTimeout(5_000) { while (changes.size < 3) delay(5) } }
+        assertNull(app.switcher.repairRequest.value)
+    }
+
+    @Test
+    fun `MP6b item 5 - a switch that fails records no request, the active PC just asks`() {
+        val app = twoPcs()
+        runBlocking { withTimeout(5_000) { while (changes.isEmpty()) delay(5) } }
+        decryptFailure = KeyStoreException("busy")
+        runBlocking { assertEquals(SwitchResult.Unavailable, app.switcher.switchAndPairAgain(b.pcId)) }
+        assertNull(app.switcher.repairRequest.value)
+        decryptFailure = null
+        runBlocking { assertEquals(SwitchResult.Missing, app.switcher.switchAndPairAgain("dev_unknown00000")) }
+        assertNull(app.switcher.repairRequest.value)
+        runBlocking { assertEquals(SwitchResult.Activated, app.switcher.switchAndPairAgain(a.pcId)) }
+        assertEquals(a.pcId, app.switcher.repairRequest.value)
+        // A failed switch left nothing behind that a later, plain switch would turn into a request.
+        app.switcher.repairShown(a.pcId)
+        runBlocking { app.switcher.switchTo(b.pcId) }
+        runBlocking { withTimeout(5_000) { while (changes.size < 2) delay(5) } }
+        assertNull(app.switcher.repairRequest.value)
+    }
+
+    @Test
+    fun `MP6b item 7 - a PC without a name is called by its host, the port only when it is not 8760, never the base URL`() {
+        assertEquals("192.168.1.5", PcNames.label(null, "https://192.168.1.5:8760", "dev_x"))
+        assertEquals("192.168.1.5:9000", PcNames.label(null, "https://192.168.1.5:9000", "dev_x"))
+        assertEquals("[fd7a::1]", PcNames.label(null, "https://[fd7a::1]:8760", "dev_x"))
+        assertEquals("dev_x", PcNames.label(null, null, "dev_x"))
+        assertEquals("dev_x", PcNames.label(null, "", "dev_x"))
+        assertEquals("little-boy", PcNames.label(PcName(server = "little-boy"), "https://192.168.1.5:8760", "dev_x"))
+    }
+
+    @Test
+    fun `MP6b item 7 - the banner and the list call a nameless PC by host`() {
+        val app = App()
+        runBlocking { app.credentials.load(); app.credentials.save(a); app.credentials.save(b) } // b active, no names
+        app.start()
+        val view = waitFor(app.switcher.pcs) { it.size == 2 }.first { it.pcId == a.pcId }
+        assertEquals("192.168.1.61", view.name)
+        runBlocking { app.switcher.remove(b.pcId, RemovalReason.Revoked) }
+        assertEquals("192.168.1.77", app.switcher.removed.value?.name)
+    }
+
     @Test
     fun `Q158 - the gate posts only the active PC's notifications and clears the tray with the change`() {
         val gate = ActivePcGate()

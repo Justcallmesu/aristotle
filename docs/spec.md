@@ -35,8 +35,8 @@ of" (Q14c, Q14d); 08:30 WIB brief + intraday alerts (Q18, Q21); "open in broker 
 (Q17); catch up on missed jobs at boot (Q31).
 
 ### Out of scope
-Share-to-Aristotle, voice input, multiple PCs (later), Play Store, broker integration, app lock,
-public-internet exposure.
+Share-to-Aristotle, voice input, Play Store, broker integration, app lock,
+public-internet exposure. (Multiple PCs left this list in 2.4.0: see docs/multi-pc/spec.md.)
 
 ## 2. Architecture
 
@@ -89,7 +89,7 @@ Rules that hold everywhere:
 | Q22 | Stock AI runs in a dedicated Hermes profile `aristotle-stocks`. | Spike checks how a profile is reached (§5). |
 | Q23 | Phasing v0 spike -> v1 chat/control -> v2 stocks. | |
 | Q24 | v1 features as §1 v1.4. Out: share-to, voice. | |
-| Q25 | v1: one PC, profile switching. Connection code keyed per PC so multi-PC is additive. | |
+| Q25 | v1: one PC, profile switching. Connection code keyed per PC so multi-PC is additive. Superseded for multi-PC by docs/multi-pc/spec.md Q148-Q164 (2.4.0). | |
 | Q26 | Server runs as a systemd user service. | |
 | Q27 | Poco X5 Pro 5G, Android 14. minSdk 29, target latest. In-app Xiaomi battery/autostart guide. | Xiaomi killing ASSUMED; verify on device. |
 | Q28 | English + Indonesian from v1, following the phone language. | User chose over "English first". |
@@ -125,7 +125,7 @@ Rules that hold everywhere:
 | Q57 | Cron edit / Run now / run history stay on the Desktop in v1 (REST-only in Hermes; no REST proxy in aristotle-server). | User "do all" = A. |
 | Q58 | D40: strip the Google code scanner's datatransport/CCT telemetry components from the merged manifest; the scanner must still work on the Poco (device check), else revisit. | User "do all" = A. |
 | Q59 | Chat loading shows a quote (same calm style as Q44-Q46) while a chat loads its history on first open or after a reconnect, only if loading takes > ~300 ms, then stays ≥ ~1.2 s. | User 2026-11-04. TQ2. |
-| Q60 | Settings screen: Connection & PCs (paired PC, its addresses, re-pair, unpair), Notifications, Appearance (light/dark/system, text size), Language (EN/ID/system), Security, About. | User 2026-11-04. TS1. |
+| Q60 | Settings screen: Connection & PCs (lists the paired PCs: add, rename, pair again, unpair one; switching is from the PC chip on Home; the active PC's addresses and history; amended by docs/multi-pc/spec.md Q149, Q152, Q164), Notifications, Appearance (light/dark/system, text size), Language (EN/ID/system), Security, About. | User 2026-11-04. TS1. |
 | Q61 | Optional app lock (replaces Q7c "no app lock"), off by default: fingerprint / device PIN (BiometricPrompt, device credential allowed) when opening Aristotle after N minutes away; when on, also required before opening the terminal and before Always allow / sudo / secret answers. | User 2026-11-04. TS2. |
 | Q62 | Security setting "Show Terminal on this phone" (phone-local; hides the entry). The terminal itself is still enabled only on the PC (Q52). | User 2026-11-04. TS2. |
 | Q63 | Semantic versions (1.0.0) for app and server, shown in About; the app warns when the server's protocol version is too old or too new. | User 2026-11-04. TV1. |

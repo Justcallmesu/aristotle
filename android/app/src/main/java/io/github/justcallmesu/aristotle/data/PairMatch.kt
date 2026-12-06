@@ -12,7 +12,13 @@ sealed interface PairMatch {
      * The PC calls itself [name] like stored PC [pcId] but its certificate differs (Q160, Q163): the user is asked to
      * replace that row or add this as a separate PC. [storedFingerprint] is the stored pin as text, for the dialog.
      */
-    data class SameName(val pcId: String, val name: String, val storedFingerprint: String) : PairMatch
+    data class SameName(
+        val pcId: String,
+        val name: String,
+        val storedFingerprint: String,
+        /** 2+ stored PCs carry this name (P22): there is no row to replace; only "Add as a separate PC" and Cancel are offered. */
+        val several: Boolean = false,
+    ) : PairMatch
 }
 
 /** Decides what a fresh pairing is; a seam so the pair form is tested without stores. */
@@ -40,7 +46,8 @@ class StoredPairMatcher(
         stored.firstOrNull { info -> info.fingerprint?.let(Fingerprint::parse)?.contentEquals(pin) == true }
             ?.let { return PairMatch.SamePc(it.pcId) }
         val name = serverName?.let { PcNames.clean(it) } ?: return PairMatch.None
-        val same = stored.firstOrNull { names.of(it.pcId).server == name } ?: return PairMatch.None
-        return PairMatch.SameName(same.pcId, name, same.fingerprint.orEmpty())
+        val same = stored.filter { names.of(it.pcId).server == name }
+        val first = same.firstOrNull() ?: return PairMatch.None
+        return PairMatch.SameName(first.pcId, name, first.fingerprint.orEmpty(), several = same.size > 1)
     }
 }

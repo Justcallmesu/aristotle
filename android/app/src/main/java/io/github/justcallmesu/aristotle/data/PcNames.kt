@@ -94,7 +94,17 @@ class PcNames(private val store: KeyValueStore, private val stored: (pcId: Strin
             return kept.take(MAX_LENGTH).trim().ifEmpty { null }
         }
 
-        /** What a PC is called on screen: its name, else its address, else its pc id. */
-        fun label(name: PcName?, address: String?, pcId: String): String = name?.shown ?: address?.takeIf { it.isNotEmpty() } ?: pcId
+        /**
+         * What a PC is called on screen: its name, else its host (the port only when it is not the default 8760, never the
+         * full base URL), else its pc id.
+         */
+        fun label(name: PcName?, address: String?, pcId: String): String =
+            name?.shown ?: address?.let(::hostLabel)?.takeIf { it.isNotEmpty() } ?: pcId
+
+        /** `https://192.168.1.5:8760` -> `192.168.1.5`; `https://host:9000` -> `host:9000`; a bare `host:port` the same way. */
+        fun hostLabel(address: String): String {
+            val authority = address.substringAfter("://").substringBefore('/')
+            return authority.removeSuffix(":${ServerAddress.DEFAULT_PORT}")
+        }
     }
 }

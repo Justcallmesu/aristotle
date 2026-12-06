@@ -2,7 +2,11 @@ package io.github.justcallmesu.aristotle.data
 
 import io.github.justcallmesu.aristotle.data.chat.ChatDrafts
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,6 +37,8 @@ class PcRecords(
     private val clearAlerts: (pcId: String) -> Unit = {},
     /** The debug log and crash report (Q80b): only when the last PC goes (spec P14, red-team m9). */
     private val clearDebugLog: suspend () -> Unit = {},
+    /** Where the steps after a re-pair's commit run: the app's scope, not the pair form's (which the commit clears). */
+    private val tail: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
 ) {
     /**
      * Unpair of [pcId] (Q152): its settings and drafts first, on disk before the credential entry goes (one commit), so a
@@ -79,15 +85,19 @@ class PcRecords(
         }
         val saved = credentials.save(paired, replacing = old, commitIf = wanted)
         if (saved != SaveResult.Saved) return saved
-        if (old != paired.pcId) {
+        if (old == paired.pcId) return SaveResult.Saved
+        // The commit made the new PC active, which can clear the pair form's scope (its route key changes): the rest runs in
+        // [tail] (the app's scope) and is awaited without being cancelled by the caller (MP5 review MINOR 3).
+        val rest = tail.async {
             withContext(io) {
                 forgetSettings(old, durable = true)
                 drafts.clear(old, durable = true)
             }
             clearHistory(old)
+            // D48: the old PC's version goes; the new PC's entry is never touched, so its first /v1/me survives this.
+            ServerVersions.clear(old)
         }
-        // D48: the old PC's version goes; the new PC's entry is never touched, so its first /v1/me survives this.
-        if (old != paired.pcId) ServerVersions.clear(old)
+        withContext(NonCancellable) { rest.await() }
         return SaveResult.Saved
     }
 

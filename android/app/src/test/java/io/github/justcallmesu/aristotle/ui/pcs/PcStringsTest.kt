@@ -23,6 +23,8 @@ class PcStringsTest {
         "pc_rename_counter" to "%1\$d %2\$d", "pc_rename_counter_description" to "%1\$d %2\$d", "pc_rename_save" to "",
         "pc_unpair_title" to "%1\$s", "pc_unpair_text" to "%1\$s %1\$s", "pc_unpair_next" to "%1\$s", "pc_unpair_stays" to "%1\$s",
         "pc_unpair_last" to "", "pc_unpair_log_cleared" to "", "pc_banner_title" to "%1\$s", "pc_banner_body" to "%1\$s", "pc_banner_dismiss" to "",
+        // MP6b: P18, P21, P22.
+        "pc_banner_title_unreadable" to "%1\$s", "pair_message_wrong_pc" to "%1\$s %2\$s", "pc_replace_several" to "%1\$s",
     )
 
     @Test

@@ -65,6 +65,22 @@ class PairMatcherTest {
     }
 
     @Test
+    fun twoStoredPcsWithTheOfferedNameAreFlaggedSoNoRowIsReplaced() {
+        stored += info("dev_one", Fingerprint.format(pinB))
+        stored += info("dev_two", Fingerprint.format(ByteArray(32) { 7 }))
+        names.recordServer("dev_one", "desk")
+        names.recordServer("dev_two", "desk")
+        val match = matcher.match(pinA, "desk") as PairMatch.SameName
+        assertEquals(true, match.several)
+        assertEquals("desk", match.name)
+        // One namesake is not several; a same-pin row still wins over the names.
+        stored.removeAt(1)
+        assertEquals(false, (matcher.match(pinA, "desk") as PairMatch.SameName).several)
+        stored += info("dev_same_pin", Fingerprint.format(pinA))
+        assertEquals(PairMatch.SamePc("dev_same_pin"), matcher.match(pinA, "desk"))
+    }
+
+    @Test
     fun aRowWithNoStoredPinNeverMatchesByPin() {
         stored += info("dev_nopin", null)
         assertEquals(PairMatch.None, matcher.match(pinA, null))

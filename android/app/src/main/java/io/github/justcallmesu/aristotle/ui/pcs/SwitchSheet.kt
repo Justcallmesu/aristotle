@@ -23,14 +23,18 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -72,6 +76,13 @@ fun SwitchSheet(
     var message by remember { mutableStateOf<Int?>(null) }
     val activeId = entries.firstOrNull { it.active }?.pcId
     val atCap = SwitchSheetRules.addDisabled(entries.size)
+    // §5: the sheet opens with the active row focused, so TalkBack starts on "where you are".
+    val activeFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (activeId == null) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { activeFocus.requestFocus() }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -106,6 +117,7 @@ fun SwitchSheet(
                         selected = entry.active,
                         index = index,
                         enabled = !busy,
+                        modifier = if (entry.active) Modifier.focusRequester(activeFocus) else Modifier,
                         onPick = {
                             busy = true
                             scope.launch {
@@ -136,11 +148,11 @@ fun SwitchSheet(
 
 /** A radio row (`Role.RadioButton`, min 64 dp, `medium` shape, the active one on `surfaceContainerHighest`). Name 1 line, line 1 line. */
 @Composable
-private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: Int, enabled: Boolean, onPick: () -> Unit) {
+private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: Int, enabled: Boolean, onPick: () -> Unit, modifier: Modifier = Modifier) {
     val spoken = if (label.suffix == null) label.name else stringResource(R.string.pc_fingerprint_spoken, label.name, label.suffix)
     val description = stringResource(R.string.pc_row_spoken, spoken, line)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ROW_MIN_HEIGHT)
             .clip(MaterialTheme.shapes.medium)

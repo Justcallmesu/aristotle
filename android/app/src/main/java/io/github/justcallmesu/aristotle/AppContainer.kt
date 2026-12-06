@@ -279,6 +279,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         settings = ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)),
         clearAlerts = { pcId -> stockAlerts.clear(pcId) },
         clearDebugLog = { withContext(Dispatchers.IO) { diagnostics.clear() } },
+        tail = scope,
     )
     val background = BackgroundController(context, link, credentials.state, settings, scope, stored = credentials.pcs)
 

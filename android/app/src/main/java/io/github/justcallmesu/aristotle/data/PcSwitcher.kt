@@ -135,6 +135,26 @@ class PcSwitcher(
         if (credentials.pcs.value.any { it.pcId == pcId }) repair.value = pcId
     }
 
+    /** The re-pair [switchAndPairAgain] wants once its switch lands: [followActive] turns it into [repairRequest] atomically. */
+    @Volatile
+    private var repairAfterSwitch: String? = null
+
+    /**
+     * Settings' "Pair again" on a PC that is not the active one (MP6): switches to [pcId] and records its re-pair request in
+     * the same step, so the switch's own request clearing ([followActive]) cannot drop it. Not switched (Unavailable,
+     * Unreadable, Missing): no request. The active PC itself: just the request.
+     */
+    suspend fun switchAndPairAgain(pcId: String): SwitchResult {
+        if (credentials.pointer.value == pcId) {
+            pairAgain(pcId)
+            return SwitchResult.Activated
+        }
+        repairAfterSwitch = pcId
+        val result = switchTo(pcId)
+        if (result != SwitchResult.Activated) repairAfterSwitch = null
+        return result
+    }
+
     /** The re-pair form for [pcId] was opened. */
     fun repairShown(pcId: String) {
         repair.compareAndSet(pcId, null)
@@ -151,7 +171,7 @@ class PcSwitcher(
      * caller shows `R.string.pc_limit_reached`. Back from the form stores nothing. A plain save makes the new PC active.
      */
     fun addPc(): AddPcResult {
-        if (credentials.pcs.value.size >= MAX_PCS) return AddPcResult.LimitReached
+        if (credentials.entryCount() >= MAX_PCS) return AddPcResult.LimitReached
         addAsked.value = true
         return AddPcResult.Started
     }
@@ -277,12 +297,16 @@ class PcSwitcher(
             val now = (state as? CredentialState.Paired)?.credentials?.pcId
             when {
                 now != null && now != last -> {
-                    repair.value = null
+                    // A switch that came with a re-pair request keeps it; any other change clears a pending one.
+                    repair.value = repairAfterSwitch?.takeIf { it == now }
+                    repairAfterSwitch = null
+                    addAsked.value = false
                     effects.activeChanged(last, now)
                     last = now
                 }
                 state is CredentialState.Unpaired -> {
                     repair.value = null
+                    addAsked.value = false
                     last?.let { effects.activeChanged(it, null) }
                     last = null
                 }

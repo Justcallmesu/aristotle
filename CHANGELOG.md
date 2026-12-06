@@ -8,6 +8,22 @@ file at build time and shows the `Phone:` entries only.
 
 ## [Unreleased]
 
+### Added
+
+- Phone: You can pair several PCs with one phone. Tap the PC name on Home to switch to another PC in one tap, or choose Add a PC there (up to 8) to pair one more. Settings › Connection & PCs lists your PCs, where you can rename one, pair it again or unpair it.
+- Phone: Each PC keeps its own things: your chat drafts, pinned chats, the profile you picked, the Home view, Chats or Stocks, the connection history and the stock alerts. Switching PC never mixes them, and pairing the same PC again keeps them.
+- Phone: A PC's name now comes from the PC itself (its host name). You can give it your own name, and two PCs with the same name are told apart by a short code.
+- Phone: Pairing a PC you already know with a new certificate asks "Replace <name>?". You can replace it and keep its settings, or add it as a separate PC.
+- Phone: When a PC removes this phone, or its pairing can no longer be read, Aristotle moves to another PC and shows a note on Home with Pair again.
+
+### Changed
+
+- Phone: Only the PC you are on sends notifications. Stock alerts that another PC raised while you were away stay silent when you switch back and show as already seen.
+- Phone: The ongoing notification names the PC, for example "Connected to little-boy via Tailscale".
+- Phone: Unpair now removes only the PC you pick, and tells you which PC Aristotle goes to next. The PC keeps this phone in its list until you revoke it there with `aristotle-server devices revoke <id>`.
+- Phone: Retry now moved into the offline notice on Home. Pair again on an error page now re-pairs that PC and keeps its settings.
+- Phone: If you go back to an older version of the app, it shows only the active PC; the other PCs come back when you install this version again. This applies to debug installs only; the released app cannot be downgraded.
+
 - Server: `GET /v1/me` and the pairing reply now carry the PC's short host name (`pc.name`), so the phone can show it and spot a known PC behind a new certificate. Older phones ignore it.
 
 ## [2.3.0] - 2026-12-01

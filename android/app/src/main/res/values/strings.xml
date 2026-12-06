@@ -1552,6 +1552,9 @@
     <string name="pc_replace_add">Add as a separate PC</string>
     <string name="pc_replace_cancel">Cancel</string>
     <string name="pair_message_collision">This PC is already paired differently; pair again from Settings.</string>
+    <string name="pair_message_wrong_pc">This is %1$s, not %2$s</string>
+    <string name="pc_replace_several">Several PCs are called %1$s; replace one from Settings › Connection &amp; PCs</string>
+    <string name="pc_banner_title_unreadable">%1$s\'s pairing couldn\'t be read</string>
     <string name="pc_limit_reached">You can pair up to %1$d PCs. Unpair one to add another.</string>
 
     <!-- MP6: PC chip, switch sheet, Settings PC list, unpair, rename, removal banner (design.md §5). -->

@@ -1520,6 +1520,9 @@
     <string name="pc_replace_add">Tambahkan sebagai PC terpisah</string>
     <string name="pc_replace_cancel">Batal</string>
     <string name="pair_message_collision">PC ini sudah disandingkan dengan cara berbeda; sandingkan lagi dari Pengaturan.</string>
+    <string name="pair_message_wrong_pc">Ini %1$s, bukan %2$s</string>
+    <string name="pc_replace_several">Beberapa PC bernama %1$s; ganti salah satunya dari Pengaturan › Koneksi &amp; PC</string>
+    <string name="pc_banner_title_unreadable">Penyandingan %1$s tidak bisa dibaca</string>
     <string name="pc_limit_reached">Anda bisa menyandingkan sampai %1$d PC. Lepaskan satu untuk menambah yang lain.</string>
 
     <!-- MP6: PC chip, switch sheet, Settings PC list, unpair, rename, removal banner (design.md §5). -->

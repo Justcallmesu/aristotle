@@ -79,8 +79,8 @@ class PcSettingsUiTest {
         val action = PcUi.between(app, "override fun pairAgain(pcId: String) {", "override fun addPc() = container.addPc()\n        },\n    )\n    // TY1")
         assertTrue(action.contains("if (pcId == pc.pcId)"))
         assertTrue(action.contains("page = PairedPage.Repair"))
-        assertTrue(action.contains("switchPc(pcId) != SwitchResult.Activated"))
-        assertTrue("the request is asked after the switch settled", app.contains("container.pairAgain(id)"))
+        assertTrue("one atomic switcher call, no delay", action.contains("container.pcSwitcher.switchAndPairAgain(pcId)"))
+        assertFalse("no settle delay any more", app.contains("REPAIR_AFTER_SWITCH_MS") || app.contains("pendingRepair"))
         assertTrue(app.contains("withContext(NonCancellable) { container.pcSwitcher.switchTo(id) }"))
     }
 
@@ -234,11 +234,18 @@ class PcSettingsUiTest {
     }
 
     @Test
+    fun theBannerTitleSaysWhatHappenedPerReasonAndAnOwnUnpairShowsNone() {
+        assertEquals(io.github.justcallmesu.aristotle.R.string.pc_banner_title, PcRemovedRules.title(RemovalReason.Revoked))
+        assertEquals(io.github.justcallmesu.aristotle.R.string.pc_banner_title_unreadable, PcRemovedRules.title(RemovalReason.Unreadable))
+        assertNull("the user's own Unpair is no news", PcRemovedRules.shown(PcRemoved("a", "a", RemovalReason.Unpaired)))
+    }
+
+    @Test
     fun theBannerFollowsTheSpec() {
         assertTrue(banner.contains("surfaceContainerHighest"))
         assertTrue(banner.contains("MaterialTheme.shapes.medium"))
         assertTrue("error-coloured ic_error, 20 dp, decoration", banner.contains("R.drawable.ic_error") && banner.contains("tint = colors.error") && banner.contains("BANNER_ICON = 20.dp"))
-        assertTrue(banner.contains("R.string.pc_banner_title, removed.name"))
+        assertTrue(banner.contains("PcRemovedRules.title(removed.reason), removed.name"))
         assertTrue(banner.contains("MaterialTheme.typography.titleSmall"))
         assertTrue(banner.contains("R.string.pc_banner_body, it"))
         assertTrue(banner.contains("colors.onSurfaceVariant"))

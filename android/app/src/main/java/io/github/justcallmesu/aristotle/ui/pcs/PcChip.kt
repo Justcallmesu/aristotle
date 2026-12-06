@@ -13,12 +13,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +57,15 @@ fun HomePcChip(
     modifier: Modifier = Modifier,
 ) {
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    // §5: closing the sheet returns focus to the chip (TalkBack lands where it started).
+    val chipFocus = remember { FocusRequester() }
+    var returnFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(returnFocus) {
+        if (!returnFocus) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { chipFocus.requestFocus() }
+        returnFocus = false
+    }
     val labels = pcs.labels
     val activeLabel = pcs.active?.let { labels[it.pcId] } ?: PcLabel(address.ifEmpty { "—" }, null)
     val state = PcChipRules.state(link)
@@ -63,6 +77,7 @@ fun HomePcChip(
         status = statusText,
         statusLive = link is LinkState.Offline,
         onOpen = { sheetOpen = true },
+        focusRequester = chipFocus,
         modifier = modifier,
     )
     if (sheetOpen) {
@@ -71,7 +86,10 @@ fun HomePcChip(
             labels = labels,
             activeLine = activeRowLine(PcChipRules.status(link), state, address, timeText),
             actions = pcs.actions,
-            onDismiss = { sheetOpen = false },
+            onDismiss = {
+                sheetOpen = false
+                returnFocus = true
+            },
         )
     }
 }
@@ -113,6 +131,7 @@ fun PcChip(
     statusLive: Boolean,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val spoken = if (label.suffix == null) label.name else stringResource(R.string.pc_fingerprint_spoken, label.name, label.suffix)
@@ -129,7 +148,7 @@ fun PcChip(
             color = Color.Transparent,
             contentColor = colors.onSurface,
             border = BorderStroke(CHIP_BORDER, colors.outline),
-            modifier = Modifier.clearAndSetSemantics {
+            modifier = (if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier).clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = description
                 onClick(label = clickLabel) { onOpen(); true }

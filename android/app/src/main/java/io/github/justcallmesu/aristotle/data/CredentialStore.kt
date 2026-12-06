@@ -103,6 +103,9 @@ class CredentialStore(
         result
     }
 
+    /** How many `pc.` entries are stored, listed or not: the count [save] caps at [MAX_PCS] (an entry that does not parse is not listed). */
+    fun entryCount(): Int = storage.keys().count { it.startsWith(ENTRY_PREFIX) }
+
     /**
      * Throws when the Keystore cannot seal the token; nothing is stored or removed then. [replacing]: the PC entry a
      * re-pair (TS1) replaces. It stays stored and active until the new pairing is written, and is removed in the same
@@ -120,7 +123,7 @@ class CredentialStore(
             if (held != null && !samePin(held, credentials.fingerprint)) return@locked SaveResult.Refused(SaveRefusal.Collision)
         }
         val adds = storage.get(entryKey(credentials.pcId)) == null && (replacing == null || storage.get(entryKey(replacing)) == null)
-        if (adds && storage.keys().count { it.startsWith(ENTRY_PREFIX) } >= MAX_PCS) return@locked SaveResult.Refused(SaveRefusal.Full)
+        if (adds && entryCount() >= MAX_PCS) return@locked SaveResult.Refused(SaveRefusal.Full)
         val sealed = codec.encode(credentials)
         if (!commitIf()) return@locked SaveResult.Cancelled
         val changes = linkedMapOf<String, String?>(

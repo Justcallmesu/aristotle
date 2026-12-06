@@ -30,8 +30,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +72,9 @@ sealed interface PairMessage {
 
     /** [io.github.justcallmesu.aristotle.data.MAX_PCS] PCs are stored (m12): not stored; the code is spent. */
     data object Full : PairMessage
+
+    /** P21: an explicit re-pair of [expectedName] was answered by the stored PC [thisName]: nothing stored; the code is spent. */
+    data class WrongPc(val thisName: String, val expectedName: String) : PairMessage
 }
 
 sealed interface PairStep {
@@ -107,8 +112,11 @@ data class PairUiState(
     val replaceOffer: ReplaceOffer? = null,
 )
 
-/** The Replace dialog's content: the name both PCs share and the first 8 hex digits of each pin ("4F2A 91C0"). */
-data class ReplaceOffer(val name: String, val onPhone: String, val thisPc: String)
+/**
+ * The Replace dialog's content: the name both PCs share and the first 8 hex digits of each pin ("4F2A 91C0"). [several]:
+ * 2+ stored PCs carry the name (P22), so Replace is not offered, only Add as a separate PC and Cancel.
+ */
+data class ReplaceOffer(val name: String, val onPhone: String, val thisPc: String, val several: Boolean = false)
 
 /**
  * The pair form. [savePairing] stores a pairing the PC accepted: [replacing] is the stored PC it re-pairs (null: a new
@@ -133,6 +141,8 @@ class PairViewModel(
     private val replacing: String? = null,
     private val matcher: PairMatcher = PairMatcher.None,
     private val recordName: (pcId: String, name: String) -> Unit = { _, _ -> },
+    /** The name a stored PC is shown by, for the P21 refusal line; the pc id when not given (tests). */
+    private val labelOf: (pcId: String) -> String = { it },
 ) : ViewModel(scope) {
     private val state = MutableStateFlow(PairUiState(deviceName = defaultDeviceName.take(MAX_NAME)))
     val uiState: StateFlow<PairUiState> = state.asStateFlow()
@@ -144,7 +154,7 @@ class PairViewModel(
     /** The pairing the Replace dialog is about; kept here, never in the UI state (it holds the token). */
     private var offered: Offered? = null
 
-    private class Offered(val paired: PcCredentials, val serverName: String?, val old: String)
+    private class Offered(val paired: PcCredentials, val serverName: String?, val old: String, val several: Boolean = false)
 
     /**
      * Back or the arrow on a re-pair (TS1b): the probe or pairing under way stops, and a pairing the PC accepted
@@ -285,7 +295,10 @@ class PairViewModel(
                     addressInfo = info,
                 )
                 if (replacing != null) {
-                    store(paired, replacing, result.pcName)
+                    // P21: an explicit re-pair of A answered by ANOTHER stored PC (its pin) stores nothing; A stays.
+                    val other = (matcher.match(step.fingerprint, null) as? PairMatch.SamePc)?.pcId?.takeIf { it != replacing }
+                    if (other != null) backToEntry(message = PairMessage.WrongPc(thisName = labelOf(other), expectedName = labelOf(replacing)))
+                    else store(paired, replacing, result.pcName)
                 } else when (val match = matcher.match(step.fingerprint, result.pcName)) {
                     PairMatch.None -> store(paired, null, result.pcName)
                     // Q153: the PC that is stored already, again: that row, no second one.
@@ -313,15 +326,19 @@ class PairViewModel(
         if (cancelled.get()) return
         state.update { it.copy(busy = true, replaceOffer = null) }
         try {
-            when (val saved = savePairing(paired, replacing) { !cancelled.get() }) {
-                SaveResult.Saved -> serverName?.let { recordName(paired.pcId, it) }
-                SaveResult.Cancelled -> state.update { it.copy(busy = false) }
-                is SaveResult.Refused -> backToEntry(
-                    message = when (saved.reason) {
-                        SaveRefusal.Collision -> PairMessage.Collision
-                        SaveRefusal.Full -> PairMessage.Full
-                    },
-                )
+            // The commit makes the new PC active and the route change clears this ViewModel's scope: what follows the
+            // commit (the name record here, the old PC's cleanup in the store) must not be cut by that (MP5 review MINOR 3).
+            withContext(NonCancellable) {
+                when (val saved = savePairing(paired, replacing) { !cancelled.get() }) {
+                    SaveResult.Saved -> serverName?.let { recordName(paired.pcId, it) }
+                    SaveResult.Cancelled -> state.update { it.copy(busy = false) }
+                    is SaveResult.Refused -> backToEntry(
+                        message = when (saved.reason) {
+                            SaveRefusal.Collision -> PairMessage.Collision
+                            SaveRefusal.Full -> PairMessage.Full
+                        },
+                    )
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -333,14 +350,20 @@ class PairViewModel(
 
     private fun offer(paired: PcCredentials, serverName: String?, match: PairMatch.SameName, pin: ByteArray) {
         if (cancelled.get()) return
-        offered = Offered(paired, serverName, match.pcId)
+        offered = Offered(paired, serverName, match.pcId, match.several)
         state.update {
-            it.copy(busy = false, replaceOffer = ReplaceOffer(match.name, shortFingerprint(match.storedFingerprint), shortFingerprint(Fingerprint.format(pin))))
+            it.copy(
+                busy = false,
+                replaceOffer = ReplaceOffer(match.name, shortFingerprint(match.storedFingerprint), shortFingerprint(Fingerprint.format(pin)), match.several),
+            )
         }
     }
 
-    /** "Replace": the stored PC with this name is re-paired with the new pairing, its data carried over (Q160). */
-    fun onReplace() = decide { it.old }
+    /** "Replace": the stored PC with this name is re-paired with the new pairing, its data carried over (Q160). Never with namesakes (P22). */
+    fun onReplace() {
+        if (offered?.several == true) return
+        decide { it.old }
+    }
 
     /** "Add as a separate PC": stored beside the other (Q163). */
     fun onAddSeparately() = decide { null }

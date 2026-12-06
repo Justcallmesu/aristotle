@@ -34,6 +34,7 @@ import io.github.justcallmesu.aristotle.data.SwitchResult
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcActions
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
 import io.github.justcallmesu.aristotle.ui.pcs.PcEntries
+import io.github.justcallmesu.aristotle.ui.pcs.PcLabels
 import io.github.justcallmesu.aristotle.ui.settings.PcListActions
 import io.github.justcallmesu.aristotle.ui.settings.SettingsPcs
 import kotlinx.coroutines.NonCancellable
@@ -167,6 +168,10 @@ private fun newPairViewModel(container: AppContainer, defaultDeviceName: String,
     replacing = replacing,
     matcher = container.pairMatcher,
     recordName = container.pcNames::recordServer,
+    labelOf = { id ->
+        val entries = PcEntries.build(container.credentials.pcs.value, container.pcNames.all.value, null)
+        PcLabels.of(entries)[id]?.text ?: id
+    },
 )
 
 /**
@@ -395,16 +400,8 @@ private fun PairedPages(
     // Each "Pair again" starts from an empty form; Back from it returns where it was opened (Settings or Home, Q160).
     var repairCount by rememberSaveable(pc.pcId) { mutableIntStateOf(0) }
     var repairBack by rememberSaveable(pc.pcId) { mutableStateOf(PairedPage.SettingsConnection) }
-    // MP6: the PC list's "Pair again" on a PC that is not active switches to it first; its re-pair form is asked for once the
-    // switch has settled (every active-PC change clears a pending request, PcSwitcher.followActive), on that PC's Home (Q160).
-    var pendingRepair by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(pendingRepair, pc.pcId) {
-        val id = pendingRepair ?: return@LaunchedEffect
-        if (id != pc.pcId) return@LaunchedEffect
-        delay(REPAIR_AFTER_SWITCH_MS)
-        pendingRepair = null
-        container.pairAgain(id)
-    }
+    // MP6: the PC list's "Pair again" on a PC that is not active switches to it and records its re-pair request in one
+    // PcSwitcher call (switchAndPairAgain), so the switch cannot clear it; the form opens on that PC's Home (Q160).
     LaunchedEffect(page) { if (page == PairedPage.FirstRunGuide) settings.markBatteryGuideShown() }
     // Home's "Pair again" (Q160, red-team M5): the re-pair form for this PC, never a forget.
     val repairRequest by container.pcSwitcher.repairRequest.collectAsStateWithLifecycle()
@@ -492,10 +489,7 @@ private fun PairedPages(
                     repairCount += 1
                     page = PairedPage.Repair
                 } else {
-                    scope.launch {
-                        pendingRepair = pcId
-                        if (switchPc(pcId) != SwitchResult.Activated) pendingRepair = null
-                    }
+                    scope.launch { withContext(NonCancellable) { container.pcSwitcher.switchAndPairAgain(pcId) } }
                 }
             }
             override fun addPc() = container.addPc()
@@ -977,6 +971,3 @@ private const val STOCKS_ROUTES = "stocks-routes"
 private const val STOCK_ROUTES = "stock-routes"
 private const val SETTINGS_VIEW_MODEL = "settings"
 private const val UNLOCKED_CONTENT = "unlocked"
-
-/** Time for [PcSwitcher]'s active-PC follow-up (it clears a pending re-pair request) to run before a re-pair is asked for after a switch. */
-private const val REPAIR_AFTER_SWITCH_MS = 150L

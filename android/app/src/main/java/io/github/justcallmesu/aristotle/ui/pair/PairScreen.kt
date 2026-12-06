@@ -129,7 +129,7 @@ private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
         title = { Text(stringResource(R.string.pc_replace_title, offer.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Text(stringResource(R.string.pc_replace_text, offer.name))
+                Text(stringResource(if (offer.several) R.string.pc_replace_several else R.string.pc_replace_text, offer.name))
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)) {
                         Text("${stringResource(R.string.pc_replace_on_phone)} ${offer.onPhone}", fontFamily = AtkinsonMonoFamily, style = MaterialTheme.typography.bodyMedium)
@@ -140,7 +140,7 @@ private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
         },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Button(onClick = actions.onReplace, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_action)) }
+                if (!offer.several) Button(onClick = actions.onReplace, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_action)) }
                 FilledTonalButton(onClick = actions.onAddSeparately, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_add)) }
                 TextButton(onClick = actions.onReplaceCancelled, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_cancel)) }
             }
@@ -427,5 +427,6 @@ private fun messageText(message: PairMessage): String = when (message) {
     PairMessage.StoreFailed -> stringResource(R.string.pair_message_store_failed, stringResource(R.string.pair_command))
     PairMessage.Collision -> stringResource(R.string.pair_message_collision)
     PairMessage.Full -> stringResource(R.string.pc_limit_reached, MAX_PCS)
+    is PairMessage.WrongPc -> stringResource(R.string.pair_message_wrong_pc, message.thisName, message.expectedName)
     is PairMessage.Rejected -> stringResource(R.string.pair_message_rejected, message.status)
 }
