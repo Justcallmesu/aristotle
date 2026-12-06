@@ -19,6 +19,8 @@ class PcRecords(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Empties the connection history of one PC (Q73), which Unpair ends too; the other PCs' lines stay. */
     private val clearHistory: suspend (pcId: String) -> Unit = {},
+    /** Copies one PC's connection history to another id (re-pair, MP3b); the old lines go with [clearHistory]. */
+    private val copyHistory: suspend (from: String, to: String) -> Unit = { _, _ -> },
     private val names: PcNames? = null,
     private val homeModes: HomeModes? = null,
     /** The PC's stock alert cursor and last look ([io.github.justcallmesu.aristotle.data.stocks.StockAlertStore.clear]). */
@@ -57,13 +59,25 @@ class PcRecords(
 
     /**
      * Re-pair succeeded with [paired]: it is stored and made active and [old]'s entry removed in one commit, and only
-     * then are [old]'s settings removed. A failed save throws and leaves [old] as it was; [wanted] false (the re-pair
-     * was cancelled) writes nothing. Drafts stay: they belong to sessions, most likely on the same PC. Returns
-     * whether [paired] was stored.
+     * then are [old]'s settings, drafts and history removed. Drafts and history are copied to the new id first (MP3b).
+     * A failed save throws and leaves [old] as it was; [wanted] false (the re-pair was cancelled) commits nothing.
+     * Returns whether [paired] was stored.
      */
     suspend fun replace(old: String, paired: PcCredentials, wanted: () -> Boolean = { true }): Boolean {
+        // Q153, MP3b: the PC's drafts and history follow it to the new id, on disk BEFORE the commit. A pairing that never
+        // commits leaves copies under an id with no entry; the start sweep removes them.
+        if (old != paired.pcId && wanted()) {
+            withContext(io) { drafts.copy(old, paired.pcId, durable = true) }
+            copyHistory(old, paired.pcId)
+        }
         if (!credentials.save(paired, replacing = old, commitIf = wanted)) return false
-        if (old != paired.pcId) withContext(io) { forgetSettings(old, durable = true) }
+        if (old != paired.pcId) {
+            withContext(io) {
+                forgetSettings(old, durable = true)
+                drafts.clear(old, durable = true)
+            }
+            clearHistory(old)
+        }
         // D48: the old PC's version goes; the new PC's entry is never touched, so its first /v1/me survives this.
         if (old != paired.pcId) ServerVersions.clear(old)
         return true

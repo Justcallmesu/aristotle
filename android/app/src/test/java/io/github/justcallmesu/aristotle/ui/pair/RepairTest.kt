@@ -2,6 +2,7 @@ package io.github.justcallmesu.aristotle.ui.pair
 
 import io.github.justcallmesu.aristotle.data.AesGcmTokenCipher
 import io.github.justcallmesu.aristotle.data.CertificateSource
+import io.github.justcallmesu.aristotle.data.ConnectionLog
 import io.github.justcallmesu.aristotle.data.CredentialCodec
 import io.github.justcallmesu.aristotle.data.CredentialState
 import io.github.justcallmesu.aristotle.data.CredentialStore
@@ -21,7 +22,9 @@ import io.github.justcallmesu.aristotle.data.softwareKey
 import java.security.ProviderException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,7 +58,14 @@ class RepairTest {
     private val pins = SessionPins(pinsStore)
     private val drafts = ChatDrafts(draftsStore)
     // io = Unconfined: PcRecords.replace hops to Dispatchers.IO to forget the old PC's settings; the default would finish them after the asserts.
-    private val records = PcRecords(credentials, selection, pins, drafts, io = Dispatchers.Unconfined)
+    private val historyStore = MemoryStore()
+    private val log = ConnectionLog(historyStore, CoroutineScope(SupervisorJob()), clock = { 1_000_000L }, io = Dispatchers.Unconfined)
+    private val records = PcRecords(
+        credentials, selection, pins, drafts,
+        io = Dispatchers.Unconfined,
+        clearHistory = { log.clear(it) },
+        copyHistory = { from, to -> log.copy(from, to) },
+    )
 
     private var answer: PairResult = PairResult.Paired("dev_new000000000", DeviceToken("new-token"), listOf(lan))
 
@@ -73,7 +83,12 @@ class RepairTest {
         selection.select("work")
         pins.set(old.pcId, null, "s1", pinned = true)
         drafts.put(old.pcId, "s1", "half a thought")
+        historyStore.put("entries", historyLine(old.pcId))
     }
+
+    private fun historyLine(pc: String) = "{\"at\":999000,\"kind\":\"CantScan\",\"pc\":\"$pc\"}"
+
+    private val new = "dev_new000000000"
 
     private fun repair(): PairViewModel {
         val vm = PairViewModel(
@@ -137,7 +152,66 @@ class RepairTest {
         assertNotNull(storage.get("pc.dev_new000000000"))
         assertNull(settingsStore.get("profile.${old.pcId}"))
         assertEquals(emptySet<String>(), pins.of(old.pcId, null))
+        assertEquals("half a thought", drafts.get(new, "s1"))
+        assertEquals("", drafts.get(old.pcId, "s1"))
+    }
+
+    @Test
+    fun successMovesTheHistoryToTheNewPcIdAndLeavesNoLinesUnderTheOldOne() {
+        repair()
+        assertEquals(listOf(historyLine(new)), historyStore.get("entries")!!.lines())
+        assertEquals(listOf(999_000L), runBlocking { log.entries(new).first() }.map { it.at })
+    }
+
+    /** Home's "Pair again" (Q160) opens the same RepairRoute and ends in the same records.replace. */
+    @Test
+    fun homePairAgainKeepsDraftsAndHistoryUnderTheNewPcIdToo() {
+        repair()
+        assertEquals("half a thought", drafts.get(new, "s1"))
+        assertEquals(listOf(historyLine(new)), historyStore.get("entries")!!.lines())
+    }
+
+    @Test
+    fun aCancelKeepsTheOldPcsDraftsAndTheCopiesAreSweptAtTheNextStart() {
+        lateinit var vm: PairViewModel
+        vm = PairViewModel(
+            credentials, pairing, probe, "POCO X5 Pro 5G", CoroutineScope(Dispatchers.Unconfined),
+            savePairing = { paired, wanted ->
+                // Back lands after the copy and before the commit.
+                var asked = 0
+                records.replace(old.pcId, paired) { if (++asked > 1) vm.cancel(); wanted() }
+            },
+        )
+        vm.onAddressChange("192.168.1.23")
+        vm.onCodeChange("k7q2m9xd")
+        vm.onContinue()
+        vm.onFingerprintMatches()
+        assertOldIntact()
+        assertNull(storage.get("pc.$new"))
         assertEquals("half a thought", drafts.get(old.pcId, "s1"))
+        assertEquals("half a thought", drafts.get(new, "s1")) // the copy waits for the sweep
+        assertEquals(setOf(historyLine(old.pcId), historyLine(new)), historyStore.get("entries")!!.lines().toSet())
+        val stored = setOf(old.pcId)
+        drafts.sweep(stored)
+        log.sweep(stored)
+        assertEquals("", drafts.get(new, "s1"))
+        assertEquals("half a thought", drafts.get(old.pcId, "s1"))
+        assertEquals(listOf(historyLine(old.pcId)), historyStore.get("entries")!!.lines())
+    }
+
+    @Test
+    fun aKillBetweenTheCopyAndTheSaveLeavesTheOldDataIntactAndTheCopiesSwept() {
+        // Simulated: the copies are written, the credential save never happens.
+        drafts.copy(old.pcId, new, durable = true)
+        runBlocking { log.copy(old.pcId, new) }
+        assertEquals("half a thought", drafts.get(old.pcId, "s1"))
+        assertEquals(old.pcId, (reloaded() as CredentialState.Paired).credentials.pcId)
+        val stored = setOf(old.pcId)
+        drafts.sweep(stored)
+        log.sweep(stored)
+        assertEquals("", drafts.get(new, "s1"))
+        assertEquals("half a thought", drafts.get(old.pcId, "s1"))
+        assertEquals(listOf(historyLine(old.pcId)), historyStore.get("entries")!!.lines())
     }
 
     @Test

@@ -271,6 +271,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     val records = PcRecords(
         credentials, profileSelection, pins, drafts,
         clearHistory = { pcId -> connectionLog.clear(pcId) },
+        copyHistory = { from, to -> connectionLog.copy(from, to) },
         names = pcNames,
         homeModes = homeModes,
         clearAlerts = { pcId -> stockAlerts.clear(pcId) },

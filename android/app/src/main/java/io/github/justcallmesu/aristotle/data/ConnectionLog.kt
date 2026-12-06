@@ -172,6 +172,22 @@ class ConnectionLog(
     }
 
     /**
+     * Re-pair (Q153, MP3b): [from]'s lines are copied to [to], re-stamped, in ONE durable write; [from]'s lines stay until
+     * [clear]. Read from the file, like [clear].
+     */
+    suspend fun copy(from: String, to: String) = withContext(io) {
+        if (from == to) return@withContext
+        mutex.withLock {
+            val all = read()
+            val copies = all.filter { it.pc == from }.map { it.copy(pc = to) }
+            if (copies.isEmpty()) return@withLock
+            val next = prune((all + copies).sortedByDescending { it.at })
+            storage.edit(mapOf(KEY to encode(next)), durable = true)
+            current.value = next
+        }
+    }
+
+    /**
      * Start step (MP3), before [start]: every line with no `pc` is stamped with [activePc] on disk, in ONE write; a second
      * run finds nothing to stamp. Never done at read time, so a switch cannot move a line between PCs. Without an active
      * PC the lines stay as they are. A line this build cannot parse is left alone.

@@ -1,0 +1,20 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+gate exit 0
+== M23 re-pair skips the draft copy
+PcRecordsOrderTest > aReplaceWritesTheNewEntryAndDropsTheOldOneInOneCommit FAILED
+    java.lang.AssertionError at PcRecordsOrderTest.kt:80
+PcRecordsPerPcTest > aRePairCopiesDraftsAndHistoryToTheNewIdThenEndsTheOldOnes FAILED
+RepairTest > successReplacesTheOldPairingAndItsSettingsButKeepsDrafts FAILED
+RepairTest > homePairAgainKeepsDraftsAndHistoryUnderTheNewPcIdToo FAILED
+RepairTest > aCancelKeepsTheOldPcsDraftsAndTheCopiesAreSweptAtTheNextStart FAILED
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 25s
+KILLED: tests failed (exit 1); restored sha256 match
+M23 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcRecordsOrderTest.xml
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcRecordsPerPcTest.xml
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.ui.pair.RepairTest.xml
+3

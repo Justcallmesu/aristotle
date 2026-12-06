@@ -190,6 +190,24 @@ class ConnectionLogPerPcTest {
     }
 
     @Test
+    fun copyRestampsOnePcsLinesToTheNewPcInOneDurableEditAndKeepsTheSource() = runBlocking {
+        storage.map["entries"] = listOf(
+            line(10 * DAY, "CantScan", a), line(10 * DAY - 1, "NotFound", b), line(10 * DAY - 2, "Demoted", a),
+        ).joinToString("\n")
+        val log = ConnectionLog(storage, scope, clock = { now }, io = Dispatchers.Default)
+        log.copy(a, "dev_cccccccccccc")
+        assertEquals(1, storage.edits)
+        assertEquals(0, storage.singles)
+        val lines = storage.map["entries"]!!.lines()
+        assertEquals(5, lines.size)
+        assertEquals(2, lines.count { it.contains("\"pc\":\"dev_cccccccccccc\"") })
+        assertEquals(2, lines.count { it.contains("\"pc\":\"$a\"") })
+        assertEquals(1, lines.count { it.contains("\"pc\":\"$b\"") })
+        log.copy("dev_nobody", b) // nothing to copy: no write
+        assertEquals(1, storage.edits)
+    }
+
+    @Test
     fun theLineThisBuildWritesIsTheOneTheV230DecoderIsGiven() {
         // Pinned byte for byte: the scratch test in the v2.3.0 tree decodes this very text (ignoreUnknownKeys there).
         val line = json.encodeToString(LogEntry.serializer(), LogEntry.of(ConnectionEvent.Connected("dev_aaaaaaaaaaaa", lan), 1_000))

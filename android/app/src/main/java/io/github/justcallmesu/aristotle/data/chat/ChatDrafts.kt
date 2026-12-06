@@ -61,6 +61,28 @@ class ChatDrafts(private val store: KeyValueStore, private val clock: () -> Inst
     }
 
     /**
+     * Re-pair (Q153, MP3b): [from]'s drafts are copied to [to] with their times, in ONE write ([durable]: on disk before it
+     * returns); [from]'s stay until [clear]. When [to] already holds a draft for a session, the newer time wins (a tie
+     * keeps the one [to] holds).
+     */
+    fun copy(from: String, to: String, durable: Boolean = false) = synchronized(lock) {
+        ensureMigrated(from)
+        if (from == to) return@synchronized
+        val changes = linkedMapOf<String, String?>()
+        store.keys().filter { it.startsWith(PREFIX + from + SEP) }.forEach { draftKey ->
+            val sessionId = draftKey.removePrefix(PREFIX + from + SEP)
+            val text = store.get(draftKey)?.takeIf { it.isNotEmpty() } ?: return@forEach
+            val time = store.get(timestampKey(from, sessionId))?.toLongOrNull() ?: clock().toEpochMilli()
+            val heldTime = store.get(timestampKey(to, sessionId))?.toLongOrNull()
+            val heldNewer = store.get(key(to, sessionId)) != null && (heldTime ?: Long.MIN_VALUE) >= time
+            if (heldNewer) return@forEach
+            changes[key(to, sessionId)] = text
+            changes[timestampKey(to, sessionId)] = time.toString()
+        }
+        if (changes.isNotEmpty()) store.edit(changes, durable)
+    }
+
+    /**
      * The start step: the keys of builds before MP3 move to [pcId], the PC active now, in ONE write; running it again
      * changes nothing. A legacy draft without a time gets the time now; when the PC already holds a draft for the same
      * session, the newer one wins. null (no active PC): nothing moves, the first access with a PC does it.
@@ -96,9 +118,12 @@ class ChatDrafts(private val store: KeyValueStore, private val clock: () -> Inst
             val sessionId = legacyKey.removePrefix(LEGACY_PREFIX)
             val legacyTimeKey = LEGACY_TIMESTAMP_PREFIX + sessionId
             val text = store.get(legacyKey)
-            val legacyTime = store.get(legacyTimeKey)?.toLongOrNull() ?: clock().toEpochMilli()
+            val stampedTime = store.get(legacyTimeKey)?.toLongOrNull()
+            val legacyTime = stampedTime ?: clock().toEpochMilli()
             val heldTime = store.get(timestampKey(pcId, sessionId))?.toLongOrNull()
-            val heldNewer = store.get(key(pcId, sessionId)) != null && heldTime != null && heldTime >= legacyTime
+            // A legacy draft with no time of its own never beats a draft the PC already holds.
+            val held = store.get(key(pcId, sessionId)) != null
+            val heldNewer = held && (stampedTime == null || (heldTime != null && heldTime >= legacyTime))
             if (!text.isNullOrEmpty() && !heldNewer) {
                 changes[key(pcId, sessionId)] = text
                 changes[timestampKey(pcId, sessionId)] = legacyTime.toString()

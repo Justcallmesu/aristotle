@@ -104,8 +104,8 @@ class PcDataMigrationTest {
     fun everyFileIsWrittenWithEditOnlyAndASecondRunWritesNothing() {
         run()
         files.forEach { assertEquals(0, it.singles) }
-        // Migration and sweep are one edit each: at most two commits to a file in one start.
-        files.forEach { assertTrue("edits ${it.edits}", it.edits <= 2) }
+        // Exact counts: migration and sweep are one edit each, so a file with both a legacy key and a swept key gets two.
+        assertEquals(listOf(1, 1, 1, 2, 2, 2), files.map { it.edits })
         val before = files.map { it.snapshot() }
         val edits = files.map { it.edits }
         run()

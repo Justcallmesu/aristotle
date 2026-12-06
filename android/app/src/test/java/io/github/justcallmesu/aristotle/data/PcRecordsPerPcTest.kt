@@ -19,6 +19,7 @@ class PcRecordsPerPcTest {
     private val draftsStore = MemoryStore()
     private val drafts = ChatDrafts(draftsStore)
     private val cleared = mutableListOf<String>()
+    private val copied = mutableListOf<Pair<String, String>>()
     private val records = PcRecords(
         credentials,
         ProfileSelection(MemoryStore()),
@@ -26,6 +27,7 @@ class PcRecordsPerPcTest {
         drafts,
         io = Dispatchers.Unconfined,
         clearHistory = { cleared += it },
+        copyHistory = { from, to -> copied += from to to },
     )
 
     @Test
@@ -40,6 +42,26 @@ class PcRecordsPerPcTest {
         assertEquals("for A", drafts.get(a.pcId, "s1"))
         assertEquals("", drafts.get(b.pcId, "s1"))
         assertEquals(setOf(b.pcId), cleared.toSet())
+    }
+
+    @Test
+    fun aRePairCopiesDraftsAndHistoryToTheNewIdThenEndsTheOldOnes() {
+        runBlocking { credentials.save(a) }
+        drafts.put(a.pcId, "s1", "for A")
+        assertEquals(true, runBlocking { records.replace(a.pcId, b) })
+        assertEquals("for A", drafts.get(b.pcId, "s1"))
+        assertEquals("", drafts.get(a.pcId, "s1"))
+        assertEquals(listOf(a.pcId to b.pcId), copied)
+        assertEquals(listOf(a.pcId), cleared)
+    }
+
+    @Test
+    fun aRePairThatIsNotWantedKeepsTheOldDraftsAndClearsNothing() {
+        runBlocking { credentials.save(a) }
+        drafts.put(a.pcId, "s1", "for A")
+        assertEquals(false, runBlocking { records.replace(a.pcId, b) { false } })
+        assertEquals("for A", drafts.get(a.pcId, "s1"))
+        assertEquals(emptyList<String>(), cleared)
     }
 
     @Test

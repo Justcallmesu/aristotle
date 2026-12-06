@@ -164,4 +164,64 @@ class ChatDraftsPerPcTest {
         assertEquals("", drafts.get(b, "old"))
         assertEquals("new B", drafts.get(b, "new"))
     }
+
+    @Test
+    fun aLegacyDraftWithoutATimeNeverBeatsTheDraftThePcHolds() {
+        val store = EditCountingStore(
+            mapOf(
+                "draft:s1" to "legacy, no time",
+                "pcdraft:$a:s1" to "held", "pcdraft_time:$a:s1" to "1",
+                "draft:s2" to "legacy, no time", // nothing held: it moves
+            ),
+        )
+        drafts(store).migrate(a)
+        assertEquals("held", store.get("pcdraft:$a:s1"))
+        assertEquals("1", store.get("pcdraft_time:$a:s1"))
+        assertEquals("legacy, no time", store.get("pcdraft:$a:s2"))
+        assertNull(store.get("draft:s1"))
+    }
+
+    @Test
+    fun copyMovesEveryDraftAndTimeToTheNewPcInOneDurableEditAndKeepsTheSource() {
+        val store = EditCountingStore()
+        val drafts = drafts(store)
+        now = 100; drafts.put(a, "s1", "one")
+        now = 200; drafts.put(a, "s2", "two")
+        drafts.put(b, "s1", "for B")
+        val edits = store.edits
+        drafts.copy(a, "dev_cccccccccccc", durable = true)
+        assertEquals(edits + 1, store.edits)
+        assertEquals("one", drafts.get("dev_cccccccccccc", "s1"))
+        assertEquals("two", drafts.get("dev_cccccccccccc", "s2"))
+        assertEquals("100", store.get("pcdraft_time:dev_cccccccccccc:s1"))
+        assertEquals("200", store.get("pcdraft_time:dev_cccccccccccc:s2"))
+        assertEquals("one", drafts.get(a, "s1"))
+        assertEquals("for B", drafts.get(b, "s1"))
+        drafts.clear(a, durable = true)
+        assertEquals("one", drafts.get("dev_cccccccccccc", "s1"))
+    }
+
+    @Test
+    fun copyKeepsTheNewerDraftWhenTheNewPcAlreadyHoldsOne() {
+        val store = EditCountingStore(
+            mapOf(
+                "pcdraft:$a:newer" to "from A", "pcdraft_time:$a:newer" to "300",
+                "pcdraft:$b:newer" to "held old", "pcdraft_time:$b:newer" to "200",
+                "pcdraft:$a:older" to "from A old", "pcdraft_time:$a:older" to "100",
+                "pcdraft:$b:older" to "held new", "pcdraft_time:$b:older" to "200",
+            ),
+        )
+        val drafts = drafts(store)
+        drafts.copy(a, b)
+        assertEquals("from A", drafts.get(b, "newer"))
+        assertEquals("300", store.get("pcdraft_time:$b:newer"))
+        assertEquals("held new", drafts.get(b, "older"))
+    }
+
+    @Test
+    fun copyWithNothingToCopyWritesNothing() {
+        val store = EditCountingStore(mapOf("pcdraft:$b:s1" to "x", "pcdraft_time:$b:s1" to "1"))
+        drafts(store).copy(a, b, durable = true)
+        assertEquals(0, store.edits)
+    }
 }
