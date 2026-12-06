@@ -277,7 +277,7 @@ class PcSwitcherTest {
     fun `e - Unpair of a PC that is not active removes THAT PC and keeps the active one`() {
         val app = twoPcs()
         val keptA = app.keysOf(a)
-        assertEquals("A stays active", a.pcId, app.switcher.nextAfterRemoving(b.pcId))
+        assertEquals("A stays active", a.pcId, runBlocking { app.switcher.nextAfterRemoving(b.pcId) })
         runBlocking { app.switcher.remove(b.pcId, RemovalReason.Unpaired) }
         assertEquals(CredentialState.Paired(a), app.credentials.state.value)
         assertEquals(emptySet<String>(), app.keysOf(b))
@@ -290,7 +290,7 @@ class PcSwitcherTest {
     @Test
     fun `e - Unpair of the active PC moves to the one nextAfterRemoving named`() {
         val app = twoPcs()
-        val next = app.switcher.nextAfterRemoving(a.pcId)
+        val next = runBlocking { app.switcher.nextAfterRemoving(a.pcId) }
         assertEquals(b.pcId, next)
         runBlocking { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
         assertEquals(CredentialState.Paired(b), app.credentials.state.value)
@@ -302,7 +302,7 @@ class PcSwitcherTest {
     fun `e - Unpair of the last PC ends on the pair screen, empties the debug log and names nothing next`() {
         val app = App()
         runBlocking { app.credentials.load(); app.credentials.save(a) }
-        assertNull(app.switcher.nextAfterRemoving(a.pcId))
+        assertNull(runBlocking { app.switcher.nextAfterRemoving(a.pcId) })
         runBlocking { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
         assertEquals(CredentialState.Unpaired, app.credentials.state.value)
         assertEquals(RemovalReason.Unpaired, app.switcher.pairScreen.value)
@@ -320,6 +320,110 @@ class PcSwitcherTest {
         assertEquals(PcRemoved(b.pcId, "name-b", RemovalReason.Revoked), app.switcher.removed.value)
         app.switcher.removedShown()
         assertNull(app.switcher.removed.value)
+    }
+
+    // ---- MP5 Part A: MP4 review findings 3 and 4 ----
+
+    /** Makes [pc]'s entry unreadable for good while it stays listed (its pin no longer parses; its clear text still does). */
+    private fun breakPin(pc: PcCredentials, fp: String) {
+        val key = "pc.${pc.pcId}"
+        credentialsFile.map[key] = credentialsFile.map.getValue(key).replace(fp, "garbage")
+    }
+
+    @Test
+    fun `A3 R1 - a revoke racing the user's own Unpair of the same PC forgets it once and names it once`() {
+        val app = twoPcs()
+        app.revokes.trySend(a.pcId)
+        runBlocking { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
+        runBlocking { delay(300) }
+        assertEquals("A was forgotten once", listOf(a.pcId), forgotten)
+        assertEquals(a.pcId, app.switcher.removed.value?.pcId)
+        assertEquals("the name, not a raw pc id", "name-a", app.switcher.removed.value?.name)
+        assertNull(app.switcher.pairScreen.value)
+        assertEquals(listOf(b.pcId), app.ids())
+    }
+
+    @Test
+    fun `A3 R1 - two removals of the same PC, the one that takes the removal lock second finds it gone`() {
+        val app = twoPcs()
+        val first = scope.launch { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
+        val second = scope.launch { app.switcher.remove(a.pcId, RemovalReason.Revoked) }
+        runBlocking { first.join(); second.join() }
+        assertEquals(listOf(a.pcId), forgotten)
+        assertEquals(listOf(a.pcId), history.distinct())
+        assertEquals("name-a", app.switcher.removed.value?.name)
+    }
+
+    @Test
+    fun `A3 R2 - a second remove of a PC already gone announces nothing and forgets nothing again`() {
+        val app = twoPcs()
+        runBlocking { app.switcher.remove(b.pcId, RemovalReason.Unpaired) }
+        app.switcher.removedShown()
+        runBlocking { app.switcher.remove(b.pcId, RemovalReason.Unpaired) }
+        assertNull("no banner named by a raw pc id", app.switcher.removed.value)
+        assertEquals(listOf(b.pcId), forgotten)
+        assertEquals(listOf(b.pcId), history.distinct())
+    }
+
+    @Test
+    fun `A4 N - an unreadable PC met on the way to the next one is forgotten with its data and announced`() {
+        val c = PcCredentials("dev_cccccccccccc", "dev_cccccccccccc", listOf(lanA), FP_C, DeviceToken("token-c"))
+        val app = twoPcs()
+        runBlocking { app.credentials.save(c); app.credentials.activate(b.pcId); app.credentials.activate(a.pcId) } // last use: A, B, C
+        assertEquals(listOf(a.pcId, b.pcId, c.pcId), app.ids())
+        app.names.recordServer(c.pcId, "name-c")
+        app.homeModes.set(c.pcId, HomeMode.Stocks)
+        breakPin(b, FP_B)
+        assertEquals("the removal skips B and lands on C", c.pcId, runBlocking { app.switcher.nextAfterRemoving(a.pcId) })
+        val keptC = app.keysOf(c)
+        runBlocking { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
+        assertEquals(listOf(c.pcId), app.ids())
+        assertEquals(CredentialState.Paired(c), app.credentials.state.value)
+        assertEquals("B's six per-PC keys are gone, not left for the next sweep", emptySet<String>(), app.keysOf(b))
+        assertEquals(emptySet<String>(), app.keysOf(a))
+        assertEquals(keptC, app.keysOf(c))
+        assertEquals("the banner names the PC that was lost silently before", PcRemoved(b.pcId, "name-b", RemovalReason.Unreadable), app.switcher.removed.value)
+        assertEquals(listOf(a.pcId, b.pcId), forgotten)
+        assertEquals(listOf(a.pcId, b.pcId), history.distinct())
+    }
+
+    @Test
+    fun `A4 - nextAfterRemoving answers the PC the removal lands on, the active one when another PC goes`() {
+        val app = twoPcs()
+        assertEquals(b.pcId, runBlocking { app.switcher.nextAfterRemoving(a.pcId) })
+        breakPin(b, FP_B)
+        assertNull("the only other PC cannot be read: none", runBlocking { app.switcher.nextAfterRemoving(a.pcId) })
+        assertEquals(a.pcId, runBlocking { app.switcher.nextAfterRemoving(b.pcId) })
+    }
+
+    @Test
+    fun `A4 - removing the active PC when every other entry is unreadable ends on the pair screen and names the lost PCs`() {
+        val app = twoPcs()
+        breakPin(b, FP_B)
+        runBlocking { app.switcher.remove(a.pcId, RemovalReason.Unpaired) }
+        assertEquals(CredentialState.Unpaired, app.credentials.state.value)
+        assertEquals(emptyList<String>(), app.ids())
+        assertEquals(RemovalReason.Unreadable, app.switcher.pairScreen.value)
+        assertEquals(listOf(a.pcId, b.pcId), forgotten)
+        assertEquals(emptySet<String>(), app.keysOf(b))
+    }
+
+    // ---- MP5 item 6: Add a PC ----
+
+    @Test
+    fun `item 6 - Add a PC asks for the pair form while fewer than 8 PCs are stored and starts nothing at 8`() {
+        val app = twoPcs()
+        assertEquals(AddPcResult.Started, app.switcher.addPc())
+        assertTrue(app.switcher.addRequest.value)
+        app.switcher.addShown()
+        assertFalse(app.switcher.addRequest.value)
+        for (i in 3..8) {
+            val pc = PcCredentials("dev_pc${i}pc${i}pc${i}", "dev_pc${i}pc${i}pc${i}", listOf(lanA), "${i}E54 D87B 19C0 A4F2 5B3E 0D96 C1A8 72FE 3E09 B6D4 8A15 F0C3 62D9 4E7A BCA7 EAA2", DeviceToken("t$i"))
+            assertEquals(SaveResult.Saved, runBlocking { app.credentials.save(pc) })
+        }
+        assertEquals(MAX_PCS, app.ids().size)
+        assertEquals(AddPcResult.LimitReached, app.switcher.addPc())
+        assertFalse("pairing does not start", app.switcher.addRequest.value)
     }
 
     // ---- Q159: PCs stored, none active ----

@@ -133,14 +133,9 @@ private fun UnlockedApp(container: AppContainer, defaultDeviceName: String) {
     }
     when (val current = credentials) {
         CredentialState.Loading -> BlankPage()
-        CredentialState.Unavailable -> CredentialsUnavailablePage(
-            onRetry = container::reloadCredentials,
-            onPairAgain = container::pairAgainUnavailable,
-        )
+        CredentialState.Unavailable -> UnavailableRoute(container, routes, "unavailable-$epoch", defaultDeviceName)
         CredentialState.Unpaired -> RouteScope(routes, "pair-$epoch") {
-            val pairViewModel = viewModel {
-                PairViewModel(container.credentials, HttpPairingApi(container.httpClients), container.certificateProbe, defaultDeviceName)
-            }
+            val pairViewModel = viewModel { newPairViewModel(container, defaultDeviceName) }
             PairScreen(pairViewModel, notice)
         }
         is CredentialState.Paired -> {
@@ -152,6 +147,48 @@ private fun UnlockedApp(container: AppContainer, defaultDeviceName: String) {
 }
 
 /**
+ * The pair form every route shares: the PC accepted pairing is stored as a new PC, or as [replacing]'s row with its data
+ * carried over ([AppContainer.savePairing], Q153); the same pin or name as a stored PC is told apart ([AppContainer.pairMatcher]).
+ */
+private fun newPairViewModel(container: AppContainer, defaultDeviceName: String, replacing: String? = null) = PairViewModel(
+    container.credentials,
+    HttpPairingApi(container.httpClients),
+    container.certificateProbe,
+    defaultDeviceName,
+    savePairing = container::savePairing,
+    replacing = replacing,
+    matcher = container.pairMatcher,
+    recordName = container.pcNames::recordServer,
+)
+
+/**
+ * The Keystore page (D22): Retry reads the pairing again; "Pair again" opens the pair form for THAT PC (red-team M5 caller d,
+ * MPD8): the PC stays stored, with its drafts and settings, until the new pairing replaces it and carries them over. Back
+ * returns to this page with nothing changed. With no PC id to name (none stored) the old way out remains: forget what is left.
+ */
+@Composable
+private fun UnavailableRoute(container: AppContainer, routes: RouteStores, key: String, defaultDeviceName: String) {
+    var pairing by rememberSaveable { mutableStateOf(false) }
+    val pcId by container.credentials.pointer.collectAsStateWithLifecycle()
+    val id = pcId
+    if (!pairing || id == null) {
+        CredentialsUnavailablePage(
+            onRetry = container::reloadCredentials,
+            onPairAgain = { if (container.credentials.pointer.value != null) pairing = true else container.pairAgainUnavailable() },
+        )
+        return
+    }
+    RouteScope(routes, "$key-$id") {
+        val pairViewModel = viewModel { newPairViewModel(container, defaultDeviceName, replacing = id) }
+        val note = stringResource(R.string.repair_note, ConnectionRows.revokeCommand(id))
+        PairScreen(pairViewModel, notice = null, repair = RepairMode(note, onCancel = {
+            pairViewModel.cancel()
+            pairing = false
+        }))
+    }
+}
+
+/**
  * Pair again from Settings (TS1): the pair form over the paired PC, whose pairing stays stored (and the link keeps
  * using it) until the new pairing is saved, which then replaces it ([io.github.justcallmesu.aristotle.data.PcRecords.replace]);
  * the new PC id then opens its session list. Back or the arrow cancels and changes nothing.
@@ -159,24 +196,36 @@ private fun UnlockedApp(container: AppContainer, defaultDeviceName: String) {
 @Composable
 private fun RepairRoute(container: AppContainer, routes: RouteStores, pc: PcCredentials, key: String, defaultDeviceName: String, onCancel: () -> Unit) {
     RouteScope(routes, key) {
-        val pairViewModel = viewModel {
-            PairViewModel(
-                container.credentials,
-                HttpPairingApi(container.httpClients),
-                container.certificateProbe,
-                defaultDeviceName,
-                savePairing = { paired, wanted -> container.records.replace(pc.pcId, paired, wanted) },
-            )
-        }
+        val pairViewModel = viewModel { newPairViewModel(container, defaultDeviceName, replacing = pc.pcId) }
         val note = stringResource(R.string.repair_note, ConnectionRows.revokeCommand(pc.deviceId))
         // Back cancels a re-pair under way too (TS1b): a success after it is not stored.
         PairScreen(
             pairViewModel,
             notice = null,
-            repair = RepairMode(note) {
+            repair = RepairMode(note, onCancel = {
                 pairViewModel.cancel()
                 onCancel()
-            },
+            }),
+        )
+    }
+}
+
+/**
+ * Add a PC (MP5): the pair form while a PC is paired. Nothing is replaced unless the PC turns out to be one already stored
+ * (same pin, or the same name and the user's say, [PairViewModel]); a plain save keeps the other PCs and makes the new one
+ * active. Back or the arrow cancels and stores nothing.
+ */
+@Composable
+private fun AddPcRoute(container: AppContainer, routes: RouteStores, key: String, defaultDeviceName: String, onCancel: () -> Unit) {
+    RouteScope(routes, key) {
+        val pairViewModel = viewModel { newPairViewModel(container, defaultDeviceName) }
+        PairScreen(
+            pairViewModel,
+            notice = null,
+            repair = RepairMode(stringResource(R.string.pc_add_note), title = R.string.pc_add_title, onCancel = {
+                pairViewModel.cancel()
+                onCancel()
+            }),
         )
     }
 }
@@ -213,6 +262,9 @@ private fun quoteGateVisible(container: AppContainer, credentials: CredentialSta
 internal enum class PairedPage(val settingsPage: SettingsPage? = null) {
     Sessions, Settings, FirstRunGuide, SettingsGuide, Chat, Scheduled, Terminal, Repair, WhatsNew, SettingsWhatsNew, SettingsLicences,
     SettingsHistory, Running,
+
+    /** MP5: "Add a PC", the pair form beside the stored PCs; Back returns to the page it was opened from. */
+    AddPc,
     /** TS2: Holdings, News and a stock's page (route `stock/{code}`, the code kept beside the page). */
     StocksHoldings, StocksNews, StockDetail,
     /** TSC3: the Screener page and Settings › Stocks › Screener (both on the stocks back stack). */
@@ -346,6 +398,19 @@ private fun PairedPages(
         page = PairedPage.Repair
         container.pcSwitcher.repairShown(request)
     }
+    // Add a PC (MP5, MP6's entry point [AppContainer.addPc]): the pair form beside the stored PCs; Back returns to the page it was asked from.
+    var addCount by rememberSaveable(pc.pcId) { mutableIntStateOf(0) }
+    var addBack by rememberSaveable(pc.pcId) { mutableStateOf(PairedPage.Sessions) }
+    val addRequest by container.pcSwitcher.addRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(addRequest) {
+        if (!addRequest) return@LaunchedEffect
+        if (page != PairedPage.AddPc) {
+            addBack = page
+            addCount += 1
+            page = PairedPage.AddPc
+        }
+        container.pcSwitcher.addShown()
+    }
     // Q158: a tap on another PC's notification shows Home and nothing else.
     val homeRequest by container.openHome.collectAsStateWithLifecycle()
     LaunchedEffect(homeRequest) {
@@ -367,7 +432,13 @@ private fun PairedPages(
     // "Show Terminal on this phone" off (Q62): the terminal page is never shown, whatever was restored.
     LaunchedEffect(page, showTerminal) { if (page == PairedPage.Terminal && !showTerminal) page = PairedPage.Sessions }
     // System back and every top-bar arrow that has a page of its own to return to share this one step.
-    val goBack: () -> Unit = { if (page in StocksBackStack.PAGES) show(stocksStack().back()) else page = page.backFrom(runningFrom) }
+    val goBack: () -> Unit = {
+        when {
+            page == PairedPage.AddPc -> page = addBack
+            page in StocksBackStack.PAGES -> show(stocksStack().back())
+            else -> page = page.backFrom(runningFrom)
+        }
+    }
     BackHandler(enabled = page != PairedPage.Sessions) { goBack() }
     // TY1: Home's ⋮ menu and a chat's status stack open the Running page.
     ProvideRunningNav(container.link, onOpen = {
@@ -471,6 +542,7 @@ private fun PairedPages(
             )
             PairedPage.SettingsHistory -> ConnectionHistoryScreen(settingsViewModel(container), onBack = { page = page.back })
             PairedPage.Repair -> RepairRoute(container, routes, pc, "repair-${pc.pcId}-$repairCount", defaultDeviceName, onCancel = { page = repairBack })
+            PairedPage.AddPc -> AddPcRoute(container, routes, "add-${pc.pcId}-$addCount", defaultDeviceName, onCancel = { page = addBack })
             PairedPage.FirstRunGuide, PairedPage.SettingsGuide ->
                 BatteryGuideScreen(settings = settings, xiaomi = container.isXiaomiFamily, onBack = { page = page.back })
             PairedPage.WhatsNew, PairedPage.SettingsWhatsNew -> WhatsNewScreen(onBack = { page = page.back })

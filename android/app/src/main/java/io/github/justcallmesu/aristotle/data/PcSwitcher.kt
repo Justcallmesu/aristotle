@@ -28,6 +28,15 @@ enum class SwitchResult {
     Missing,
 }
 
+/** What [PcSwitcher.addPc] did. */
+enum class AddPcResult {
+    /** The pair form opens ([PcSwitcher.addRequest]). */
+    Started,
+
+    /** [MAX_PCS] PCs are stored: nothing starts; the caller says so. */
+    LimitReached,
+}
+
 /** Why a PC left the list. */
 enum class RemovalReason {
     /** The PC refused this phone's token (revoked there). */
@@ -131,6 +140,27 @@ class PcSwitcher(
         repair.compareAndSet(pcId, null)
     }
 
+    private val addAsked = MutableStateFlow(false)
+
+    /** "Add a PC" was asked ([addPc]): the screens open the pair form over the stored PCs and call [addShown]. */
+    val addRequest: StateFlow<Boolean> = addAsked.asStateFlow()
+
+    /**
+     * Entry point of "Add a PC" for the Settings list and the switch sheet (MP6): starts the pair form beside the stored PCs
+     * ([addRequest]), or answers [AddPcResult.LimitReached] and starts nothing when [MAX_PCS] are stored (red-team m12); the
+     * caller shows `R.string.pc_limit_reached`. Back from the form stores nothing. A plain save makes the new PC active.
+     */
+    fun addPc(): AddPcResult {
+        if (credentials.pcs.value.size >= MAX_PCS) return AddPcResult.LimitReached
+        addAsked.value = true
+        return AddPcResult.Started
+    }
+
+    /** The pair form for "Add a PC" was opened. */
+    fun addShown() {
+        addAsked.value = false
+    }
+
     /**
      * The Keystore page's "Pair again" (red-team M5 caller d): the PC the pointer names goes (with another PC stored the
      * app moves to it and [removed] names the one gone); with no pointer, the most recently used one. False: no PC is
@@ -182,25 +212,37 @@ class PcSwitcher(
 
     /**
      * Forgets [pcId] for [reason] (Settings' Unpair, the Keystore page's "Pair again"; a revoke comes through [start]).
-     * THAT PC goes, whichever is active by the time this runs.
+     * THAT PC goes, whichever is active by the time this runs. A PC no longer stored changes and announces nothing (a
+     * double tap, a revoke that raced the user's own Unpair; MP4 review 3): the check runs inside the removal lock. A PC the
+     * store found unreadable on the way to the next one (it goes with the removal, [CredentialStore.remove]) is forgotten
+     * and announced too, after [pcId]'s notice, so the user never loses a PC silently (MP4 review 4, Q157).
      */
     suspend fun remove(pcId: String, reason: RemovalReason) = removals.withLock {
-        val label = labelOf(pcId)
+        if (!stored(pcId)) return@withLock
+        val before = credentials.pcs.value
+        val known = names.all.value
+        val labels = before.associate { it.pcId to PcNames.label(known[it.pcId], it.displayAddress, it.pcId) }
         effects.forgetting(pcId)
         forget(pcId, reason)
-        announce(pcId, label, reason)
+        announce(pcId, labels[pcId] ?: pcId, reason)
+        val left = credentials.pcs.value.mapTo(HashSet()) { it.pcId }
+        for (dead in before.map { it.pcId }.filter { it != pcId && it !in left }) {
+            effects.forgetting(dead)
+            forget(dead, RemovalReason.Unreadable)
+            announce(dead, labels.getValue(dead), RemovalReason.Unreadable)
+        }
     }
 
+    /** Listed, or the PC the pointer names (its entry can be listed only by its clear text, which may not parse). */
+    private fun stored(pcId: String): Boolean = credentials.pcs.value.any { it.pcId == pcId } || credentials.pointer.value == pcId
+
     /**
-     * The PC Aristotle goes to when [pcId] is removed (Q164, the Unpair confirm names it): the most recently used other
-     * stored PC when [pcId] is the active one, else the active one (it stays). Null: none, the pair screen follows. An entry
-     * that turns out unreadable on the way is skipped by the removal itself, so this is the expected PC, not a promise.
+     * The PC Aristotle goes to when [pcId] is removed (Q164, the Unpair confirm names it): the active PC when [pcId] is not
+     * the active one (it stays), else what [remove] would pick: the most recently used other PC that the Keystore can open
+     * (an unreadable entry is skipped as the removal skips it, [CredentialStore.nextAfter]). Null: none, the pair screen follows.
+     * Opens the Keystore, so it suspends.
      */
-    fun nextAfterRemoving(pcId: String): String? {
-        val active = credentials.pointer.value
-        if (active != null && active != pcId) return active
-        return credentials.pcs.value.firstOrNull { it.pcId != pcId }?.pcId
-    }
+    suspend fun nextAfterRemoving(pcId: String): String? = credentials.nextAfter(pcId)
 
     /** The banner was shown (or dismissed). */
     fun removedShown() {

@@ -43,6 +43,17 @@ class HomeModes(private val store: KeyValueStore) {
         if (modes.isInitialized()) modes.value.value = read()
     }
 
+    /** The mode of [from], to write under [to] (re-pair carry-over, Q162); empty when [from] has none. Writes nothing. */
+    @Synchronized
+    fun carryKeys(from: String, to: String): Map<String, String?> =
+        store.get(PREFIX + from)?.let { mapOf(PREFIX + to to it) } ?: emptyMap()
+
+    /** Reads the file again, after a write that did not go through this class ([PcRecords.replace]'s carry-over). */
+    @Synchronized
+    fun reload() {
+        if (modes.isInitialized()) modes.value.value = read()
+    }
+
     private fun read(): Map<String, HomeMode> = store.keys().filter { it.startsWith(PREFIX) }.mapNotNull { key ->
         val mode = HomeMode.entries.firstOrNull { it.key == store.get(key) } ?: return@mapNotNull null
         key.removePrefix(PREFIX) to mode

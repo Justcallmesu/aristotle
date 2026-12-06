@@ -53,12 +53,14 @@ import io.github.justcallmesu.aristotle.data.PcForget
 import io.github.justcallmesu.aristotle.data.PcNames
 import io.github.justcallmesu.aristotle.data.PcRecords
 import io.github.justcallmesu.aristotle.data.PcSwitcher
-import io.github.justcallmesu.aristotle.data.ActivePcEffects
+import io.github.justcallmesu.aristotle.data.AddPcResult
+import io.github.justcallmesu.aristotle.data.MAX_PCS
+import io.github.justcallmesu.aristotle.data.PairMatcher
+import io.github.justcallmesu.aristotle.data.SaveResult
+import io.github.justcallmesu.aristotle.data.StoredPairMatcher
 import io.github.justcallmesu.aristotle.data.ActivePcGate
 import io.github.justcallmesu.aristotle.data.HomeModes
-import io.github.justcallmesu.aristotle.data.NotificationTaps
 import io.github.justcallmesu.aristotle.data.RemovalReason
-import io.github.justcallmesu.aristotle.data.TapRoute
 import io.github.justcallmesu.aristotle.data.ProfileSelection
 import io.github.justcallmesu.aristotle.data.SessionPins
 import io.github.justcallmesu.aristotle.data.CredentialState
@@ -274,6 +276,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
         copyHistory = { from, to -> connectionLog.copy(from, to) },
         names = pcNames,
         homeModes = homeModes,
+        settings = ApplyingPreferencesStore(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)),
         clearAlerts = { pcId -> stockAlerts.clear(pcId) },
         clearDebugLog = { withContext(Dispatchers.IO) { diagnostics.clear() } },
     )
@@ -343,6 +346,25 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     private val epoch = MutableStateFlow(0)
     val pairEpoch: StateFlow<Int> = epoch.asStateFlow()
 
+    /** Set when a notification of another PC was tapped (Q158): Home shows, nothing else; taken by the pages. */
+    val openHome = MutableStateFlow(false)
+
+    /** The active-PC change, forget, posting and tap wiring (Q156, Q158); tested apart from this container. */
+    private val wiring = PcSwitchWiring(
+        gate = gate,
+        stockAlerts = stockAlerts,
+        clearTray = ::clearAlerts,
+        openChat = openChat,
+        stockOpen = stockOpen,
+        openHome = openHome,
+        onForgotten = { pcId ->
+            epoch.value += 1
+            // m8: a download from the PC being forgotten stops.
+            appUpdates.forgotten(pcId)
+        },
+        log = AppLog::i,
+    )
+
     /**
      * MP4: switching the active PC and forgetting ONE PC, for every caller (revoke, unreadable entry, Keystore page,
      * Unpair). MP6 draws its [PcSwitcher.pcs], [PcSwitcher.removed] banner and dialogs.
@@ -361,11 +383,27 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
             // (TBA2 MINOR-3). The PC is no longer stored, so nothing can write it after this.
             stockAlerts.clear(pcId)
         },
-        effects = SwitchEffects(),
+        effects = wiring,
     )
 
-    /** Set when a notification of another PC was tapped (Q158): Home shows, nothing else; taken by the pages. */
-    val openHome = MutableStateFlow(false)
+    /**
+     * Add a PC and every re-pair: what a pairing the PC accepted is next to the stored PCs (same pin = that PC again, same
+     * name with another pin = ask, Q153, Q160, Q163), how it is stored ([savePairing]) and where its name goes.
+     */
+    val pairMatcher: PairMatcher = StoredPairMatcher({ credentials.pcs.value }, pcNames)
+
+    /**
+     * Stores a pairing the PC accepted: a new PC beside the others ([replacing] null, the new PC becomes active), or
+     * [replacing]'s row re-paired with everything it had carried over ([PcRecords.replace], Q153).
+     */
+    suspend fun savePairing(paired: PcCredentials, replacing: String?, wanted: () -> Boolean): SaveResult =
+        if (replacing == null) credentials.save(paired, commitIf = wanted) else records.replace(replacing, paired, wanted)
+
+    /**
+     * MP6's entry point for "Add a PC" (Settings list, switch sheet): opens the pair form over the stored PCs, or answers
+     * [AddPcResult.LimitReached] with nothing started when [MAX_PCS] are stored; show `R.string.pc_limit_reached` then.
+     */
+    fun addPc(): AddPcResult = pcSwitcher.addPc()
 
     init {
         // First, before anything reads drafts, history or alerts: those readers start below or are built from this container
@@ -428,7 +466,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
 
     /** [pcId]'s new stock alerts, posted only while it is the active PC (checked with the tray clear's lock, red-team M2). */
     private fun postStockAlerts(pcId: String, alerts: List<StockAlert>) {
-        gate.postIf(pcId) {
+        wiring.postFor(pcId) {
             val words = notifier.stockWords()
             val recent = stockAlerts.feed.value.items
             StockNotices.toPost(alerts, recent, words).forEach(notifier::postStock)
@@ -454,7 +492,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
                 selection = profileSelection.selection,
                 onUnservedOn = { pcId, profile -> profileSelection.fallBack(pcId, profile) },
             ).pcAlerts().flowOn(Dispatchers.Default).collect { (pcId, alert) ->
-                gate.postIf(pcId) { alerts.onAlert(alert, ScreenFocus(background.appVisible.value, openSession.value)).forEach(notifier::apply) }
+                wiring.postFor(pcId) { alerts.onAlert(alert, ScreenFocus(background.appVisible.value, openSession.value)).forEach(notifier::apply) }
             }
         }
         scope.launch { openSession.filterNotNull().collect { id -> alerts.onOpened(id).forEach(notifier::apply) } }
@@ -474,12 +512,7 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
      */
     fun openTap(pcId: String?, open: () -> Unit) {
         scope.launch {
-            val state = credentials.state.first { it != CredentialState.Loading }
-            val active = (state as? CredentialState.Paired)?.credentials?.pcId
-            when (NotificationTaps.route(pcId, active)) {
-                TapRoute.Open -> open()
-                TapRoute.Home -> openHome.value = true
-            }
+            wiring.tap(pcId, activePc = { (credentials.state.first { it != CredentialState.Loading } as? CredentialState.Paired)?.credentials?.pcId }, open = open)
         }
     }
 
@@ -522,34 +555,6 @@ class AppContainer(context: Context, val diagnostics: Diagnostics) {
     fun clearPairNotice() {
         pairScreenNotice.value = null
         pcSwitcher.pairScreenShown()
-    }
-
-    /** What the active-PC change and a forget do outside the stores (main thread: the router and the tray). */
-    private inner class SwitchEffects : ActivePcEffects {
-        override fun activeChanged(from: String?, to: String?) {
-            if (from == null) {
-                // The first PC since the process started (or since none was paired): nothing of another PC to clear.
-                gate.follow(to)
-                return
-            }
-            AppLog.i("pc switch")
-            // Q158: the old PC's notifications, the router and the stock tray go, atomically with the gate's change.
-            gate.change(to) { clearAlerts() }
-            // Q156 (red-team M2/M3): the new PC's backlog is caught up as seen, its cursor kept; the old PC's answer is dropped.
-            to?.let(stockAlerts::switchedTo)
-            openChat.value = null
-            stockOpen.value = null
-        }
-
-        override fun forgetting(pcId: String) {
-            epoch.value += 1
-            // m8: a download from the PC being forgotten stops.
-            appUpdates.forgotten(pcId)
-            if (pcId == gate.current) {
-                clearAlerts()
-                stockOpen.value = null
-            }
-        }
     }
 
     /** The debug log's line for a link state: its kind, cause and network only (no address, no server text). */

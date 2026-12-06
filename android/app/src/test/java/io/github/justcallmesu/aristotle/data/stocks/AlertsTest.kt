@@ -90,7 +90,8 @@ class AlertsTest {
         store.clear("pc1")
         assertNull(store.cursor("pc1"))
         assertTrue(store.feed.value.items.isEmpty())
-        assertTrue(kv.map.isEmpty())
+        // MP5 A1: only the PC the alerts were last read for stays, so the next PC's first answer still catches up after a restart.
+        assertEquals(mapOf("alerts_active" to "pc1"), kv.map)
     }
 
     @Test
@@ -164,10 +165,10 @@ class AlertsTest {
         assertNull("no cursor", store.cursor("pc1"))
         assertTrue("no feed", store.feed.value.items.isEmpty())
         assertNull(store.feed.value.seenSeq)
-        assertTrue("nothing stored", kv.map.isEmpty())
-        // The next poll captures the new generation and is taken as usual.
-        assertEquals(listOf(8L), store.take("pc2", 4, AlertsBody(seq = 8, items = listOf(alert(8))), now, store.generation).map { it.seq })
-        assertEquals(8L, store.cursor("pc2"))
+        assertTrue("nothing stored", kv.map.keys == setOf("alerts_active")) // MP5 A1: the PC last read, no cursor, no look
+        // The next poll captures the new generation and is taken as usual (the same PC, so it is no catch-up).
+        assertEquals(listOf(8L), store.take("pc1", 4, AlertsBody(seq = 8, items = listOf(alert(8))), now, store.generation).map { it.seq })
+        assertEquals(8L, store.cursor("pc1"))
     }
 
     @Test

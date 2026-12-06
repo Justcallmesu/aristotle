@@ -203,7 +203,11 @@ class StockAlertStore(
         val first = after == null || body.reset || catchingUp(pcId)
         if (catchUpPc == pcId) catchUpPc = null
         bind(pcId)
-        store.edit(mapOf(afterKey(pcId) to body.seq.toString()) + if (first) mapOf(seenKey(pcId) to body.seq.toString()) else emptyMap())
+        // One commit: the cursor, the last look when this answer is a catch-up, and the PC these alerts were last read for (A1).
+        store.edit(
+            mapOf(afterKey(pcId) to body.seq.toString(), LAST_READ to pcId) +
+                if (first) mapOf(seenKey(pcId) to body.seq.toString()) else emptyMap(),
+        )
         state.update { feed ->
             feed.copy(
                 items = AlertFeeds.merge(feed.items, body.items, body.reset),
@@ -215,12 +219,16 @@ class StockAlertStore(
     }
 
     /**
-     * True while [pcId]'s next answer is its first since the user switched to it ([switchedTo], Q156, red-team M3): the
-     * watcher asks without waiting then, and [take] marks the backlog seen and notifies nothing. The switch runs on the
-     * credentials change, before the link to the new PC can even connect, so before its long-poll can answer.
+     * True while [pcId]'s next answer is its first since the alerts were read for another PC (Q156, red-team M3, MP4
+     * review 1): the watcher asks without waiting then, and [take] marks the backlog seen and notifies nothing. Two
+     * causes: the user switched to it in this process ([switchedTo]), or the PC the alerts were last read for (`alerts_active`,
+     * written by [take]) is another one. The second survives a restart and covers a start that lands on another PC (an
+     * unreadable entry, Q159, the Keystore page's "Pair again"), and a process death between a switch and the first
+     * answer. No such key (a build before it, or nothing read yet) is not another PC: the same PC after a restart notifies
+     * what was raised while the app was closed.
      */
     @Synchronized
-    fun catchingUp(pcId: String): Boolean = catchUpPc == pcId
+    fun catchingUp(pcId: String): Boolean = catchUpPc == pcId || store.get(LAST_READ)?.let { it != pcId } == true
 
     /**
      * The user switched to [pcId] (MP4, red-team M2): an answer still on its way for the PC left is dropped ([generation]
@@ -268,7 +276,7 @@ class StockAlertStore(
     @Synchronized
     fun clearAll() {
         epoch++
-        store.edit(store.keys().filter { it.startsWith(AFTER_PREFIX) || it.startsWith(SEEN_PREFIX) }.associateWith { null })
+        store.edit(store.keys().filter { it.startsWith(AFTER_PREFIX) || it.startsWith(SEEN_PREFIX) || it == LAST_READ }.associateWith { null })
         state.value = AlertFeed()
         feedPc = null
     }
@@ -323,6 +331,8 @@ class StockAlertStore(
     private var epoch = 0L
 
     private companion object {
+        /** The PC whose alerts were last read as the active one; a removed PC's id stays, so the next PC still catches up. */
+        const val LAST_READ = "alerts_active"
         const val LEGACY_PC = "alerts_pc"
         const val LEGACY_AFTER = "alerts_after"
         const val LEGACY_SEEN = "alerts_seen"

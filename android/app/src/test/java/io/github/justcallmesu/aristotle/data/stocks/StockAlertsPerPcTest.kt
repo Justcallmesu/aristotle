@@ -87,7 +87,8 @@ class StockAlertsPerPcTest {
         assertEquals(7L, store.cursor(b))
         assertEquals("6", kv.map["alerts_seen.$b"])
         assertEquals("4", kv.map["alerts_seen.$a"]) // the first read marked 4 seen; the later one did not move it
-        assertEquals(setOf("alerts_after.$a", "alerts_seen.$a", "alerts_after.$b", "alerts_seen.$b"), kv.keys())
+        assertEquals(setOf("alerts_after.$a", "alerts_seen.$a", "alerts_after.$b", "alerts_seen.$b", "alerts_active"), kv.keys()) // MP5 A1: the PC last read is one key
+        assertEquals(a, kv.map["alerts_active"])
     }
 
     @Test
@@ -97,6 +98,19 @@ class StockAlertsPerPcTest {
         store.take(a, null, AlertsBody(seq = 4, items = listOf(alert(4))), now, store.generation)
         assertEquals(listOf(4L), store.feed.value.items.map { it.seq })
         store.take(b, 7, AlertsBody(seq = 8, items = listOf(alert(8))), now, store.generation)
+        assertEquals(listOf(8L), store.feed.value.items.map { it.seq })
+        // MP5 A1: B's answer after A's is a catch-up (A was the PC last read): its backlog is seen, none of it is new.
+        assertEquals(8L, store.feed.value.seenSeq)
+        assertEquals(0, store.feed.value.unseen)
+        assertEquals("8", kv.map["alerts_seen.$b"])
+    }
+
+    @Test
+    fun theFeedStartsFromAnotherPcsOwnLastLookWhenItIsBound() {
+        val kv = EditCountingStore(mapOf("alerts_after.$b" to "7", "alerts_seen.$b" to "6"))
+        val store = StockAlertStore(kv)
+        store.take(a, null, AlertsBody(seq = 4, items = listOf(alert(4))), now, store.generation)
+        store.list(b, AlertsBody(seq = 8, items = listOf(alert(8))))
         assertEquals(listOf(8L), store.feed.value.items.map { it.seq })
         assertEquals(6L, store.feed.value.seenSeq) // B's own last look, not A's
         assertEquals(1, store.feed.value.unseen)

@@ -1546,4 +1546,16 @@
     <string name="update_failed_install">The install failed. Try again.</string>
     <string name="update_failed_install_not_finished">Android did not finish the install. Tap Try again.</string>
     <string name="update_failed_wrong_version">The download is not the version your PC announced. It was deleted.</string>
+    <!-- MP5: Add a PC, the Replace dialog (design.md §5), the refusal and the PC cap. pair_message_collision has no line in design.md: plain wording. -->
+    <string name="pc_add_title">Add a PC</string>
+    <string name="pc_add_note">Your other PCs stay paired and keep their settings. Back cancels.</string>
+    <string name="pc_replace_title">Replace %1$s?</string>
+    <string name="pc_replace_text">A PC called %1$s is already paired, but this one has a different certificate. Replace keeps the settings, drafts and history of the old PC. Add as a separate PC keeps both.</string>
+    <string name="pc_replace_on_phone">On this phone</string>
+    <string name="pc_replace_this_pc">This PC</string>
+    <string name="pc_replace_action">Replace</string>
+    <string name="pc_replace_add">Add as a separate PC</string>
+    <string name="pc_replace_cancel">Cancel</string>
+    <string name="pair_message_collision">This PC is already paired differently; pair again from Settings.</string>
+    <string name="pc_limit_reached">You can pair up to %1$d PCs. Unpair one to add another.</string>
 </resources>

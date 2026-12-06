@@ -23,6 +23,12 @@ class PcRecords(
     private val copyHistory: suspend (from: String, to: String) -> Unit = { _, _ -> },
     private val names: PcNames? = null,
     private val homeModes: HomeModes? = null,
+    /**
+     * The settings file itself (`profile.`, `pcname.`, `homemode.` keys, one file shared by [selection], [names] and
+     * [homeModes]): the re-pair carry-over writes those three kinds in ONE edit. Null: they are not carried (tests that
+     * build records without it).
+     */
+    private val settings: KeyValueStore? = null,
     /** The PC's stock alert cursor and last look ([io.github.justcallmesu.aristotle.data.stocks.StockAlertStore.clear]). */
     private val clearAlerts: (pcId: String) -> Unit = {},
     /** The debug log and crash report (Q80b): only when the last PC goes (spec P14, red-team m9). */
@@ -59,18 +65,20 @@ class PcRecords(
 
     /**
      * Re-pair succeeded with [paired]: it is stored and made active and [old]'s entry removed in one commit, and only
-     * then are [old]'s settings, drafts and history removed. Drafts and history are copied to the new id first (MP3b).
+     * then are [old]'s settings, drafts and history removed. Everything this phone keeps for [old] is carried to the new
+     * id FIRST (Q153, Q162, red-team M7), each file in one durable write: profile selection, rename and Home mode (the
+     * settings file, [settings]), pins and Home views (the pins file), drafts, and the connection history. A pairing that
+     * never commits (cancelled, refused, killed) leaves copies under an id with no entry; the start sweep removes them
+     * and [old] is intact. Nothing is copied when [paired] is a PC stored already (its own data must not be overwritten).
      * A failed save throws and leaves [old] as it was; [wanted] false (the re-pair was cancelled) commits nothing.
-     * Returns whether [paired] was stored.
      */
-    suspend fun replace(old: String, paired: PcCredentials, wanted: () -> Boolean = { true }): Boolean {
-        // Q153, MP3b: the PC's drafts and history follow it to the new id, on disk BEFORE the commit. A pairing that never
-        // commits leaves copies under an id with no entry; the start sweep removes them.
-        if (old != paired.pcId && wanted()) {
-            withContext(io) { drafts.copy(old, paired.pcId, durable = true) }
+    suspend fun replace(old: String, paired: PcCredentials, wanted: () -> Boolean = { true }): SaveResult {
+        if (old != paired.pcId && wanted() && credentials.pcs.value.none { it.pcId == paired.pcId }) {
+            withContext(io) { carry(old, paired.pcId) }
             copyHistory(old, paired.pcId)
         }
-        if (!credentials.save(paired, replacing = old, commitIf = wanted)) return false
+        val saved = credentials.save(paired, replacing = old, commitIf = wanted)
+        if (saved != SaveResult.Saved) return saved
         if (old != paired.pcId) {
             withContext(io) {
                 forgetSettings(old, durable = true)
@@ -80,7 +88,21 @@ class PcRecords(
         }
         // D48: the old PC's version goes; the new PC's entry is never touched, so its first /v1/me survives this.
         if (old != paired.pcId) ServerVersions.clear(old)
-        return true
+        return SaveResult.Saved
+    }
+
+    /** The copy step: one write per file (drafts, pins, settings), durable, [from]'s data untouched. */
+    private fun carry(from: String, to: String) {
+        drafts.copy(from, to, durable = true)
+        pins.copy(from, to, durable = true)
+        val file = settings ?: return
+        val changes = LinkedHashMap<String, String?>()
+        changes.putAll(selection.carryKeys(from, to))
+        names?.let { changes.putAll(it.carryKeys(from, to)) }
+        homeModes?.let { changes.putAll(it.carryKeys(from, to)) }
+        if (changes.isNotEmpty()) file.edit(changes, durable = true)
+        names?.reload()
+        homeModes?.reload()
     }
 
     private fun forgetSettings(pcId: String, durable: Boolean) {

@@ -50,6 +50,20 @@ class PcNames(private val store: KeyValueStore, private val stored: (pcId: Strin
         names.value.value = names.value.value - pcId
     }
 
+    /**
+     * The user's rename of [from], to write under [to] (re-pair carry-over, Q153); empty when there is none. The server's name
+     * is not carried: [to]'s own PC says it (pair reply, `/v1/me`). Writes nothing; [PcRecords] adds it to the one settings write.
+     */
+    @Synchronized
+    fun carryKeys(from: String, to: String): Map<String, String?> =
+        store.get(USER_PREFIX + from)?.let { mapOf(USER_PREFIX + to to it) } ?: emptyMap()
+
+    /** Reads the file again, after a write that did not go through this class ([PcRecords.replace]'s carry-over). */
+    @Synchronized
+    fun reload() {
+        if (names.isInitialized()) names.value.value = read()
+    }
+
     private fun update(pcId: String, change: (PcName) -> PcName) {
         val flow = names.value
         flow.value = flow.value + (pcId to change(flow.value[pcId] ?: PcName()))

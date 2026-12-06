@@ -72,12 +72,15 @@ class PcRecordsOrderTest {
     @Test
     fun aReplaceWritesTheNewEntryAndDropsTheOldOneInOneCommit() {
         seed("dev_old")
-        assertTrue(runBlocking { records.replace("dev_old", pc("dev_new")) })
-        // MP3b: the drafts copy goes to disk first, then the one credential commit, then the old PC's data.
+        assertEquals(SaveResult.Saved, runBlocking { records.replace("dev_old", pc("dev_new")) })
+        // MP3b, MP5: the carry-over copies (drafts, then pins and Home views) go to disk first, then the one credential commit, then the old PC's data.
         val commit = log.indexOfFirst { it.startsWith("credentials") }
         assertEquals("credentials edit active_pc,pc.dev_new,pc.dev_old,used.dev_new,used.dev_old", log[commit])
         assertEquals(1, log.count { it.startsWith("credentials") })
-        assertEquals(listOf("drafts edit durable pcdraft:dev_new:s1,pcdraft_time:dev_new:s1"), log.take(commit))
+        assertEquals(
+            listOf("drafts edit durable pcdraft:dev_new:s1,pcdraft_time:dev_new:s1", "pins edit durable pins.dev_new.\u0000"),
+            log.take(commit),
+        )
         assertEquals(setOf("pc.dev_new", "active_pc", "used.dev_new"), credentialStore.keys())
         // Only then the old PC's settings and drafts, on disk.
         assertTrue(log.drop(commit + 1).all { it.startsWith("settings edit durable") || it.startsWith("pins edit durable") || it.startsWith("drafts edit durable pcdraft") })
@@ -87,7 +90,7 @@ class PcRecordsOrderTest {
     @Test
     fun aCancelledReplaceWritesNothing() {
         seed("dev_old")
-        assertFalse(runBlocking { records.replace("dev_old", pc("dev_new")) { false } })
+        assertEquals(SaveResult.Cancelled, runBlocking { records.replace("dev_old", pc("dev_new")) { false } })
         assertTrue(log.isEmpty())
         assertEquals("dev_old", (credentials.state.value as CredentialState.Paired).credentials.pcId)
     }

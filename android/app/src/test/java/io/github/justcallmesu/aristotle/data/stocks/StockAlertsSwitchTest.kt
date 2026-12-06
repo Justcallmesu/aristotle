@@ -63,12 +63,14 @@ class StockAlertsSwitchTest {
 
     private fun Call.ok(seq: Long, vararg items: StockAlert) = answer.complete(StocksResult.Ok(AlertsBody(seq = seq, items = items.toList())))
 
-    /** pc1 active and polled: first read 4, a held read with the cursor 4. pc2 was last read at 10 (looked at up to 8). */
+    /**
+     * pc1 active and polled: first read 4, a held read with the cursor 4. pc2 was last read at 10 (looked at up to 8). The
+     * container never calls [StockAlertStore.switchedTo] for the first PC of a process (MP4 review 2), so neither does this.
+     */
     private fun onPc1() {
         kv.map["alerts_after.pc2"] = "10"
         kv.map["alerts_seen.pc2"] = "8"
         active.value = "pc1"
-        store.switchedTo("pc1")
         watcher.start()
         target.value = "pc1"
         calls.last().ok(4, alert(4))

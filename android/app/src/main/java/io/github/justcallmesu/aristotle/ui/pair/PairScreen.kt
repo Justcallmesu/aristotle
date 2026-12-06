@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.PairNotice
 import io.github.justcallmesu.aristotle.R
+import io.github.justcallmesu.aristotle.data.MAX_PCS
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.AtkinsonMonoFamily
@@ -66,10 +69,17 @@ class PairActions(
     val onFingerprintMismatch: () -> Unit,
     val onPair: () -> Unit,
     val onScan: () -> Unit,
+    /** The Replace dialog's three choices (Q160, Q163). */
+    val onReplace: () -> Unit = {},
+    val onAddSeparately: () -> Unit = {},
+    val onReplaceCancelled: () -> Unit = {},
 )
 
-/** Pairing again from Settings (TS1): back cancels, and [note] says the current pairing stays until this one works. */
-class RepairMode(val note: String, val onCancel: () -> Unit)
+/**
+ * The pair form over a stored PC: Pair again from Settings, Home or the Keystore page (TS1), or Add a PC (MP5). Back cancels,
+ * and [note] says what stays as it is until this pairing works. [title] is the top bar's.
+ */
+class RepairMode(val note: String, val onCancel: () -> Unit, @StringRes val title: Int = R.string.repair_title)
 
 @Composable
 fun PairScreen(viewModel: PairViewModel, notice: PairNotice?, repair: RepairMode? = null) {
@@ -88,6 +98,9 @@ fun PairScreen(viewModel: PairViewModel, notice: PairNotice?, repair: RepairMode
             onFingerprintMismatch = viewModel::onFingerprintMismatch,
             onPair = viewModel::onPair,
             onScan = { scanner.scan(viewModel::onScanResult) },
+            onReplace = viewModel::onReplace,
+            onAddSeparately = viewModel::onAddSeparately,
+            onReplaceCancelled = viewModel::onReplaceCancelled,
         ),
         repair = repair,
     )
@@ -101,10 +114,38 @@ fun PairContent(state: PairUiState, notice: PairNotice?, actions: PairActions, r
     repair?.let { BackHandler(onBack = it.onCancel) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            repair?.let { SubPageTopBar(stringResource(R.string.repair_title), it.onCancel) }
+            repair?.let { SubPageTopBar(stringResource(it.title), it.onCancel) }
             PairForm(state, notice, actions, repair, addressFocus)
         }
     }
+    state.replaceOffer?.let { ReplaceDialog(it, actions) }
+}
+
+/** design.md §5 "Replace dialog" (Q160, Q163, P12): Replace (filled), Add as a separate PC (tonal), Cancel (text). */
+@Composable
+private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
+    AlertDialog(
+        onDismissRequest = actions.onReplaceCancelled,
+        title = { Text(stringResource(R.string.pc_replace_title, offer.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Text(stringResource(R.string.pc_replace_text, offer.name))
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+                        Text("${stringResource(R.string.pc_replace_on_phone)} ${offer.onPhone}", fontFamily = AtkinsonMonoFamily, style = MaterialTheme.typography.bodyMedium)
+                        Text("${stringResource(R.string.pc_replace_this_pc)} ${offer.thisPc}", fontFamily = AtkinsonMonoFamily, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Button(onClick = actions.onReplace, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_action)) }
+                FilledTonalButton(onClick = actions.onAddSeparately, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_add)) }
+                TextButton(onClick = actions.onReplaceCancelled) { Text(stringResource(R.string.pc_replace_cancel)) }
+            }
+        },
+    )
 }
 
 @Composable
@@ -383,5 +424,7 @@ private fun messageText(message: PairMessage): String = when (message) {
     PairMessage.CertificateChanged -> stringResource(R.string.pair_message_cert_changed)
     PairMessage.ServerError -> stringResource(R.string.pair_message_server_error, stringResource(R.string.pair_command))
     PairMessage.StoreFailed -> stringResource(R.string.pair_message_store_failed, stringResource(R.string.pair_command))
+    PairMessage.Collision -> stringResource(R.string.pair_message_collision)
+    PairMessage.Full -> stringResource(R.string.pc_limit_reached, MAX_PCS)
     is PairMessage.Rejected -> stringResource(R.string.pair_message_rejected, message.status)
 }

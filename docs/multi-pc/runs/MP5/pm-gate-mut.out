@@ -1,0 +1,39 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+gate exit 0
+== M24 same fingerprint never matches
+PairMatcherTest > theSamePinWinsOverASameNameRowWithAnotherPin FAILED
+    java.lang.AssertionError at PairMatcherTest.kt:32
+PairMatcherTest > theSamePinInAnyTextFormIsThatPcAgain FAILED
+    java.lang.AssertionError at PairMatcherTest.kt:21
+AddPcTest > theSameFingerprintIsAReRepairOfThatRowWithAllSevenKindsCarriedAndNoSecondRow FAILED
+    java.lang.AssertionError at AddPcTest.kt:231
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 27s
+KILLED: tests failed (exit 1); restored sha256 match
+M24 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PairMatcherTest.xml
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.ui.pair.AddPcTest.xml
+== M25 catch-up ignores the last-read PC
+StockAlertsLastReadTest > anEmptyPointerStartThatPicksBIsTheSameCase FAILED
+    java.lang.AssertionError at StockAlertsLastReadTest.kt:74
+StockAlertsLastReadTest > anEntryFoundUnreadableAtStartLandsOnBAndItsBacklogIsNotNews FAILED
+    java.lang.AssertionError at StockAlertsLastReadTest.kt:50
+StockAlertsLastReadTest > theKeystorePagePairAgainWithTwoPcsLandsOnTheOtherPcAndItsBacklogIsNotNews FAILED
+    java.lang.AssertionError at StockAlertsLastReadTest.kt:66
+StockAlertsLastReadTest > aProcessDeathBetweenASwitchAndTheNewPcsFirstAnswerStillCatchesUp FAILED
+    java.lang.AssertionError at StockAlertsLastReadTest.kt:84
+KILLED: tests failed (exit 1); restored sha256 match
+M25 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.stocks.StockAlertsLastReadTest.xml
+== M26 PC cap off in addPc
+PcSwitcherTest > item 6 - Add a PC asks for the pair form while fewer than 8 PCs are stored and starts nothing at 8 FAILED
+    java.lang.AssertionError at PcSwitcherTest.kt:425
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 26s
+KILLED: tests failed (exit 1); restored sha256 match
+M26 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcSwitcherTest.xml
+ 25 files changed, 659 insertions(+), 146 deletions(-)

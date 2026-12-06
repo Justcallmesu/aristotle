@@ -107,18 +107,22 @@ class CredentialStore(
      * Throws when the Keystore cannot seal the token; nothing is stored or removed then. [replacing]: the PC entry a
      * re-pair (TS1) replaces. It stays stored and active until the new pairing is written, and is removed in the same
      * commit, so a kill leaves either pairing, never an orphaned sealed token (TS1b). [commitIf] is asked last, under
-     * the lock: false (the re-pair was cancelled meanwhile) writes nothing. Returns whether it was written.
+     * the lock: false (the re-pair was cancelled meanwhile) writes nothing ([SaveResult.Cancelled]).
      *
-     * A stored entry with this pc id and a different pin is never overwritten (red-team m2): false, nothing written.
-     * That holds for a re-pair too, unless the new pc id is [replacing] itself. The same pin overwrites. The PC becomes the active one and its last used time is stamped.
+     * [SaveResult.Refused] (nothing written): [SaveRefusal.Collision], a stored entry with this pc id and a different
+     * pin is never overwritten (red-team m2), a re-pair included unless the new pc id is [replacing] itself (the same pin
+     * overwrites); [SaveRefusal.Full], a PC that would be one more than [MAX_PCS] (red-team m12). The PC becomes the
+     * active one and its last used time is stamped.
      */
-    suspend fun save(credentials: PcCredentials, replacing: String? = null, commitIf: () -> Boolean = { true }): Boolean = locked {
+    suspend fun save(credentials: PcCredentials, replacing: String? = null, commitIf: () -> Boolean = { true }): SaveResult = locked {
         if (replacing == null || credentials.pcId != replacing) {
             val held = storage.get(entryKey(credentials.pcId))?.let(codec::peek)?.fingerprint
-            if (held != null && !samePin(held, credentials.fingerprint)) return@locked false
+            if (held != null && !samePin(held, credentials.fingerprint)) return@locked SaveResult.Refused(SaveRefusal.Collision)
         }
+        val adds = storage.get(entryKey(credentials.pcId)) == null && (replacing == null || storage.get(entryKey(replacing)) == null)
+        if (adds && storage.keys().count { it.startsWith(ENTRY_PREFIX) } >= MAX_PCS) return@locked SaveResult.Refused(SaveRefusal.Full)
         val sealed = codec.encode(credentials)
-        if (!commitIf()) return@locked false
+        if (!commitIf()) return@locked SaveResult.Cancelled
         val changes = linkedMapOf<String, String?>(
             entryKey(credentials.pcId) to sealed,
             ACTIVE_KEY to credentials.pcId,
@@ -131,7 +135,7 @@ class CredentialStore(
         storage.edit(changes)
         current.value = CredentialState.Paired(credentials)
         refreshPcs()
-        true
+        SaveResult.Saved
     }
 
     /**
@@ -159,6 +163,16 @@ class CredentialStore(
                 ActivateResult.Unreadable
             }
         }
+    }
+
+    /**
+     * The PC [remove] of [pcId] would move to ([PcSwitcher.nextAfterRemoving]): the active PC when it is not [pcId], else
+     * the most recently used other PC the Keystore opens, or the first one it cannot open right now (as [removeLocked]
+     * picks it). Writes nothing.
+     */
+    suspend fun nextAfter(pcId: String): String? = locked {
+        val active = storage.get(ACTIVE_KEY)
+        if (active != null && active != pcId) active else pickReadable(setOf(pcId)).pcId
     }
 
     /**

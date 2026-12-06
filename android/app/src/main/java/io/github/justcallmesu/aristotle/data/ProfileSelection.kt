@@ -76,6 +76,14 @@ class ProfileSelection(private val store: KeyValueStore) {
         unserved.value = null
     }
 
+    /**
+     * The key and value to write so that [to] remembers what [from] remembered (re-pair carry-over, Q153): empty when [from]
+     * has none. Writes nothing; [PcRecords] adds it to the one settings write.
+     */
+    @Synchronized
+    fun carryKeys(from: String, to: String): Map<String, String?> =
+        store.get(key(from))?.takeIf { it.isNotEmpty() }?.let { mapOf(key(to) to it) } ?: emptyMap()
+
     private fun publish(profile: String?) {
         paired.value = PcProfile(pcId, profile)
         current.value = profile
@@ -112,6 +120,18 @@ class SessionPins(private val store: KeyValueStore) {
 
     private fun read(key: String): Set<String> =
         store.get(key)?.let { runCatching { HermesJson.decodeFromString(IDS, it) }.getOrNull() }?.toCollection(LinkedHashSet()).orEmpty()
+
+    /**
+     * Re-pair carry-over (Q153): every pin and Home view (`pins.<from>.*`, [HomeViewStore] keys included) of [from] is
+     * written under [to], in one write ([durable]: on disk before it returns); [from]'s stay until [forget].
+     */
+    @Synchronized
+    fun copy(from: String, to: String, durable: Boolean = false) {
+        if (from == to) return
+        val prefix = "pins.$from."
+        val moved = store.keys().filter { it.startsWith(prefix) }.mapNotNull { key -> store.get(key)?.let { "pins.$to.${key.removePrefix(prefix)}" to it } }
+        if (moved.isNotEmpty()) store.edit(moved.toMap(), durable)
+    }
 
     // The launch profile has no name here (null); "\u0000" cannot be a profile name.
     private fun key(pcId: String, profile: String?) = "pins.$pcId.${profile ?: "\u0000"}"

@@ -234,15 +234,15 @@ class CredentialStorePcListTest {
         store.save(a)
         val before = storage.map.toMap()
         val state = store.state.value
-        assertFalse(store.save(a.copy(fingerprint = fpB, token = DeviceToken("other"))))
+        assertEquals(SaveResult.Refused(SaveRefusal.Collision), store.save(a.copy(fingerprint = fpB, token = DeviceToken("other"))))
         assertEquals(before, storage.map)
         assertEquals(state, store.state.value)
         // The same fingerprint overwrites, as today.
         val renewed = a.copy(token = DeviceToken("renewed"))
-        assertTrue(store.save(renewed))
+        assertEquals(SaveResult.Saved, store.save(renewed))
         assertEquals(CredentialState.Paired(renewed), store.state.value)
         // A re-pair that names the entry it replaces is not refused.
-        assertTrue(store.save(a.copy(fingerprint = fpB), replacing = a.pcId))
+        assertEquals(SaveResult.Saved, store.save(a.copy(fingerprint = fpB), replacing = a.pcId))
     }
 
     @Test
@@ -255,11 +255,11 @@ class CredentialStorePcListTest {
         val before = storage.map.toMap()
         val state = store.state.value
         val clash = a.copy(pcId = c.pcId, fingerprint = fpB, token = DeviceToken("other"))
-        assertFalse(store.save(clash, replacing = a.pcId))
+        assertEquals(SaveResult.Refused(SaveRefusal.Collision), store.save(clash, replacing = a.pcId))
         assertEquals(before, storage.map)
         assertEquals(state, store.state.value)
         // The same pin as the third PC is not a collision: it overwrites that entry and removes the replaced one.
-        assertTrue(store.save(a.copy(pcId = c.pcId, token = DeviceToken("again")), replacing = a.pcId))
+        assertEquals(SaveResult.Saved, store.save(a.copy(pcId = c.pcId, token = DeviceToken("again")), replacing = a.pcId))
         assertFalse(storage.map.containsKey("pc.${a.pcId}"))
     }
 

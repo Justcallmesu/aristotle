@@ -37,8 +37,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 sealed interface PairResult {
-    /** [addresses]: every listener the PC reported, already checked ([PcAddresses]); may be empty. */
-    data class Paired(val deviceId: String, val token: DeviceToken, val addresses: List<ServerEndpoint>) : PairResult
+    /**
+     * [addresses]: every listener the PC reported, already checked ([PcAddresses]); may be empty. [pcName]: the PC's short
+     * host name (`pc.name`, MP1, Q154), cleaned ([PcNames.clean]); null from an older server or when nothing is left of it.
+     */
+    data class Paired(val deviceId: String, val token: DeviceToken, val addresses: List<ServerEndpoint>, val pcName: String? = null) : PairResult
 
     /** 401: wrong, expired, used or locked out; the server does not say which. */
     data object InvalidCode : PairResult
@@ -59,6 +62,7 @@ private data class PairBody(
     @SerialName("device_id") val deviceId: String,
     val token: String,
     val addresses: List<WireAddress> = emptyList(),
+    val pc: PcBlock? = null,
 )
 
 @Serializable
@@ -206,7 +210,7 @@ class ServerClient(private val client: OkHttpClient, baseUrl: String) {
 
     private fun pairResult(response: Response): PairResult = when (response.code) {
         201 -> decode(response, PairBody.serializer())
-            ?.let { PairResult.Paired(it.deviceId, DeviceToken(it.token), PcAddresses.endpointsOf(it.addresses)) }
+            ?.let { PairResult.Paired(it.deviceId, DeviceToken(it.token), PcAddresses.endpointsOf(it.addresses), it.pc?.name?.let { name -> PcNames.clean(name) }) }
             ?: PairResult.Rejected(response.code)
         401 -> PairResult.InvalidCode
         403 -> PairResult.Forbidden

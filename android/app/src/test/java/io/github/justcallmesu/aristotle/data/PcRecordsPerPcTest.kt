@@ -48,7 +48,7 @@ class PcRecordsPerPcTest {
     fun aRePairCopiesDraftsAndHistoryToTheNewIdThenEndsTheOldOnes() {
         runBlocking { credentials.save(a) }
         drafts.put(a.pcId, "s1", "for A")
-        assertEquals(true, runBlocking { records.replace(a.pcId, b) })
+        assertEquals(SaveResult.Saved, runBlocking { records.replace(a.pcId, b) })
         assertEquals("for A", drafts.get(b.pcId, "s1"))
         assertEquals("", drafts.get(a.pcId, "s1"))
         assertEquals(listOf(a.pcId to b.pcId), copied)
@@ -59,7 +59,7 @@ class PcRecordsPerPcTest {
     fun aRePairThatIsNotWantedKeepsTheOldDraftsAndClearsNothing() {
         runBlocking { credentials.save(a) }
         drafts.put(a.pcId, "s1", "for A")
-        assertEquals(false, runBlocking { records.replace(a.pcId, b) { false } })
+        assertEquals(SaveResult.Cancelled, runBlocking { records.replace(a.pcId, b) { false } })
         assertEquals("for A", drafts.get(a.pcId, "s1"))
         assertEquals(emptyList<String>(), cleared)
     }

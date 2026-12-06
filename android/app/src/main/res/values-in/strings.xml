@@ -1514,4 +1514,16 @@
     <string name="update_failed_install">Pemasangan gagal. Coba lagi.</string>
     <string name="update_failed_install_not_finished">Android tidak menyelesaikan pemasangan. Ketuk Coba lagi.</string>
     <string name="update_failed_wrong_version">Unduhan bukan versi yang diumumkan PC kamu. Sudah dihapus.</string>
+    <!-- MP5: Tambah PC, dialog Ganti (design.md §5), penolakan dan batas PC. -->
+    <string name="pc_add_title">Tambah PC</string>
+    <string name="pc_add_note">PC Anda yang lain tetap tersandingkan dan menyimpan pengaturannya. Kembali membatalkan.</string>
+    <string name="pc_replace_title">Ganti %1$s?</string>
+    <string name="pc_replace_text">PC bernama %1$s sudah disandingkan, tetapi yang ini memakai sertifikat berbeda. Ganti mempertahankan pengaturan, draf, dan riwayat PC lama. Tambahkan sebagai PC terpisah menyimpan keduanya.</string>
+    <string name="pc_replace_on_phone">Di ponsel ini</string>
+    <string name="pc_replace_this_pc">PC ini</string>
+    <string name="pc_replace_action">Ganti</string>
+    <string name="pc_replace_add">Tambahkan sebagai PC terpisah</string>
+    <string name="pc_replace_cancel">Batal</string>
+    <string name="pair_message_collision">PC ini sudah disandingkan dengan cara berbeda; sandingkan lagi dari Pengaturan.</string>
+    <string name="pc_limit_reached">Anda bisa menyandingkan sampai %1$d PC. Lepaskan satu untuk menambah yang lain.</string>
 </resources>

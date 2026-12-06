@@ -18,3 +18,5 @@ app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.d
 app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.data.PcRecordsPerPcTest.xml
 app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.ui.pair.RepairTest.xml
 3
+b0adce0 android multi-pc MP3b (MP3 review MAJOR-1): a re-pair keeps the PC's drafts and connection history (ChatDrafts.copy / ConnectionLog.copy before the credentials save, old pcId cleared after; cancel/kill leaves orphans the start sweep removes); a legacy draft without a time never overwrites a held draft; RepairTest reads the new pcId again. PM gate GREEN, M23 KILLED. Also: MP4 review APPROVE, MP5 brief
+ M docs/multi-pc/runs/MP3/pm-gate-commit-b.out

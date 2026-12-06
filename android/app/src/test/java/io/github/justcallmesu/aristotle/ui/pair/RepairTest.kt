@@ -97,7 +97,7 @@ class RepairTest {
             probe,
             "POCO X5 Pro 5G",
             CoroutineScope(Dispatchers.Unconfined),
-            savePairing = { paired, wanted -> records.replace(old.pcId, paired, wanted) },
+            savePairing = { paired, _, wanted -> records.replace(old.pcId, paired, wanted) },
         )
         vm.onAddressChange("192.168.1.23")
         vm.onCodeChange("k7q2m9xd")
@@ -176,7 +176,7 @@ class RepairTest {
         lateinit var vm: PairViewModel
         vm = PairViewModel(
             credentials, pairing, probe, "POCO X5 Pro 5G", CoroutineScope(Dispatchers.Unconfined),
-            savePairing = { paired, wanted ->
+            savePairing = { paired, _, wanted ->
                 // Back lands after the copy and before the commit.
                 var asked = 0
                 records.replace(old.pcId, paired) { if (++asked > 1) vm.cancel(); wanted() }
@@ -235,7 +235,7 @@ class RepairTest {
             probe,
             "POCO X5 Pro 5G",
             CoroutineScope(Dispatchers.Unconfined),
-            savePairing = { paired, wanted ->
+            savePairing = { paired, _, wanted ->
                 vm.cancel() // Back, between the PC's answer and the commit
                 records.replace(old.pcId, paired, wanted)
             },

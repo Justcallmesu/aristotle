@@ -15,11 +15,15 @@ import io.github.justcallmesu.aristotle.data.PairPayloads
 import io.github.justcallmesu.aristotle.data.PairResult
 import io.github.justcallmesu.aristotle.data.PairingApi
 import io.github.justcallmesu.aristotle.data.PairingCode
+import io.github.justcallmesu.aristotle.data.PairMatch
+import io.github.justcallmesu.aristotle.data.PairMatcher
 import io.github.justcallmesu.aristotle.data.PayloadCheck
 import io.github.justcallmesu.aristotle.data.PayloadError
 import io.github.justcallmesu.aristotle.data.PcAddresses
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.ProbeResult
+import io.github.justcallmesu.aristotle.data.SaveRefusal
+import io.github.justcallmesu.aristotle.data.SaveResult
 import io.github.justcallmesu.aristotle.data.ServerAddress
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import kotlin.coroutines.cancellation.CancellationException
@@ -60,6 +64,12 @@ sealed interface PairMessage {
     /** Paired on the laptop, but the Keystore could not seal the token; the code is spent. */
     data object StoreFailed : PairMessage
     data class Rejected(val status: Int) : PairMessage
+
+    /** A stored PC has this id with another certificate (MPD1): not stored; the code is spent. */
+    data object Collision : PairMessage
+
+    /** [io.github.justcallmesu.aristotle.data.MAX_PCS] PCs are stored (m12): not stored; the code is spent. */
+    data object Full : PairMessage
 }
 
 sealed interface PairStep {
@@ -93,12 +103,23 @@ data class PairUiState(
     val codeError: CodeFieldError? = null,
     val scanError: ScanError? = null,
     val message: PairMessage? = null,
+    /** Set while the Replace dialog waits for the user's choice (Q160, Q163); nothing is stored until then. */
+    val replaceOffer: ReplaceOffer? = null,
 )
 
+/** The Replace dialog's content: the name both PCs share and the first 8 hex digits of each pin ("4F2A 91C0"). */
+data class ReplaceOffer(val name: String, val onPhone: String, val thisPc: String)
+
 /**
- * The pair form. [savePairing] stores a pairing the PC accepted, writing nothing once its second argument says the
- * form was cancelled (returns whether it stored): by default [credentials]' save; a re-pair from Settings (TS1) passes
- * one that replaces the old PC only then, so nothing before it touches the stored pairing.
+ * The pair form. [savePairing] stores a pairing the PC accepted: [replacing] is the stored PC it re-pairs (null: a new
+ * PC), and nothing is written once the third argument says the form was cancelled. It answers with what happened
+ * ([SaveResult], MPD1) so the form is never left busy: by default [credentials]' save; the app's passes
+ * [io.github.justcallmesu.aristotle.data.PcRecords.replace] for a re-pair, which carries the old PC's data over.
+ *
+ * What the pairing is: [replacing] when the caller names the PC (Settings' and Home's "Pair again", the Keystore page's,
+ * TS1, MPD8), else [matcher] decides from the pin and the PC's name: the same pin re-pairs that row, the same name with
+ * another pin asks first ([ReplaceOffer]), anything else is a new PC (Q153, Q160, Q163). [recordName] gets the PC's name
+ * from the pair reply once the pairing is stored.
  */
 class PairViewModel(
     credentials: CredentialStore,
@@ -106,8 +127,12 @@ class PairViewModel(
     private val probe: CertificateSource,
     defaultDeviceName: String,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-    private val savePairing: suspend (PcCredentials, wanted: () -> Boolean) -> Boolean = { paired, wanted -> credentials.save(paired, commitIf = wanted) },
+    private val savePairing: suspend (PcCredentials, replacing: String?, wanted: () -> Boolean) -> SaveResult =
+        { paired, replacing, wanted -> credentials.save(paired, replacing = replacing, commitIf = wanted) },
     private val clock: () -> Long = System::currentTimeMillis,
+    private val replacing: String? = null,
+    private val matcher: PairMatcher = PairMatcher.None,
+    private val recordName: (pcId: String, name: String) -> Unit = { _, _ -> },
 ) : ViewModel(scope) {
     private val state = MutableStateFlow(PairUiState(deviceName = defaultDeviceName.take(MAX_NAME)))
     val uiState: StateFlow<PairUiState> = state.asStateFlow()
@@ -116,14 +141,20 @@ class PairViewModel(
     private val cancelled = AtomicBoolean(false)
     private var work: Job? = null
 
+    /** The pairing the Replace dialog is about; kept here, never in the UI state (it holds the token). */
+    private var offered: Offered? = null
+
+    private class Offered(val paired: PcCredentials, val serverName: String?, val old: String)
+
     /**
      * Back or the arrow on a re-pair (TS1b): the probe or pairing under way stops, and a pairing the PC accepted
-     * anyway is not stored, so the old pairing stays as it was.
+     * anyway is not stored, so the old pairing stays as it was. Also closes the Replace dialog: nothing is stored.
      */
     fun cancel() {
         cancelled.set(true)
         work?.cancel()
-        state.update { it.copy(busy = false) }
+        offered = null
+        state.update { it.copy(busy = false, replaceOffer = null) }
     }
 
     fun onAddressChange(value: String) = state.update {
@@ -207,7 +238,7 @@ class PairViewModel(
     }
 
     private fun pair(step: PairStep.Confirmed) {
-        if (state.value.busy) return
+        if (state.value.busy || state.value.replaceOffer != null) return
         if (!PairingCode.isComplete(state.value.code)) {
             state.update { it.copy(step = step, codeError = CodeFieldError.Incomplete) }
             return
@@ -243,18 +274,25 @@ class PairViewModel(
                 val addresses = PcAddresses.merge(listOf(endpoint) + result.addresses, step.endpoints, keep = listOf(endpoint))
                 val info = addresses.associateWith { AddressInfo(AddressSource.Pairing) } +
                     (endpoint to AddressInfo(if (step.scanned) AddressSource.Pairing else AddressSource.Typed, lastSuccessAt = clock()))
-                store(
-                    PcCredentials(
-                        pcId = result.deviceId,
-                        deviceId = result.deviceId,
-                        addresses = addresses,
-                        fingerprint = Fingerprint.format(step.fingerprint),
-                        token = result.token,
-                        lastGood = endpoint,
-                        typed = endpoint,
-                        addressInfo = info,
-                    ),
+                val paired = PcCredentials(
+                    pcId = result.deviceId,
+                    deviceId = result.deviceId,
+                    addresses = addresses,
+                    fingerprint = Fingerprint.format(step.fingerprint),
+                    token = result.token,
+                    lastGood = endpoint,
+                    typed = endpoint,
+                    addressInfo = info,
                 )
+                if (replacing != null) {
+                    store(paired, replacing, result.pcName)
+                } else when (val match = matcher.match(step.fingerprint, result.pcName)) {
+                    PairMatch.None -> store(paired, null, result.pcName)
+                    // Q153: the PC that is stored already, again: that row, no second one.
+                    is PairMatch.SamePc -> store(paired, match.pcId, result.pcName)
+                    // Q160, Q163: the same name with another certificate: the user decides; nothing is stored before that.
+                    is PairMatch.SameName -> offer(paired, result.pcName, match, step.fingerprint)
+                }
             }
             PairResult.InvalidCode -> state.update { it.copy(busy = false, codeError = CodeFieldError.Invalid) }
             PairResult.Forbidden -> backToEntry(addressError = AddressFieldError.NotAllowed)
@@ -267,11 +305,24 @@ class PairViewModel(
         }
     }
 
-    /** On success the app leaves this screen (the store's state turns Paired); the form stays busy until then. */
-    private suspend fun store(paired: PcCredentials) {
+    /**
+     * Stores [paired] ([replacing]: the stored PC it re-pairs). On success the app leaves this screen (the store's state
+     * turns Paired); the form stays busy until then. A cancel writes nothing; a refusal or a Keystore failure ends busy with a message.
+     */
+    private suspend fun store(paired: PcCredentials, replacing: String?, serverName: String?) {
         if (cancelled.get()) return
+        state.update { it.copy(busy = true, replaceOffer = null) }
         try {
-            savePairing(paired) { !cancelled.get() }
+            when (val saved = savePairing(paired, replacing) { !cancelled.get() }) {
+                SaveResult.Saved -> serverName?.let { recordName(paired.pcId, it) }
+                SaveResult.Cancelled -> state.update { it.copy(busy = false) }
+                is SaveResult.Refused -> backToEntry(
+                    message = when (saved.reason) {
+                        SaveRefusal.Collision -> PairMessage.Collision
+                        SaveRefusal.Full -> PairMessage.Full
+                    },
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -279,6 +330,35 @@ class PairViewModel(
             backToEntry(message = PairMessage.StoreFailed)
         }
     }
+
+    private fun offer(paired: PcCredentials, serverName: String?, match: PairMatch.SameName, pin: ByteArray) {
+        if (cancelled.get()) return
+        offered = Offered(paired, serverName, match.pcId)
+        state.update {
+            it.copy(busy = false, replaceOffer = ReplaceOffer(match.name, shortFingerprint(match.storedFingerprint), shortFingerprint(Fingerprint.format(pin))))
+        }
+    }
+
+    /** "Replace": the stored PC with this name is re-paired with the new pairing, its data carried over (Q160). */
+    fun onReplace() = decide { it.old }
+
+    /** "Add as a separate PC": stored beside the other (Q163). */
+    fun onAddSeparately() = decide { null }
+
+    /** "Cancel": nothing is stored. The code is spent, so the form starts again from the entry step. */
+    fun onReplaceCancelled() {
+        offered = null
+        state.update { it.copy(busy = false, replaceOffer = null, step = PairStep.Entry, code = "") }
+    }
+
+    private fun decide(replacing: (Offered) -> String?) {
+        val choice = offered ?: return
+        offered = null
+        work = viewModelScope.launch { store(choice.paired, replacing(choice), choice.serverName) }
+    }
+
+    /** The first 8 hex digits of a pin text ("7E54 D87B"): enough for the user to tell two certificates apart. */
+    private fun shortFingerprint(text: String): String = text.filterNot { it == ' ' }.take(8).chunked(4).joinToString(" ")
 
     private fun backToEntry(addressError: AddressFieldError? = null, message: PairMessage? = null) = state.update {
         it.copy(busy = false, step = PairStep.Entry, addressError = addressError, message = message)
