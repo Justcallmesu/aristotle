@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -18,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,13 +45,13 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import java.util.Date
 
 /**
- * Connection & PCs (Q60): the paired PC (named by its address: the protocol has no PC name), the link now, the pinned
+ * Connection & PCs (Q60, design.md §5): the PCs list ([PcListSection]), then what belongs to the ACTIVE PC: its pinned
  * fingerprint as on pairing, the saved addresses with where each came from, when it last worked and a delete (Q73), the
- * connection history, "Find PC on this Wi-Fi" (Q65), the background link switch, then Pair again and Unpair. The top
- * bar names the page; no header repeats it (TS3).
+ * connection history, "Find PC on this Wi-Fi" (Q65) and the background link switch. Pair again and Unpair are actions of a
+ * PC's row, not rows of their own. The top bar names the page; no header repeats it (TS3).
  */
 @Composable
-internal fun ConnectionSection(viewModel: SettingsViewModel, pc: PcCredentials, onRepair: () -> Unit, onHistory: () -> Unit) {
+internal fun ConnectionSection(viewModel: SettingsViewModel, pc: PcCredentials, pcs: SettingsPcs?, onHistory: () -> Unit) {
     val link by viewModel.link.collectAsStateWithLifecycle()
     val keepConnected by viewModel.keepConnected.collectAsStateWithLifecycle()
     val find by viewModel.find.collectAsStateWithLifecycle()
@@ -61,13 +59,9 @@ internal fun ConnectionSection(viewModel: SettingsViewModel, pc: PcCredentials, 
     val rows = ConnectionRows.addresses(pc, link)
     val now = System.currentTimeMillis()
     val pin = runCatching { pc.pin }.getOrNull()
-    // PC and fingerprint: one block (name + link state, then the pinned fingerprint, as on pairing).
-    RowGroup(
-        buildList<@Composable () -> Unit> {
-            add { PcRow(ConnectionRows.pcLabel(pc), linkStatus(link)) }
-            if (pin != null) add { FingerprintBlock(pin) }
-        },
-    )
+    if (pcs != null) PcListSection(pcs, link)
+    // The active PC's pinned fingerprint, as on pairing.
+    if (pin != null) RowGroup(listOf { FingerprintBlock(pin) })
     SubHeader(stringResource(R.string.settings_saved_addresses))
     RowGroup(rows.map { row -> { SavedAddressRow(row, now, onDelete = { viewModel.askDelete(row.endpoint) }) } })
     FindPcBlock(find, onFind = viewModel::findPc)
@@ -86,22 +80,6 @@ internal fun ConnectionSection(viewModel: SettingsViewModel, pc: PcCredentials, 
                     body = stringResource(R.string.settings_keep_connected_body),
                     checked = keepConnected,
                     onChange = viewModel::setKeepConnected,
-                )
-            },
-            {
-                SettingRow(
-                    title = stringResource(R.string.settings_repair),
-                    body = stringResource(R.string.settings_repair_body),
-                    modifier = Modifier.clickable(onClick = onRepair),
-                )
-            },
-            {
-                // The only red on the page.
-                SettingRow(
-                    title = stringResource(R.string.settings_unpair),
-                    body = stringResource(R.string.settings_unpair_body),
-                    titleColor = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.clickable { viewModel.show(SettingsSheet.Unpair) },
                 )
             },
         ),
@@ -165,15 +143,6 @@ private fun DeleteAddressDialog(row: AddressRow, onConfirm: () -> Unit, onDismis
     )
 }
 
-/** The paired PC: its name in `titleMedium` and the link state under it. */
-@Composable
-private fun PcRow(name: String, status: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.m)) {
-        Text(text = name, style = MaterialTheme.typography.titleMedium)
-        Text(text = status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 /** The pinned fingerprint, the same 4 × 4 grid as on pairing, inside a grouped row. The pin is public. */
 @Composable
 private fun FingerprintBlock(pin: ByteArray) {
@@ -222,7 +191,7 @@ private fun FindPcBlock(find: FindState, onFind: () -> Unit) {
 }
 
 @Composable
-private fun SubHeader(text: String) {
+internal fun SubHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
@@ -270,7 +239,7 @@ internal fun sourceLabel(source: AddressSource): String = stringResource(
 )
 
 @Composable
-private fun linkStatus(link: LinkState): String = when (link) {
+internal fun linkStatus(link: LinkState): String = when (link) {
     is LinkState.Online -> stringResource(
         if (link.endpoint.network == Network.Tailscale) R.string.link_connected_tailscale else R.string.link_connected_wifi,
         link.endpoint.displayAddress,
@@ -281,41 +250,4 @@ private fun linkStatus(link: LinkState): String = when (link) {
     is LinkState.HermesUpdated -> stringResource(R.string.conn_4505_title)
     LinkState.Stopped -> stringResource(R.string.settings_link_stopped)
     is LinkState.Revoked -> stringResource(R.string.settings_link_revoked)
-}
-
-/**
- * Unpair confirmation (design.md §5 confirmation, as Delete on Scheduled): what this phone forgets, and the exact
- * command that removes this phone on the PC too, selectable for copying. The token is never shown.
- */
-@Composable
-internal fun UnpairDialog(deviceId: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_unpair_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.settings_unpair_text))
-                Spacer(Modifier.height(Spacing.m))
-                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
-                    SelectionContainer {
-                        Text(
-                            text = ConnectionRows.revokeCommand(deviceId),
-                            style = AristotleTextStyles.codeInline,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(Spacing.m),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            OutlinedButton(
-                onClick = onConfirm,
-                shape = ButtonShape,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.settings_unpair_confirm)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, shape = ButtonShape) { Text(stringResource(R.string.settings_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
-    )
 }

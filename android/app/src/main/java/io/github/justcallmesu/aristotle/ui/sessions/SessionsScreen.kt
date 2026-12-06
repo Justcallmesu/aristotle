@@ -34,7 +34,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -91,6 +92,11 @@ import io.github.justcallmesu.aristotle.data.OfflineCause
 import io.github.justcallmesu.aristotle.data.ProfileOption
 import io.github.justcallmesu.aristotle.data.ProjectFrames
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
+import io.github.justcallmesu.aristotle.ui.components.reducedMotion
+import io.github.justcallmesu.aristotle.ui.pcs.HomePcChip
+import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
+import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedBanner
+import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedRules
 import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -111,6 +117,7 @@ fun SessionsScreen(
     whatsNew: (@Composable () -> Unit)? = null,
     pcId: String,
     stocks: HomeStocks? = null,
+    pcs: HomePcs,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // The PC status is read only while Home's Chats view is on screen and resumed (Q78); leaving the screen ends it too.
@@ -137,6 +144,7 @@ fun SessionsScreen(
         whatsNew = whatsNew,
         pcId = pcId,
         stocks = stocks,
+        pcs = pcs,
     )
     SessionSheets(state, remember(viewModel) { ViewModelSheetActions(viewModel) })
 }
@@ -227,6 +235,7 @@ fun SessionsContentView(
     whatsNew: (@Composable () -> Unit)? = null,
     pcId: String,
     stocks: HomeStocks? = null,
+    pcs: HomePcs,
 ) {
     val address = state.address?.hostForUrl.orEmpty()
     val snackbar = remember { SnackbarHostState() }
@@ -250,7 +259,9 @@ fun SessionsContentView(
             if (state.searching) {
                 SearchHead(state.query, actions)
             } else {
-                HomeHead(state, address, timeText, onRetry, actions, showPcLine = !stocksShown && !(online && pcStatus != null), switch = stocks)
+                HomeHead(state, address, timeText, actions, pcs, switch = stocks)
+                // Q157: under the head and above the status card, on Chats and Stocks alike; a second removal replaces the first.
+                RemovedBanner(pcs)
             }
             if (stocksShown) {
                 // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
@@ -284,12 +295,12 @@ fun SessionsContentView(
                 if (page == null) {
                     val offline = state.link as? LinkState.Offline
                     val compatibility = compatibilityText(pcId)
-                    offline?.let { OfflineNotice(it, address, state.listedAt) }
+                    offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
                     compatibility?.let { CompatibilityNotice(it) }
                     if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
-                    if (page != null) ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain) else ListBody(state, address, actions)
+                    if (page != null) ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain) else ListBody(state, pcs.activeLabel ?: address, actions)
                     SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter))
                 }
                 if (showBar) {
@@ -321,10 +332,12 @@ private fun pageFor(state: SessionsUiState): Page? = when (val link = state.link
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListBody(state: SessionsUiState, address: String, actions: ListActions) {
+private fun ListBody(state: SessionsUiState, pcName: String, actions: ListActions) {
     val items = state.items
+    // The spinner and the line are live work (§4): only while the link is on its way or the list is being read.
+    val loading = state.link.let { it == LinkState.Idle || it == LinkState.Connecting || it is LinkState.Online }
     when {
-        items == null -> if (state.link !is LinkState.Offline) ConnectingBody(address)
+        items == null -> if (state.link !is LinkState.Offline) ConnectingBody(pcName, loading)
         items.isEmpty() -> EmptyBody()
         else -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) {
             HomeListView(items, state.ledger, state.searching, state.staleAt, actions)
@@ -332,15 +345,17 @@ private fun ListBody(state: SessionsUiState, address: String, actions: ListActio
     }
 }
 
-/** Home C head (§5.1): not a TopAppBar; wordmark (or the Chats / Stocks title words) + PC line, the profile avatar at the end, top-aligned. */
+/**
+ * Home C head (§5.1): not a TopAppBar; wordmark (or the Chats / Stocks title words) + the PC chip, the profile avatar at the
+ * end, top-aligned. The chip is under the title words on every Home page (design.md §5 PC chip); [pcs] holds its sheet.
+ */
 @Composable
 private fun HomeHead(
     state: SessionsUiState,
     address: String,
     timeText: (Long) -> String,
-    onRetry: () -> Unit,
     actions: ListActions,
-    showPcLine: Boolean = true,
+    pcs: HomePcs,
     switch: HomeStocks? = null,
 ) {
     Row(
@@ -351,7 +366,7 @@ private fun HomeHead(
             // Q92: with Stocks, the title words "Chats  Stocks" take the wordmark's place (the same 36 dp line).
             if (switch != null) HomeModeSwitch(switch.mode, switch.onMode, selectedStyle = homeWordmark())
             else Text(text = stringResource(R.string.app_name), style = homeWordmark(), maxLines = 1)
-            if (showPcLine) PcLine(state.link, address, timeText, onRetry)
+            HomePcChip(pcs, state.link, address, timeText)
         }
         state.profileName?.let {
             ProfileAvatarButton(
@@ -372,33 +387,26 @@ private fun homeWordmark(): TextStyle {
 }
 
 /**
- * "100.74.61.96 · via Tailscale" / "… · via Wi-Fi"; offline: cloud-off icon, "Offline since HH:MM" and an inline
- * Retry now (§5.1 PC line states). The offline notice under the head carries the cause and the retry countdown.
+ * Q157 banner under the head ([PcRemovedBanner]). Only a PC that took this phone off or whose pairing was unreadable is news
+ * ([PcRemovedRules.shown]); the user's own Unpair clears the notice at once. "Pair again" opens the pair form (the removed PC's
+ * settings went with it, MP4), then the banner goes.
  */
 @Composable
-private fun PcLine(link: LinkState, address: String, timeText: (Long) -> String, onRetry: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val lineStyle = MaterialTheme.typography.bodySmall
-    if (link is LinkState.Offline) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = muted, modifier = Modifier.size(Sizes.lineIcon))
-            Text(
-                text = stringResource(R.string.sessions_offline_since, timeText(link.sinceMillis)),
-                style = AristotleTextStyles.tabular(lineStyle),
-                color = muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            TextButton(onClick = onRetry, shape = ButtonShape, contentPadding = RETRY_PADDING) { Text(stringResource(R.string.conn_retry_now)) }
-        }
-        return
+private fun RemovedBanner(pcs: HomePcs) {
+    val removed = pcs.removed
+    val news = PcRemovedRules.shown(removed)
+    LaunchedEffect(removed) { if (removed != null && news == null) pcs.actions.dismissRemoved() }
+    if (news != null) {
+        PcRemovedBanner(
+            removed = news,
+            nowOn = pcs.activeLabel,
+            onPairAgain = { pcs.actions.pairAgainRemoved(news) },
+            onDismiss = pcs.actions::dismissRemoved,
+        )
     }
-    val text = pcLineText(link, address)
-    Text(text = text, style = lineStyle, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** "100.74.61.96 · via Tailscale" and its Wi-Fi twin; the bare address while the link is not online. */
+/** "100.74.61.96 · via Tailscale" and its Wi-Fi twin; the bare address while the link is not online (the status card's line). */
 @Composable
 private fun pcLineText(link: LinkState, address: String): String = when {
     link is LinkState.Online && link.endpoint.network == Network.Tailscale -> stringResource(R.string.sessions_via_tailscale, address)
@@ -474,14 +482,34 @@ private fun SearchField(query: String, actions: ListActions, modifier: Modifier 
     }
 }
 
+/**
+ * Right after a switch (design.md §5 PC chip, "Connecting"): "Connecting to <PC>…" with the 14 dp spinner and a 4 dp
+ * indeterminate `tertiary` line (live work, static at 40 % with reduced motion). The old PC's rows are not shown: this
+ * ViewModel belongs to the new PC. A polite live region, so TalkBack reads it once.
+ */
 @Composable
-private fun ConnectingBody(address: String) {
-    Text(
-        text = stringResource(R.string.sessions_connecting, address),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.xxl),
-    )
+private fun ConnectingBody(pcName: String, live: Boolean) {
+    Column {
+        if (live) {
+            if (reducedMotion()) {
+                LinearProgressIndicator(progress = { STATIC_PROGRESS }, modifier = Modifier.fillMaxWidth().height(Sizes.progressLine), color = MaterialTheme.colorScheme.tertiary, trackColor = Color.Transparent)
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(Sizes.progressLine), color = MaterialTheme.colorScheme.tertiary, trackColor = Color.Transparent)
+            }
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.xxl).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            if (live) RunningSpinner()
+            Text(
+                text = stringResource(R.string.sessions_connecting, pcName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable
@@ -889,4 +917,4 @@ private val LEDGER_VERTICAL_PADDING = 14.dp
 private val TIME_COLUMN = 56.dp
 private val SECTION_ICON = 16.dp
 private val FOCUS_RING = 2.dp
-private val RETRY_PADDING = PaddingValues(horizontal = Spacing.s, vertical = ButtonDefaults.TextButtonContentPadding.calculateTopPadding())
+private const val STATIC_PROGRESS = 0.4f

@@ -29,6 +29,14 @@ import io.github.justcallmesu.aristotle.data.HomeLimitsSource
 import io.github.justcallmesu.aristotle.data.HttpPairingApi
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.data.PcRemoved
+import io.github.justcallmesu.aristotle.data.SwitchResult
+import io.github.justcallmesu.aristotle.ui.pcs.HomePcActions
+import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
+import io.github.justcallmesu.aristotle.ui.pcs.PcEntries
+import io.github.justcallmesu.aristotle.ui.settings.PcListActions
+import io.github.justcallmesu.aristotle.ui.settings.SettingsPcs
+import kotlinx.coroutines.NonCancellable
 import io.github.justcallmesu.aristotle.ui.chat.ChatScreen
 import io.github.justcallmesu.aristotle.ui.chat.ChatViewModel
 import io.github.justcallmesu.aristotle.ui.cron.CronScreen
@@ -387,6 +395,16 @@ private fun PairedPages(
     // Each "Pair again" starts from an empty form; Back from it returns where it was opened (Settings or Home, Q160).
     var repairCount by rememberSaveable(pc.pcId) { mutableIntStateOf(0) }
     var repairBack by rememberSaveable(pc.pcId) { mutableStateOf(PairedPage.SettingsConnection) }
+    // MP6: the PC list's "Pair again" on a PC that is not active switches to it first; its re-pair form is asked for once the
+    // switch has settled (every active-PC change clears a pending request, PcSwitcher.followActive), on that PC's Home (Q160).
+    var pendingRepair by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingRepair, pc.pcId) {
+        val id = pendingRepair ?: return@LaunchedEffect
+        if (id != pc.pcId) return@LaunchedEffect
+        delay(REPAIR_AFTER_SWITCH_MS)
+        pendingRepair = null
+        container.pairAgain(id)
+    }
     LaunchedEffect(page) { if (page == PairedPage.FirstRunGuide) settings.markBatteryGuideShown() }
     // Home's "Pair again" (Q160, red-team M5): the re-pair form for this PC, never a forget.
     val repairRequest by container.pcSwitcher.repairRequest.collectAsStateWithLifecycle()
@@ -440,6 +458,49 @@ private fun PairedPages(
         }
     }
     BackHandler(enabled = page != PairedPage.Sessions) { goBack() }
+    // MP6: the stored PCs for Home's chip and sheet, the removal banner, and Settings' PC list.
+    val storedPcs by container.credentials.pcs.collectAsStateWithLifecycle()
+    val pcNames by container.pcNames.all.collectAsStateWithLifecycle()
+    val pointer by container.credentials.pointer.collectAsStateWithLifecycle()
+    val removedPc by container.pcSwitcher.removed.collectAsStateWithLifecycle()
+    val pcEntries = remember(storedPcs, pcNames, pointer) { PcEntries.build(storedPcs, pcNames, pointer) }
+    // A switch is never cut off half way: the sheet may leave the screen while the Keystore opens the PC.
+    val switchPc: suspend (String) -> SwitchResult = { id -> withContext(NonCancellable) { container.pcSwitcher.switchTo(id) } }
+    val homePcs = HomePcs(
+        entries = pcEntries,
+        removed = removedPc,
+        actions = object : HomePcActions {
+            override suspend fun switchTo(pcId: String) = switchPc(pcId)
+            override fun addPc() = container.addPc()
+            // The removed PC was forgotten (MP4), so there is nothing to re-pair in place: its pairing is a new "Add a PC".
+            override fun pairAgainRemoved(removed: PcRemoved) {
+                container.addPc()
+                container.pcSwitcher.removedShown()
+            }
+            override fun dismissRemoved() = container.pcSwitcher.removedShown()
+        },
+    )
+    val settingsPcs = SettingsPcs(
+        entries = pcEntries,
+        actions = object : PcListActions {
+            override fun rename(pcId: String, name: String?) = container.pcNames.rename(pcId, name)
+            override suspend fun nextAfterRemoving(pcId: String) = container.pcSwitcher.nextAfterRemoving(pcId)
+            override fun unpair(pcId: String) = container.unpair(pcId)
+            override fun pairAgain(pcId: String) {
+                if (pcId == pc.pcId) {
+                    repairBack = PairedPage.SettingsConnection
+                    repairCount += 1
+                    page = PairedPage.Repair
+                } else {
+                    scope.launch {
+                        pendingRepair = pcId
+                        if (switchPc(pcId) != SwitchResult.Activated) pendingRepair = null
+                    }
+                }
+            }
+            override fun addPc() = container.addPc()
+        },
+    )
     // TY1: Home's ⋮ menu and a chat's status stack open the Running page.
     ProvideRunningNav(container.link, onOpen = {
         runningFrom = if (page == PairedPage.Chat) PairedPage.Chat else PairedPage.Sessions
@@ -455,6 +516,7 @@ private fun PairedPages(
                     onPairAgain = { container.pairAgain(pc.pcId) },
                     onSettings = { page = PairedPage.Settings },
                     pcId = pc.pcId,
+                    pcs = homePcs,
                     onOpen = { request ->
                         chatId = request.sessionId
                         chatTitle = request.title
@@ -525,11 +587,7 @@ private fun PairedPages(
                     container.whatsNew.dismiss()
                     page = PairedPage.SettingsWhatsNew
                 },
-                onRepair = {
-                    repairBack = PairedPage.SettingsConnection
-                    repairCount += 1
-                    page = PairedPage.Repair
-                },
+                pcs = settingsPcs,
                 onHistory = { page = PairedPage.SettingsHistory },
                 onLicences = { page = PairedPage.SettingsLicences },
                 stocksSection = {
@@ -622,7 +680,7 @@ private fun SettingsRoute(
     onBack: () -> Unit,
     onBatteryGuide: () -> Unit,
     onWhatsNew: () -> Unit,
-    onRepair: () -> Unit,
+    pcs: SettingsPcs,
     onHistory: () -> Unit,
     onLicences: () -> Unit,
     stocksSection: @Composable () -> Unit = {},
@@ -642,10 +700,8 @@ private fun SettingsRoute(
             onBack = onBack,
             onBatteryGuide = onBatteryGuide,
             onWhatsNew = onWhatsNew,
-            onRepair = onRepair,
             onHistory = onHistory,
             onLicences = onLicences,
-            onUnpair = { container.unpair(pc.pcId) },
             // About › Send debug log (Q80b): the log as one file through the share sheet; nothing is uploaded.
             onSendDebugLog = {
                 scope.launch {
@@ -660,7 +716,7 @@ private fun SettingsRoute(
             screenLockSet = { isScreenLockSet(context) },
         )
     }
-    SettingsScreen(settingsViewModel, pc, actions, page, onOpen, stocksSection, updateRow = { AppUpdateRow(container) })
+    SettingsScreen(settingsViewModel, pc, actions, page, onOpen, stocksSection, updateRow = { AppUpdateRow(container) }, pcs = pcs)
 }
 
 /**
@@ -921,3 +977,6 @@ private const val STOCKS_ROUTES = "stocks-routes"
 private const val STOCK_ROUTES = "stock-routes"
 private const val SETTINGS_VIEW_MODEL = "settings"
 private const val UNLOCKED_CONTENT = "unlocked"
+
+/** Time for [PcSwitcher]'s active-PC follow-up (it clears a pending re-pair request) to run before a re-pair is asked for after a switch. */
+private const val REPAIR_AFTER_SWITCH_MS = 150L

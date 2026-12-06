@@ -186,12 +186,7 @@
     <string name="settings_address_tailscale">Tailscale</string>
     <string name="settings_address_last_worked">terakhir berhasil</string>
     <string name="settings_address_in_use">sedang dipakai</string>
-    <string name="settings_repair">Pasangkan lagi</string>
-    <string name="settings_repair_body">Dengan PC ini atau yang lain. Pasangan saat ini tetap berjalan sampai yang baru berhasil.</string>
-    <string name="settings_unpair">Lepaskan PC ini</string>
-    <string name="settings_unpair_body">Lupakan PC ini di ponsel ini.</string>
-    <string name="settings_unpair_title">Lepaskan PC ini?</string>
-    <string name="settings_unpair_text">Ponsel ini melupakan token akses PC, sidik jari sertifikat dan alamatnya, draf yang belum terkirim, dan pengaturan PC ini (profil, sematan). PC masih mengenal ponsel ini: untuk menghapusnya di sana juga, jalankan ini di PC:</string>
+    <string name="settings_repair">Sandingkan lagi</string>
     <string name="settings_unpair_confirm">Lepaskan</string>
     <string name="settings_cancel">Batal</string>
     <string name="settings_channel_open">ubah di pengaturan Android</string>
@@ -219,7 +214,7 @@
     <string name="licences_text_missing">Teks lisensi tidak ada di build ini.</string>
     <string name="settings_source">Sumber</string>
     <string name="settings_source_body">Proyek pribadi oleh Justcallmesu. github.com/Justcallmesu/aristotle (privat)</string>
-    <string name="repair_title">Pasangkan lagi</string>
+    <string name="repair_title">Sandingkan lagi</string>
     <string name="repair_note">Pasangan saat ini tetap berjalan sampai yang ini berhasil; kembali membatalkan. Setelahnya, hapus pasangan lama di PC: %1$s</string>
 
     <!-- Panduan baterai (mockup 6) -->
@@ -1497,7 +1492,7 @@
     <string name="update_retry">Coba lagi</string>
     <string name="update_allow">Izinkan</string>
     <string name="update_failed_unreachable">Unduhan berhenti: PC kamu tidak terjangkau. Coba lagi.</string>
-    <string name="update_failed_certificate">Sertifikat PC kamu berubah. Pasangkan lagi, lalu perbarui.</string>
+    <string name="update_failed_certificate">Sertifikat PC kamu berubah. Sandingkan lagi, lalu perbarui.</string>
     <string name="update_failed_status">PC kamu tidak mengirim aplikasinya. Coba lagi nanti.</string>
     <string name="update_failed_too_large">Unduhan lebih besar dari yang diumumkan dan sudah dihapus.</string>
     <string name="update_failed_truncated">Unduhan terputus dan sudah dihapus. Coba lagi.</string>
@@ -1526,4 +1521,48 @@
     <string name="pc_replace_cancel">Batal</string>
     <string name="pair_message_collision">PC ini sudah disandingkan dengan cara berbeda; sandingkan lagi dari Pengaturan.</string>
     <string name="pc_limit_reached">Anda bisa menyandingkan sampai %1$d PC. Lepaskan satu untuk menambah yang lain.</string>
+
+    <!-- MP6: PC chip, switch sheet, Settings PC list, unpair, rename, removal banner (design.md §5). -->
+    <string name="pc_switch_title">Ganti PC</string>
+    <string name="pc_switch_description">Ganti PC. Saat ini: %1$s, %2$s</string>
+    <string name="pc_state_connected">tersambung</string>
+    <string name="pc_state_offline">offline</string>
+    <string name="pc_state_connecting">menyambung</string>
+    <string name="pc_status_via_tailscale">lewat Tailscale</string>
+    <string name="pc_status_via_wifi">lewat Wi-Fi</string>
+    <string name="pc_fingerprint_spoken">%1$s, sidik jari %2$s</string>
+    <string name="pc_row_active">%1$s · %2$s</string>
+    <string name="pc_row_used">%1$s · terakhir dipakai %2$s</string>
+    <string name="pc_row_never">%1$s · belum pernah dipakai</string>
+    <string name="pc_row_spoken">%1$s, %2$s</string>
+    <string name="pc_switch_add">Tambah PC</string>
+    <string name="pc_max">Sampai %1$d PC</string>
+    <string name="pc_switch_unavailable">PC ini belum bisa dibuka sekarang. Coba lagi sebentar lagi.</string>
+    <string name="pc_switch_missing">PC itu tidak ada lagi di ponsel ini.</string>
+    <string name="settings_pcs_header">PC</string>
+    <string name="pc_tag_active">Aktif</string>
+    <string name="pc_actions_show">Tampilkan tindakan untuk %1$s</string>
+    <string name="pc_state_expanded">Terbuka</string>
+    <string name="pc_state_collapsed">Tertutup</string>
+    <string name="pc_rename">Ubah nama</string>
+    <string name="pc_rename_for">Ubah nama %1$s</string>
+    <string name="pc_pair_again_for">Sandingkan lagi dengan %1$s</string>
+    <string name="pc_unpair_for">Lepaskan %1$s</string>
+    <string name="pc_settings_scope">Sidik jari, alamat tersimpan, dan riwayat di bawah milik %1$s.</string>
+    <string name="pc_rename_title">Ubah nama PC</string>
+    <string name="pc_rename_field">Nama</string>
+    <string name="pc_rename_hint">PC ini menyebut dirinya %1$s. Kosongkan untuk memakai nama itu.</string>
+    <string name="pc_rename_hint_address">Kosongkan untuk menampilkan alamat PC.</string>
+    <string name="pc_rename_counter">%1$d/%2$d</string>
+    <string name="pc_rename_counter_description">%1$d dari %2$d</string>
+    <string name="pc_rename_save">Simpan</string>
+    <string name="pc_unpair_title">Lepaskan %1$s?</string>
+    <string name="pc_unpair_text">Ponsel ini hanya melupakan %1$s: token akses, sidik jari sertifikat dan alamatnya, draf yang belum terkirim, dan pengaturannya. PC Anda yang lain tetap tersandingkan. %1$s masih mengenal ponsel ini sampai Anda menghapusnya di sana; untuk itu, jalankan ini di PC:</string>
+    <string name="pc_unpair_next">Aristotle lalu pindah ke %1$s.</string>
+    <string name="pc_unpair_stays">Aristotle tetap di %1$s.</string>
+    <string name="pc_unpair_last">Aristotle lalu membuka layar penyandingan.</string>
+    <string name="pc_unpair_log_cleared">Log debug di ponsel ini ikut dihapus.</string>
+    <string name="pc_banner_title">%1$s menghapus ponsel ini</string>
+    <string name="pc_banner_body">Sekarang Anda memakai %1$s.</string>
+    <string name="pc_banner_dismiss">Tutup</string>
 </resources>

@@ -1,0 +1,22 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+gate exit 0
+== M27 unpair of a non-active PC says it switches
+PcSettingsUiTest > anotherPcsUnpairSaysTheActivePcStaysInsteadOfPromisingASwitch FAILED
+    java.lang.AssertionError at PcSettingsUiTest.kt:102
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 25s
+KILLED: tests failed (exit 1); restored sha256 match
+M27 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.ui.pcs.PcSettingsUiTest.xml
+== M28 log-cleared line also when another PC stays (P14)
+PcSettingsUiTest > theLastPcOpensThePairScreenAndIsTheOnlyCaseThatMentionsTheDebugLog FAILED
+    java.lang.AssertionError at PcSettingsUiTest.kt:113
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 26s
+KILLED: tests failed (exit 1); restored sha256 match
+M28 exit 0
+app/build/test-results/testDebugUnitTest/TEST-io.github.justcallmesu.aristotle.ui.pcs.PcSettingsUiTest.xml
+ 13 files changed, 270 insertions(+), 162 deletions(-)

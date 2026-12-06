@@ -117,7 +117,7 @@ class CredentialCodec(private val cipher: TokenCipher) {
         val legacy = legacyAddresses(stored.baseUrls).map { StoredAddress(it.url, it.kind) }
         val view = viewOf(stored.copy(addresses = (stored.addresses + legacy).distinctBy { it.url }))
         val shown = view.typed ?: view.lastGood ?: view.addresses.firstOrNull()
-        return StoredPcInfo(stored.pcId, stored.fingerprint, view.addresses, shown?.baseUrl)
+        return StoredPcInfo(stored.pcId, stored.fingerprint, view.addresses, shown?.baseUrl, deviceId = stored.deviceId)
     }
 
     /**

@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The sheet or dialog open over Settings. */
-enum class SettingsSheet { Theme, TextSize, Language, Unpair, LockTimeout }
+enum class SettingsSheet { Theme, TextSize, Language, LockTimeout }
 
 /** Why the app lock switch did not move (TS2). */
 enum class LockNotice {

@@ -68,13 +68,11 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
 class SettingsActions(
     val onBack: () -> Unit,
     val onBatteryGuide: () -> Unit,
-    val onRepair: () -> Unit,
     val onWhatsNew: () -> Unit = {},
     /** Connection & PCs › Connection history (Q73). */
     val onHistory: () -> Unit = {},
     /** About › Open-source licences (D45). */
     val onLicences: () -> Unit = {},
-    val onUnpair: () -> Unit,
     val canPostNotifications: () -> Boolean,
     val channelOn: (AppChannel) -> Boolean,
     val currentLanguage: () -> AppLanguage,
@@ -101,6 +99,8 @@ fun SettingsScreen(
     stocksSection: @Composable () -> Unit = {},
     /** Settings › About's update row (UP2, Q132): the updater is process-wide, so the route supplies it. */
     updateRow: (@Composable () -> Unit)? = null,
+    /** Connection & PCs: the stored PCs and what the list does with them (MP6); null shows no list. */
+    pcs: SettingsPcs? = null,
 ) {
     val sheet by viewModel.sheet.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
@@ -147,7 +147,7 @@ fun SettingsScreen(
                         lockTimeout = lockTimeout,
                         onOpen = onOpen,
                     )
-                    SettingsPage.Connection -> ConnectionSection(viewModel, pc, actions.onRepair, actions.onHistory)
+                    SettingsPage.Connection -> ConnectionSection(viewModel, pc, pcs, actions.onHistory)
                     SettingsPage.Notifications -> NotificationsSection(notificationsOn, channels, actions.onBatteryGuide)
                     SettingsPage.Appearance -> AppearanceSection(theme, textSize, onOpen = viewModel::show)
                     SettingsPage.Language -> LanguageSection(language) { viewModel.show(SettingsSheet.Language) }
@@ -198,14 +198,6 @@ fun SettingsScreen(
             selected = lockTimeout,
             label = { lockTimeoutLabel(it) },
             onPick = viewModel::pickLockTimeout,
-            onDismiss = viewModel::close,
-        )
-        SettingsSheet.Unpair -> UnpairDialog(
-            deviceId = pc.deviceId,
-            onConfirm = {
-                viewModel.close()
-                actions.onUnpair()
-            },
             onDismiss = viewModel::close,
         )
         null -> Unit

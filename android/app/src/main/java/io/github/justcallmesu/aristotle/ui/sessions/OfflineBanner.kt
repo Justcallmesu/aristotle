@@ -2,6 +2,7 @@ package io.github.justcallmesu.aristotle.ui.sessions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -10,9 +11,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -22,17 +25,19 @@ import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.OfflineCause
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
 /**
- * design-notes §5.1 offline notice, under the Home C head (whose PC line carries "Offline since HH:MM" and Retry now):
- * the cause and when the list is from as one quiet text, then "Reconnecting… try N, next in S s". The verdigris
- * progress line shows only while a round is running (live work); between rounds the line counts down and nothing moves.
+ * design.md §5 offline notice, under the Home head (whose PC chip carries "Offline since HH:MM"): the cause and when the list
+ * is from as one quiet text, then "Reconnecting… try N, next in S s", and "Retry now" as a trailing text button (it moved here
+ * from the head's PC line). The verdigris progress line shows only while a round is running (live work); between rounds the
+ * line counts down and nothing moves.
  */
 @Composable
-fun OfflineNotice(offline: LinkState.Offline, address: String, listedAt: String?) {
+fun OfflineNotice(offline: LinkState.Offline, address: String, listedAt: String?, onRetry: () -> Unit) {
     val cause = causeText(offline.cause, address)
     val text = listedAt?.let { "$cause ${stringResource(R.string.offline_list_from, it)}" } ?: cause
     Surface(
@@ -42,14 +47,18 @@ fun OfflineNotice(offline: LinkState.Offline, address: String, listedAt: String?
     ) {
         Column {
             if (offline.trying) ReconnectingLine()
-            Column(
+            Row(
                 modifier = Modifier
                     .heightIn(min = NOTICE_MIN_HEIGHT)
-                    .padding(start = Spacing.m, end = Spacing.s, top = Spacing.s, bottom = Spacing.s),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+                    .padding(start = Spacing.m, end = Spacing.xs, top = Spacing.s, bottom = Spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                RetryStatus(offline)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    RetryStatus(offline)
+                }
+                TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
             }
         }
     }

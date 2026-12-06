@@ -12,6 +12,8 @@ data class StoredPcInfo(
     val addresses: List<ServerEndpoint>,
     val displayAddress: String?,
     val lastUsedAt: Long? = null,
+    /** The device id the PC knows this phone by (clear text in the entry): the Unpair confirm's `devices revoke` line for a PC that is not active (MP6). */
+    val deviceId: String? = null,
 )
 
 /** At most this many PCs are stored (red-team m12, design.md "Up to 8 PCs"); Add a PC with this many stored does not start pairing. */

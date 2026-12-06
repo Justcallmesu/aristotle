@@ -142,9 +142,10 @@ private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Button(onClick = actions.onReplace, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_action)) }
                 FilledTonalButton(onClick = actions.onAddSeparately, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_add)) }
-                TextButton(onClick = actions.onReplaceCancelled) { Text(stringResource(R.string.pc_replace_cancel)) }
+                TextButton(onClick = actions.onReplaceCancelled, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_cancel)) }
             }
         },
+        shape = MaterialTheme.shapes.extraLarge,
     )
 }
 
