@@ -180,7 +180,8 @@ stay the title (Q92). Head height: 12 top + 36 + 48 + 4 = 100 dp (P17: the chip 
   Settings); offline `Offline since 09:12` (`sessions_offline_since`, live region polite); connecting `Connecting…` (`pair_connecting`);
   link not online: the bare address.
 - Offline: the chip keeps the name and swaps the icon. The list stays. "Retry now" is a trailing `TextButton` (min 48 dp, `primary`) in
-  `OfflineNotice` (`onRetry`), not on the chip row.
+  `OfflineNotice` (`onRetry`), not on the chip row. In Stocks mode the chip alone says "Offline since"; the Stocks market line keeps only Retry now and
+  "Prices as of" (said and announced once; P23).
 - Connecting (after a tap in the sheet): the new PC's name is already in the chip. The list area shows `sessions_connecting`
   ("Connecting to %1$s…") with the 14 dp spinner and a 4 dp indeterminate `tertiary` line. The old PC's rows are not shown. The profile mark is
   dimmed to 38 % and the New chat FAB is hidden until online.
@@ -199,7 +200,8 @@ stay the title (Q92). Head height: 12 top + 36 + 48 + 4 = 100 dp (P17: the chip 
 
 **Switch sheet** (Q149; opened by the PC chip). `ModalBottomSheet`: top shape `extraLarge`, `surfaceContainerLow`, default drag handle.
 - Title `headlineSmall` "Switch PC" (heading).
-- `selectableGroup`, one row per PC: radio (48 dp), name `titleMedium` (1 line, ellipsis), line `bodyMedium` `onSurfaceVariant` (1 line, ellipsis); row
+- `selectableGroup`, one row per PC: radio (48 dp), name `titleMedium` (1 line, ellipsis), line `bodyMedium` `onSurfaceVariant` (wraps, at most
+  3 lines, ellipsis; spec P23: one line cut the state word at Large text on 393 dp); row
   min 64 dp, `medium` shape; the active row `surfaceContainerHighest`. Rows are `Role.RadioButton`.
 - Active row line: `192.168.1.42 · via Wi-Fi · connected` (`pc_row_active`; offline: `Offline since 09:12`). Other rows:
   `address · last used yesterday` (`pc_row_used`). Inactive PCs have no live status: never "last seen" or "offline".
@@ -219,10 +221,12 @@ stay the title (Q92). Head height: 12 top + 36 + 48 + 4 = 100 dp (P17: the chip 
   little-boy."), then the existing sections (Saved addresses, Find PC, History, Keep connected) unchanged, acting on the active PC.
 
 **Unpair one PC** (Q152, Q164): `AlertDialog` as the current `UnpairDialog`, title `pc_unpair_title` "Unpair %1$s?" (the PC named in the title and text). Text
-`pc_unpair_text`: this phone forgets only that PC (token, certificate fingerprint, addresses, unsent drafts, settings); other PCs stay paired; the PC
-still knows this phone until revoked there. Then the revoke command in a `SelectionContainer` block (mono 13/18, `surfaceContainerHighest`,
-`aristotle-server devices revoke <id>`). Then one line naming the next PC (`pc_unpair_next`, "Aristotle then switches to %1$s.", next = `lastUsed`
-order, computed before the dialog shows); with the last PC, `pc_unpair_last` "Aristotle then opens the pair screen." Confirm = `OutlinedButton` in
+`pc_unpair_text`: this phone forgets only that PC (token, certificate fingerprint, addresses, unsent drafts, settings); "other PCs stay paired" only
+when another PC stays (`pc_unpair_text_last` for the last PC; P23). Then `pc_unpair_knows`: the PC still knows this phone until revoked there, followed by
+the revoke command in a `SelectionContainer` block (mono 13/18, `surfaceContainerHighest`, `aristotle-server devices revoke <id>`); with no device id
+known, `pc_unpair_knows_no_command` and no block. The text scrolls (short screens). Then one line naming the next PC (`pc_unpair_next`, "Aristotle then switches to %1$s.", next = `lastUsed`
+order, computed before the dialog shows; a progress line holds its place and Confirm stays disabled until it is known); unpairing a PC that is not the
+active one: `pc_unpair_stays`; with the last PC, `pc_unpair_last` "Aristotle then opens the pair screen." plus `pc_unpair_log_cleared` (P14). Confirm = `OutlinedButton` in
 `error` (4.7:1 light on `surfaceContainerHigh`); Cancel is a text button. Buttons are not auto-focused.
 
 **Replace dialog** (Q160, Q163): `AlertDialog`, title `pc_replace_title` "Replace %1$s?", text `pc_replace_text`, then a two-row mono block

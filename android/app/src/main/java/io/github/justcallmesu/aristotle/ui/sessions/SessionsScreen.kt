@@ -400,6 +400,7 @@ private fun RemovedBanner(pcs: HomePcs) {
         PcRemovedBanner(
             removed = news,
             nowOn = pcs.activeLabel,
+            nowOnFull = pcs.activeFullLabel,
             onPairAgain = { pcs.actions.pairAgainRemoved(news) },
             onDismiss = pcs.actions::dismissRemoved,
         )

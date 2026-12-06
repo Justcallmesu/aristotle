@@ -68,7 +68,33 @@ data class PcView(
     val address: String?,
     val lastUsedAt: Long?,
     val active: Boolean,
-)
+    /** The address a PC is shown by, without a port (the sheet's second line); null when it has none stored. */
+    val host: String? = null,
+    /** The stored pin text, for the duplicate-name suffix. */
+    val fingerprint: String? = null,
+    /** This phone's id on that PC (the revoke command); null when none is known. */
+    val deviceId: String? = null,
+) {
+    companion object {
+        /** The one place a stored PC becomes a [PcView]: [name] is [PcNames.label] (user rename > server name > host[:port]). */
+        fun of(info: StoredPcInfo, pointer: String?, name: PcName?): PcView = PcView(
+            pcId = info.pcId,
+            name = PcNames.label(name, info.displayAddress, info.pcId),
+            serverName = name?.server,
+            userName = name?.user,
+            address = info.displayAddress,
+            lastUsedAt = info.lastUsedAt,
+            active = info.pcId == pointer,
+            host = (info.addresses.firstOrNull { it.baseUrl == info.displayAddress } ?: info.addresses.firstOrNull())?.hostForUrl,
+            fingerprint = info.fingerprint,
+            deviceId = info.deviceId,
+        )
+
+        /** [stored] in the store's order (most recently used first), [names] by pc id, [pointer] the active PC's id. */
+        fun build(stored: List<StoredPcInfo>, names: Map<String, PcName>, pointer: String?): List<PcView> =
+            stored.map { of(it, pointer, names[it.pcId]) }
+    }
+}
 
 /** What changes outside the stores when the active PC changes or a PC is forgotten; the app's notifications and screens. */
 interface ActivePcEffects {
@@ -107,9 +133,7 @@ class PcSwitcher(
 
     /** Every stored PC, most recently used first ([PcView]). Never opens the Keystore. Built on first use (after the start step). */
     val pcs: StateFlow<List<PcView>> by lazy {
-        combine(credentials.pcs, credentials.pointer, names.all) { list, pointer, known ->
-            list.map { info -> viewOf(info, pointer, known[info.pcId]) }
-        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+        combine(credentials.pcs, credentials.pointer, names.all) { list, pointer, known -> PcView.build(list, known, pointer) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
     private val removedNotice = MutableStateFlow<PcRemoved?>(null)
@@ -318,16 +342,6 @@ class PcSwitcher(
         val info = credentials.pcs.value.firstOrNull { it.pcId == pcId }
         return PcNames.label(names.all.value[pcId], info?.displayAddress, pcId)
     }
-
-    private fun viewOf(info: StoredPcInfo, pointer: String?, name: PcName?): PcView = PcView(
-        pcId = info.pcId,
-        name = PcNames.label(name, info.displayAddress, info.pcId),
-        serverName = name?.server,
-        userName = name?.user,
-        address = info.displayAddress,
-        lastUsedAt = info.lastUsedAt,
-        active = info.pcId == pointer,
-    )
 }
 
 /**

@@ -4,16 +4,17 @@ import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.MAX_PCS
 import io.github.justcallmesu.aristotle.data.Network
-import io.github.justcallmesu.aristotle.data.PcName
 import io.github.justcallmesu.aristotle.data.PcNames
-import io.github.justcallmesu.aristotle.data.StoredPcInfo
+import io.github.justcallmesu.aristotle.data.PcView
 import io.github.justcallmesu.aristotle.data.SwitchResult
 
 /**
- * One stored PC as the chip, the switch sheet and the Settings list show it (design.md §5 PC chip). [name] is already the
- * display name (the user's rename, else the PC's own name, else its address, else the pc id) cut to [PcNameRules.MAX];
- * [host] is the address without a port, for the sheet's second line. [serverName] / [userName] are the stored names
- * (rename dialog); [fingerprint] is the stored pin text, for the duplicate-name suffix; [deviceId] names this phone on that PC.
+ * One stored PC as the chip, the switch sheet and the Settings list show it (design.md §5 PC chip). [name] is the display
+ * name, cut to [PcNameRules.MAX] characters (screen only); [fullName] is the same name uncut, which TalkBack reads (§5 "Long
+ * names are read in full"). The name itself comes from the data layer ([PcView.name]: the user's rename, else the PC's own
+ * name, else its host, port only when it is not 8760, else the pc id). [host] is the address without a port, for the sheet's
+ * second line. [serverName] / [userName] are the stored names (rename dialog); [fingerprint] is the stored pin text, for the
+ * duplicate-name suffix; [deviceId] names this phone on that PC (null when unknown).
  */
 data class PcEntry(
     val pcId: String,
@@ -25,32 +26,25 @@ data class PcEntry(
     val serverName: String?,
     val userName: String?,
     val deviceId: String?,
+    val fullName: String = name,
 )
 
 object PcEntries {
-    /**
-     * [stored] in the order the store lists it (most recently used first), [names] by pc id, [pointer] the active PC's id.
-     * `PcView.name` is not used: its address fallback is the base URL (`https://…:8760`), which no screen shows.
-     */
-    fun build(stored: List<StoredPcInfo>, names: Map<String, PcName>, pointer: String?): List<PcEntry> = stored.map { info ->
-        val known = names[info.pcId]
-        val host = host(info)
+    /** The screens' entries from the data layer's [PcView]s: the name is theirs, only the display cut is added here. */
+    fun of(views: List<PcView>): List<PcEntry> = views.map { view ->
         PcEntry(
-            pcId = info.pcId,
-            name = PcNameRules.display(known?.shown ?: host ?: info.pcId),
-            host = host,
-            fingerprint = info.fingerprint,
-            lastUsedAt = info.lastUsedAt,
-            active = info.pcId == pointer,
-            serverName = known?.server,
-            userName = known?.user,
-            deviceId = info.deviceId,
+            pcId = view.pcId,
+            name = PcNameRules.display(view.name),
+            host = view.host,
+            fingerprint = view.fingerprint,
+            lastUsedAt = view.lastUsedAt,
+            active = view.active,
+            serverName = view.serverName,
+            userName = view.userName,
+            deviceId = view.deviceId,
+            fullName = PcNameRules.clean(view.name),
         )
     }
-
-    /** The address a PC is shown by: the endpoint named by `displayAddress`, else the first stored one; no port. */
-    fun host(info: StoredPcInfo): String? =
-        (info.addresses.firstOrNull { it.baseUrl == info.displayAddress } ?: info.addresses.firstOrNull())?.hostForUrl
 }
 
 /** Name rules of design.md §5 (PC chip, "Name rules"): Cc/Cf characters stripped, 32 characters, then "…". */
@@ -58,9 +52,12 @@ object PcNameRules {
     const val MAX = 32
     const val ELLIPSIS = "…"
 
-    /** [raw] without control and format characters (bidi overrides included), cut at [MAX] characters and ended with "…" when it was longer. */
+    /** [raw] without control and format characters (bidi overrides included), trimmed: what TalkBack reads. */
+    fun clean(raw: String): String = raw.filterNot { isHidden(it) }.trim()
+
+    /** [clean] cut at [MAX] characters and ended with "…" when it was longer: what the screen shows. */
     fun display(raw: String): String {
-        val clean = raw.filterNot { isHidden(it) }.trim()
+        val clean = clean(raw)
         if (clean.codePointCount(0, clean.length) <= MAX) return clean
         return clean.substring(0, clean.offsetByCodePoints(0, MAX)).trimEnd() + ELLIPSIS
     }
@@ -69,10 +66,16 @@ object PcNameRules {
         Character.getType(c).let { it == Character.CONTROL.toInt() || it == Character.FORMAT.toInt() }
 }
 
-/** [name] and, for a PC whose display name another PC shares, the short fingerprint [suffix] ("4F2A"). */
-data class PcLabel(val name: String, val suffix: String?) {
+/**
+ * [name] (cut for the screen), the uncut [fullName] for TalkBack, and, for a PC whose display name another PC shares, the
+ * short fingerprint [suffix] ("4F2A").
+ */
+data class PcLabel(val name: String, val suffix: String?, val fullName: String = name) {
     /** What the row shows: "little-boy · 4F2A". */
     val text: String get() = if (suffix == null) name else "$name · $suffix"
+
+    /** The same with the uncut name: for a sentence that TalkBack reads where the screen shows [text]. */
+    val fullText: String get() = if (suffix == null) fullName else "$fullName · $suffix"
 }
 
 object PcLabels {
@@ -87,7 +90,7 @@ object PcLabels {
         val result = HashMap<String, PcLabel>()
         for ((_, group) in entries.groupBy { it.name.lowercase() }) {
             if (group.size == 1) {
-                group.single().let { result[it.pcId] = PcLabel(it.name, null) }
+                group.single().let { result[it.pcId] = PcLabel(it.name, null, it.fullName) }
                 continue
             }
             val short = group.associate { it.pcId to hex(it.fingerprint).take(SHORT) }
@@ -98,7 +101,7 @@ object PcLabels {
                     short.values.count { it == mine } > 1 -> hex(entry.fingerprint).take(LONG)
                     else -> mine
                 }
-                result[entry.pcId] = PcLabel(entry.name, suffix)
+                result[entry.pcId] = PcLabel(entry.name, suffix, entry.fullName)
             }
         }
         return result
@@ -166,6 +169,13 @@ class PcPicker(private val switchTo: suspend (pcId: String) -> SwitchResult) {
 object SwitchSheetRules {
     /** At [MAX_PCS] the Add row is disabled and says "Up to 8 PCs" (§5). */
     fun addDisabled(count: Int): Boolean = count >= MAX_PCS
+
+    /**
+     * A row's second line wraps instead of cutting its tail: at Large text on 393 dp "100.74.61.96 · via Tailscale · connected"
+     * is wider than the 309 dp text column, and the state word is what the line is for. Three lines hold the longest measured
+     * case with room for word wrapping ([SwitchSheetTest]); the row grows past its 64 dp minimum.
+     */
+    const val LINE_MAX_LINES = 3
 }
 
 /** What the Unpair confirm says about where Aristotle goes next (§5 Unpair one PC, Q164). */
@@ -194,6 +204,21 @@ object UnpairRules {
      * The debug log is emptied only when the last PC goes (MP4 m9, spec P14); with another PC staying the text says nothing about it.
      */
     fun mentionsLogCleared(next: UnpairNext): Boolean = next is UnpairNext.Last
+
+    /**
+     * "Your other PCs stay paired" is said only when another PC stays ([next] Switches or Stays). For the last PC it would
+     * contradict "Aristotle then opens the pair screen"; while the next PC is still being looked up ([next] null) nothing is
+     * claimed either.
+     */
+    @androidx.annotation.StringRes
+    fun textRes(next: UnpairNext?): Int = when (next) {
+        is UnpairNext.Switches, is UnpairNext.Stays -> R.string.pc_unpair_text
+        UnpairNext.Last, null -> R.string.pc_unpair_text_last
+    }
+
+    /** The "still knows this phone" sentence; it ends with the command's colon only when a device id is known to show one (NIT 12). */
+    @androidx.annotation.StringRes
+    fun knowsRes(deviceId: String?): Int = if (deviceId == null) R.string.pc_unpair_knows_no_command else R.string.pc_unpair_knows
 }
 
 /** The rename dialog's rules (§5 Rename PC): 32 characters, an empty name goes back to the PC's own name, Save needs a change. */
@@ -203,12 +228,12 @@ object RenameRules {
     /** What the field starts with: the user's rename, else the PC's own name, else empty. */
     fun initial(entry: PcEntry): String = limit(entry.userName ?: entry.serverName.orEmpty())
 
-    /** [input] cut at [MAX] characters (never in the middle of a surrogate pair). */
-    fun limit(input: String): String {
-        if (input.length <= MAX) return input
-        val cut = input.substring(0, MAX)
-        return if (cut.last().isHighSurrogate()) cut.dropLast(1) else cut
-    }
+    /** The length the counter shows and the limit applies to: code points, like [PcNameRules.display]'s cut. */
+    fun count(input: String): Int = input.codePointCount(0, input.length)
+
+    /** [input] cut at [MAX] code points (never in the middle of a surrogate pair). */
+    fun limit(input: String): String =
+        if (count(input) <= MAX) input else input.substring(0, input.offsetByCodePoints(0, MAX))
 
     /** What [io.github.justcallmesu.aristotle.data.PcNames.rename] gets: the cleaned name, or null for "use the PC's own name". */
     fun toStore(input: String): String? = PcNames.clean(limit(input))

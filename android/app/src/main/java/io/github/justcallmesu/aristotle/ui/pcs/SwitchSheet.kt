@@ -1,6 +1,5 @@
 package io.github.justcallmesu.aristotle.ui.pcs
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.AddPcResult
 import io.github.justcallmesu.aristotle.data.MAX_PCS
+import io.github.justcallmesu.aristotle.ui.stocks.currentLocale
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -110,7 +110,7 @@ fun SwitchSheet(
                 verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
             ) {
                 entries.forEachIndexed { index, entry ->
-                    val label = labels[entry.pcId] ?: PcLabel(entry.name, null)
+                    val label = labels[entry.pcId] ?: PcLabel(entry.name, null, entry.fullName)
                     SwitchRow(
                         label = label,
                         line = if (entry.active) activeLine else lastUsedLine(entry),
@@ -146,10 +146,10 @@ fun SwitchSheet(
     }
 }
 
-/** A radio row (`Role.RadioButton`, min 64 dp, `medium` shape, the active one on `surfaceContainerHighest`). Name 1 line, line 1 line. */
+/** A radio row (`Role.RadioButton`, min 64 dp, `medium` shape, the active one on `surfaceContainerHighest`). Name 1 line, line wraps ([SwitchSheetRules.LINE_MAX_LINES]). */
 @Composable
 private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: Int, enabled: Boolean, onPick: () -> Unit, modifier: Modifier = Modifier) {
-    val spoken = if (label.suffix == null) label.name else stringResource(R.string.pc_fingerprint_spoken, label.name, label.suffix)
+    val spoken = label.spoken()
     val description = stringResource(R.string.pc_row_spoken, spoken, line)
     Row(
         modifier = modifier
@@ -170,7 +170,7 @@ private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: In
                 text = line,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = SwitchSheetRules.LINE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -209,13 +209,13 @@ private fun AddRow(atCap: Boolean, onAdd: () -> Unit) {
     }
 }
 
-/** `address · last used yesterday`; a PC never made active shows `address · not used yet`. */
+/** `address · last used yesterday`; a PC never made active shows `address · not used yet`. The time is in the app's language and never in the future. */
 @Composable
 internal fun lastUsedLine(entry: PcEntry, now: Long = System.currentTimeMillis()): String {
     val address = entry.host.orEmpty()
     val used = entry.lastUsedAt ?: return stringResource(R.string.pc_row_never, address)
-    val ago = DateUtils.getRelativeTimeSpanString(used, now, DateUtils.MINUTE_IN_MILLIS).toString()
-    return stringResource(R.string.pc_row_used, address, ago.replaceFirstChar { it.lowercase() })
+    val ago = RelativeTimes.ago(used, now, currentLocale())
+    return stringResource(R.string.pc_row_used, address, ago)
 }
 
 private val ROW_MIN_HEIGHT = 64.dp

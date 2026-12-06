@@ -30,4 +30,7 @@ class HomePcs(
 
     /** The banner's body names the PC the app is on now, not the one that left (§5). */
     val activeLabel: String? = active?.let { labels[it.pcId]?.text }
+
+    /** [activeLabel] with the uncut name, for TalkBack. */
+    val activeFullLabel: String? = active?.let { labels[it.pcId]?.fullText }
 }

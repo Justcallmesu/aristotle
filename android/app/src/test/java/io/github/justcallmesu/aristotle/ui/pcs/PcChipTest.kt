@@ -29,7 +29,7 @@ class PcChipTest {
         assertEquals("mine", nameOf(mapOf("pc1" to PcName(server = "little-boy", user = "mine"))))
         assertEquals("little-boy", nameOf(mapOf("pc1" to PcName(server = "little-boy"))))
         assertEquals("192.168.1.42", nameOf(emptyMap()))
-        assertEquals("pc9", PcEntries.build(listOf(io.github.justcallmesu.aristotle.data.StoredPcInfo("pc9", null, emptyList(), null)), emptyMap(), null).single().name)
+        assertEquals("pc9", PcUi.entries(io.github.justcallmesu.aristotle.data.StoredPcInfo("pc9", null, emptyList(), null)).single().name)
     }
 
     @Test

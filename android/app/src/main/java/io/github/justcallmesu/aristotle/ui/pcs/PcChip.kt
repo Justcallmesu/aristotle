@@ -116,6 +116,14 @@ internal fun activeRowLine(status: PcStatusLine, state: PcState, address: String
 }
 
 /**
+ * What TalkBack reads for a PC: the FULL name (the visible cut at 32 + "…" is for the screen only, §5 "Long names are read in
+ * full"), and for namesakes ", fingerprint 4F2A".
+ */
+@Composable
+internal fun PcLabel.spoken(): String =
+    if (suffix == null) fullName else stringResource(R.string.pc_fingerprint_spoken, fullName, suffix)
+
+/**
  * The chip and its status line. `FlowRow`: the status text wraps under the chip when the row is full (Large text, §5); the
  * name ellipsizes only when the chip alone exceeds the head's width. The chip is 32 dp visible; its 48 dp touch area comes
  * from Material's `minimumInteractiveComponentSize` (the theme's, §4, Q67), which also makes the layout 48 dp tall, so the
@@ -134,7 +142,7 @@ fun PcChip(
     focusRequester: FocusRequester? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val spoken = if (label.suffix == null) label.name else stringResource(R.string.pc_fingerprint_spoken, label.name, label.suffix)
+    val spoken = label.spoken()
     val description = stringResource(R.string.pc_switch_description, spoken, stringResource(state.word))
     val clickLabel = stringResource(R.string.pc_switch_title)
     FlowRow(

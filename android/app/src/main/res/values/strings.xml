@@ -1592,7 +1592,10 @@
     <string name="pc_rename_counter_description">%1$d of %2$d</string>
     <string name="pc_rename_save">Save</string>
     <string name="pc_unpair_title">Unpair %1$s?</string>
-    <string name="pc_unpair_text">This phone forgets only %1$s: its access token, certificate fingerprint and addresses, your unsent drafts and its settings. Your other PCs stay paired. %1$s still knows this phone until you remove it there; to do that, run this on the PC:</string>
+    <string name="pc_unpair_text">This phone forgets only %1$s: its access token, certificate fingerprint and addresses, your unsent drafts and its settings. Your other PCs stay paired.</string>
+    <string name="pc_unpair_text_last">This phone forgets only %1$s: its access token, certificate fingerprint and addresses, your unsent drafts and its settings.</string>
+    <string name="pc_unpair_knows">%1$s still knows this phone until you remove it there; to do that, run this on the PC:</string>
+    <string name="pc_unpair_knows_no_command">%1$s still knows this phone until you remove it there.</string>
     <string name="pc_unpair_next">Aristotle then switches to %1$s.</string>
     <string name="pc_unpair_stays">Aristotle stays on %1$s.</string>
     <string name="pc_unpair_last">Aristotle then opens the pair screen.</string>

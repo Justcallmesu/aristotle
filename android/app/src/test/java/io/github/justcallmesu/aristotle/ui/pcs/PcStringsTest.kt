@@ -21,10 +21,12 @@ class PcStringsTest {
         "pc_rename_for" to "%1\$s", "pc_pair_again_for" to "%1\$s", "pc_unpair_for" to "%1\$s", "pc_settings_scope" to "%1\$s",
         "pc_rename_title" to "", "pc_rename_field" to "", "pc_rename_hint" to "%1\$s", "pc_rename_hint_address" to "",
         "pc_rename_counter" to "%1\$d %2\$d", "pc_rename_counter_description" to "%1\$d %2\$d", "pc_rename_save" to "",
-        "pc_unpair_title" to "%1\$s", "pc_unpair_text" to "%1\$s %1\$s", "pc_unpair_next" to "%1\$s", "pc_unpair_stays" to "%1\$s",
+        "pc_unpair_title" to "%1\$s", "pc_unpair_text" to "%1\$s", "pc_unpair_next" to "%1\$s", "pc_unpair_stays" to "%1\$s",
         "pc_unpair_last" to "", "pc_unpair_log_cleared" to "", "pc_banner_title" to "%1\$s", "pc_banner_body" to "%1\$s", "pc_banner_dismiss" to "",
         // MP6b: P18, P21, P22.
         "pc_banner_title_unreadable" to "%1\$s", "pair_message_wrong_pc" to "%1\$s %2\$s", "pc_replace_several" to "%1\$s",
+        // MP6c: the Unpair text split (MINOR 2, NIT 12).
+        "pc_unpair_text_last" to "%1\$s", "pc_unpair_knows" to "%1\$s", "pc_unpair_knows_no_command" to "%1\$s",
     )
 
     @Test

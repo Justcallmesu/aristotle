@@ -17,10 +17,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,10 +47,10 @@ import io.github.justcallmesu.aristotle.ui.pcs.UnpairNext
 import io.github.justcallmesu.aristotle.ui.pcs.UnpairPcDialog
 import io.github.justcallmesu.aristotle.ui.pcs.UnpairRules
 import io.github.justcallmesu.aristotle.ui.pcs.lastUsedLine
+import io.github.justcallmesu.aristotle.ui.pcs.spoken
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
-import kotlinx.coroutines.launch
 
 /** What the Settings PC list asks of the app (MP4 `PcSwitcher`, `PcNames`, MP5 `addPc`). */
 interface PcListActions {
@@ -83,17 +83,23 @@ class SettingsPcs(val entries: List<PcEntry>, val actions: PcListActions) {
  */
 @Composable
 internal fun PcListSection(pcs: SettingsPcs, link: LinkState) {
-    val scope = rememberCoroutineScope()
     // One row open at a time; the active PC's starts open (§5).
     var openId by rememberSaveable { mutableStateOf(pcs.active?.pcId) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var unpair by remember { mutableStateOf<UnpairPlan?>(null) }
+    // The PC being unpaired is saved (a rotation keeps the confirm); what comes next is looked up again for it (Q164).
+    var unpairId by rememberSaveable { mutableStateOf<String?>(null) }
+    var unpairNext by remember(unpairId) { mutableStateOf<UnpairNext?>(null) }
+    LaunchedEffect(unpairId) {
+        val target = pcs.entries.firstOrNull { it.pcId == unpairId } ?: return@LaunchedEffect
+        // Computed before Unpair can be confirmed (Q164): the Keystore says which PC is next; the dialog shows progress meanwhile.
+        unpairNext = UnpairRules.next(target, pcs.actions.nextAfterRemoving(target.pcId), pcs.labels)
+    }
     var addMessage by rememberSaveable { mutableStateOf(false) }
     SubHeader(stringResource(R.string.settings_pcs_header))
     RowGroup(
         pcs.entries.map { entry ->
             {
-                val label = pcs.labels[entry.pcId] ?: PcLabel(entry.name, null)
+                val label = pcs.labels[entry.pcId] ?: PcLabel(entry.name, null, entry.fullName)
                 PcListRow(
                     entry = entry,
                     label = label,
@@ -102,13 +108,7 @@ internal fun PcListSection(pcs: SettingsPcs, link: LinkState) {
                     onToggle = { openId = if (openId == entry.pcId) null else entry.pcId },
                     onRename = { renamingId = entry.pcId },
                     onPairAgain = { pcs.actions.pairAgain(entry.pcId) },
-                    onUnpair = {
-                        // Computed before the dialog shows (Q164): the Keystore says which PC is next.
-                        scope.launch {
-                            val next = UnpairRules.next(entry, pcs.actions.nextAfterRemoving(entry.pcId), pcs.labels)
-                            unpair = UnpairPlan(entry, label.text, next)
-                        }
-                    },
+                    onUnpair = { unpairId = entry.pcId },
                 )
             }
         },
@@ -144,22 +144,27 @@ internal fun PcListSection(pcs: SettingsPcs, link: LinkState) {
             onDismiss = { renamingId = null },
         )
     }
-    unpair?.let { plan ->
-        UnpairPcDialog(
-            name = plan.label,
-            deviceId = plan.entry.deviceId ?: plan.entry.pcId,
-            next = plan.next,
-            onConfirm = {
-                unpair = null
-                pcs.actions.unpair(plan.entry.pcId)
-            },
-            onDismiss = { unpair = null },
-        )
+    unpairId?.let { id ->
+        val target = pcs.entries.firstOrNull { it.pcId == id }
+        if (target == null) {
+            // The PC is gone (unpaired, or removed by its PC): nothing left to confirm.
+            LaunchedEffect(id) { unpairId = null }
+        } else {
+            val label = pcs.labels[id] ?: PcLabel(target.name, null, target.fullName)
+            UnpairPcDialog(
+                name = label.text,
+                spokenName = label.fullText,
+                deviceId = target.deviceId,
+                next = unpairNext,
+                onConfirm = {
+                    unpairId = null
+                    pcs.actions.unpair(id)
+                },
+                onDismiss = { unpairId = null },
+            )
+        }
     }
 }
-
-/** The PC the Unpair confirm is for, with what it says comes next (computed before it shows). */
-private class UnpairPlan(val entry: PcEntry, val label: String, val next: UnpairNext)
 
 /**
  * One PC row: name `titleMedium` and line `bodyMedium` `onSurfaceVariant`, the "Active" tag, a chevron. The whole row is the
@@ -178,7 +183,9 @@ private fun PcListRow(
     onUnpair: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val showActions = stringResource(R.string.pc_actions_show, label.name)
+    // TalkBack reads the full name and, for namesakes, the fingerprint (§5); the screen shows the cut name and the short suffix.
+    val spoken = label.spoken()
+    val showActions = stringResource(R.string.pc_actions_show, spoken)
     val state = stringResource(if (expanded) R.string.pc_state_expanded else R.string.pc_state_collapsed)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -193,7 +200,13 @@ private fun PcListRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    Text(text = label.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(
+                        text = label.text,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = spoken },
+                    )
                     if (entry.active) ActiveTag()
                 }
                 Text(text = line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -206,9 +219,9 @@ private fun PcListRow(
         }
         if (expanded) {
             FlowRow(modifier = Modifier.padding(horizontal = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                val rename = stringResource(R.string.pc_rename_for, label.name)
-                val pairAgain = stringResource(R.string.pc_pair_again_for, label.name)
-                val unpair = stringResource(R.string.pc_unpair_for, label.name)
+                val rename = stringResource(R.string.pc_rename_for, spoken)
+                val pairAgain = stringResource(R.string.pc_pair_again_for, spoken)
+                val unpair = stringResource(R.string.pc_unpair_for, spoken)
                 TextButton(onClick = onRename, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = rename }) { Text(stringResource(R.string.pc_rename)) }
                 TextButton(onClick = onPairAgain, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = pairAgain }) { Text(stringResource(R.string.settings_repair)) }
                 TextButton(

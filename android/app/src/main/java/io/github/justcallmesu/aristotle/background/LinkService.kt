@@ -11,6 +11,7 @@ import io.github.justcallmesu.aristotle.data.AppLog
 import io.github.justcallmesu.aristotle.data.ConnectionNotice
 import io.github.justcallmesu.aristotle.data.CredentialState
 import io.github.justcallmesu.aristotle.data.LinkState
+import io.github.justcallmesu.aristotle.data.PcView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +42,7 @@ class LinkService : Service() {
             finish()
             return START_NOT_STICKY
         }
-        val notice = noticeOf(container.link.state.value, container.credentials.state.value)
+        val notice = noticeOf(container.link.state.value, container.credentials.state.value, container.pcSwitcher.pcs.value)
         try {
             ServiceCompat.startForeground(this, Notifier.ID_LINK, container.notifier.ongoing(notice), foregroundType())
         } catch (e: IllegalStateException) {
@@ -69,13 +70,13 @@ class LinkService : Service() {
         }
     }
 
-    private fun notices(): Flow<ConnectionNotice?> = combine(container.link.state, container.credentials.state, container.pcNames.all) { link, credentials, _ -> noticeOf(link, credentials) }
+    private fun notices(): Flow<ConnectionNotice?> = combine(container.link.state, container.credentials.state, container.pcSwitcher.pcs) { link, credentials, pcs -> noticeOf(link, credentials, pcs) }
 
-    /** Q164: the active PC by its name (spec P11), else its address; another PC's state reads as reconnecting to it. */
-    private fun noticeOf(link: LinkState, credentials: CredentialState): ConnectionNotice? {
+    /** Q164: the active PC by the one naming rule (`PcView.name`: rename, server name, host), another PC's state reads as reconnecting to it. */
+    private fun noticeOf(link: LinkState, credentials: CredentialState, pcs: List<PcView>): ConnectionNotice? {
         val paired = (credentials as? CredentialState.Paired)?.credentials
         val pc = paired?.let(ConnectionNotice::pcLabel).orEmpty()
-        return ConnectionNotice.of(link, pc, paired?.pcId, paired?.let { container.pcNames.of(it.pcId).shown })
+        return ConnectionNotice.of(link, pc, paired?.pcId, paired?.let { p -> pcs.firstOrNull { it.pcId == p.pcId }?.name })
     }
 
     private fun finish() {

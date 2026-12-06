@@ -120,7 +120,8 @@ class SwitchSheetTest {
     fun theRowIsOneRadioNodeSpokenWithNameLineAndPositionInTheList() {
         assertTrue(sheet.contains("collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)"))
         assertTrue(sheet.contains("R.string.pc_row_spoken"))
-        assertTrue(sheet.contains("R.string.pc_fingerprint_spoken"))
+        assertTrue("the spoken name comes from PcLabel.spoken()", sheet.contains("label.spoken()"))
+        assertTrue(PcUi.source("ui/pcs/PcChip.kt").contains("R.string.pc_fingerprint_spoken"))
         assertTrue("the radio is drawn, the row is the target", sheet.contains("RadioButton(selected = selected, onClick = null"))
     }
 }

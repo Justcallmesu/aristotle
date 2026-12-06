@@ -140,7 +140,7 @@ fun ColumnScope.StocksHomeBody(
     val snackbar = remember { SnackbarHostState() }
     StocksMessages(state.message, snackbar, viewModel::messageShown)
     val locale = currentLocale()
-    MarketStatusLine(state.link, state.quotes, state.problem, timeText, viewModel::retry, locale)
+    MarketStatusLine(state.link, state.quotes, state.problem, viewModel::retry, locale)
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         StocksHomeList(state, screen, viewModel, nav, locale, briefState, alertsState)
         SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter))
@@ -206,27 +206,23 @@ private fun StocksHomeList(
 
 /**
  * The market line (stocks-notes §3 `MarketStatusLine`): the session state, then "Prices ~10 min delayed · as of 10:42".
- * Offline it becomes the offline line (cloud-off, "Offline since", Retry now) and the time the prices are from.
+ * Offline it becomes Retry now and the time the prices are from; "Offline since" is the PC chip's (MP6c, said once).
  */
 @Composable
-private fun MarketStatusLine(link: LinkState, quotes: QuotesBody?, problem: StocksError?, timeText: (Long) -> String, onRetry: () -> Unit, locale: Locale) {
+private fun MarketStatusLine(link: LinkState, quotes: QuotesBody?, problem: StocksError?, onRetry: () -> Unit, locale: Locale) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val small = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)
     val today = StockTimes.today(System.currentTimeMillis())
     Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         if (link is LinkState.Offline) {
+            // "Offline since" is the PC chip's status text (polite live region, §5); said here too it would show and be announced
+            // twice. This line keeps what the chip does not say: Retry now and the time the prices are from.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = muted, modifier = Modifier.size(LINE_ICON))
-                Text(
-                    text = stringResource(R.string.sessions_offline_since, timeText(link.sinceMillis)),
-                    style = AristotleTextStyles.tabular(MaterialTheme.typography.titleSmall),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    quotes?.let { Text(stringResource(R.string.stocks_prices_as_of, asOfText(it, today, locale)), style = small, color = muted) }
+                }
                 TextButton(onClick = onRetry, shape = ButtonShape, contentPadding = RETRY_PADDING) { Text(stringResource(R.string.conn_retry_now)) }
             }
-            quotes?.let { Text(stringResource(R.string.stocks_prices_as_of, asOfText(it, today, locale)), style = small, color = muted) }
             return@Column
         }
         Text(text = marketText(quotes?.market, today, locale, link), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -539,7 +535,6 @@ internal fun StocksMessages(message: StocksMessage?, snackbar: SnackbarHostState
 @Composable
 internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.ENGLISH
 
-private val LINE_ICON = 18.dp
 private val CHEVRON = 20.dp
 private val WATCH_ROW_HEIGHT = 64.dp
 private val WATCH_ROW_PADDING = 10.dp

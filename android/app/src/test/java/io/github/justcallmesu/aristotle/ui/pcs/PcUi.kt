@@ -1,6 +1,7 @@
 package io.github.justcallmesu.aristotle.ui.pcs
 
 import io.github.justcallmesu.aristotle.data.PcName
+import io.github.justcallmesu.aristotle.data.PcView
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import io.github.justcallmesu.aristotle.data.StoredPcInfo
 import io.github.justcallmesu.aristotle.data.Network
@@ -35,7 +36,7 @@ internal object PcUi {
         StoredPcInfo(id, fingerprint, listOf(lan(host)), lan(host).baseUrl, lastUsed, device)
 
     fun entries(vararg stored: StoredPcInfo, names: Map<String, PcName> = emptyMap(), pointer: String? = stored.firstOrNull()?.pcId): List<PcEntry> =
-        PcEntries.build(stored.toList(), names, pointer)
+        PcEntries.of(PcView.build(stored.toList(), names, pointer))
 
     /** A 32-byte pin as the store keeps it: 16 groups of 4 upper-case hex digits. */
     fun pin(first: String): String = (first + "0".repeat(64 - first.length)).chunked(4).joinToString(" ")

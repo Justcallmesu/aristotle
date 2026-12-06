@@ -37,10 +37,10 @@ class PcSettingsUiTest {
 
     @Test
     fun eachActionNamesItsPcForTalkBackAndTheRowSaysExpandedOrCollapsed() {
-        assertTrue(settings.contains("R.string.pc_rename_for, label.name"))
-        assertTrue(settings.contains("R.string.pc_pair_again_for, label.name"))
-        assertTrue(settings.contains("R.string.pc_unpair_for, label.name"))
-        assertTrue(settings.contains("R.string.pc_actions_show, label.name"))
+        assertTrue(settings.contains("R.string.pc_rename_for, spoken"))
+        assertTrue(settings.contains("R.string.pc_pair_again_for, spoken"))
+        assertTrue(settings.contains("R.string.pc_unpair_for, spoken"))
+        assertTrue(settings.contains("R.string.pc_actions_show, spoken"))
         assertTrue(settings.contains("stateDescription = state"))
         assertTrue(settings.contains("R.string.pc_state_expanded"))
         assertTrue(settings.contains("R.string.pc_state_collapsed"))
@@ -127,18 +127,18 @@ class PcSettingsUiTest {
     fun theUnpairTextsNeverPromiseAClearedDebugLogAndTheLogLineIsGuarded() {
         for (locale in listOf("values", "values-in")) {
             val s = PcUi.strings(locale)
-            for (key in listOf("pc_unpair_text", "pc_unpair_next", "pc_unpair_stays", "pc_unpair_last", "pc_unpair_title")) {
+            for (key in listOf("pc_unpair_text", "pc_unpair_text_last", "pc_unpair_knows", "pc_unpair_knows_no_command", "pc_unpair_next", "pc_unpair_stays", "pc_unpair_last", "pc_unpair_title")) {
                 assertFalse("$locale $key", Regex("debug|log\\b", RegexOption.IGNORE_CASE).containsMatchIn(s.getValue(key)))
             }
         }
-        assertTrue(dialogs.contains("if (UnpairRules.mentionsLogCleared(next)) Text(stringResource(R.string.pc_unpair_log_cleared))"))
+        assertTrue(dialogs.contains("if (next != null && UnpairRules.mentionsLogCleared(next)) Text(stringResource(R.string.pc_unpair_log_cleared))"))
         assertEquals("the log line has no other use", 1, Regex("pc_unpair_log_cleared").findAll(dialogs + settings + PcUi.source("ui/AristotleApp.kt")).count())
     }
 
     @Test
     fun theUnpairDialogFollowsTheSpec() {
         assertTrue(dialogs.contains("R.string.pc_unpair_title, name"))
-        assertTrue(dialogs.contains("R.string.pc_unpair_text, name"))
+        assertTrue(dialogs.contains("UnpairRules.textRes(next), name"))
         assertTrue(dialogs.contains("SelectionContainer"))
         assertTrue(dialogs.contains("ConnectionRows.revokeCommand(deviceId)"))
         assertTrue(dialogs.contains("surfaceContainerHighest"))
@@ -146,10 +146,11 @@ class PcSettingsUiTest {
         assertTrue("confirm is an outlined error button", dialogs.contains("OutlinedButton(") && dialogs.contains("contentColor = MaterialTheme.colorScheme.error"))
         assertTrue("cancel is a text button", dialogs.contains("TextButton(onClick = onDismiss"))
         assertFalse("buttons are not auto-focused", dialogs.contains("FocusRequester") || dialogs.contains("requestFocus"))
-        // The next PC is computed before the dialog shows.
-        assertTrue(settings.contains("UnpairRules.next(entry, pcs.actions.nextAfterRemoving(entry.pcId), pcs.labels)"))
-        assertTrue(settings.contains("unpair = UnpairPlan(entry, label.text, next)"))
-        assertTrue("the revoke line names that PC's device id", settings.contains("deviceId = plan.entry.deviceId ?: plan.entry.pcId"))
+        // The next PC is computed before Unpair can be confirmed (progress meanwhile).
+        assertTrue(settings.contains("UnpairRules.next(target, pcs.actions.nextAfterRemoving(target.pcId), pcs.labels)"))
+        assertTrue(settings.contains("next = unpairNext"))
+        assertTrue("the revoke line names that PC's device id, never a made-up one", settings.contains("deviceId = target.deviceId"))
+        assertFalse(settings.contains("?: plan.entry.pcId") || settings.contains("deviceId ?: "))
     }
 
     // ---- Rename PC --------------------------------------------------------------------------------------------------
@@ -159,11 +160,14 @@ class PcSettingsUiTest {
         assertEquals(32, RenameRules.MAX)
         assertEquals("a".repeat(32), RenameRules.limit("a".repeat(50)))
         assertEquals("short", RenameRules.limit("short"))
-        // A cut never splits a surrogate pair.
-        assertEquals("a".repeat(31), RenameRules.limit("a".repeat(31) + "\uD83D\uDDA5"))
+        // A cut never splits a surrogate pair, and it counts code points like the display cut (one emoji is one character).
+        assertEquals("a".repeat(31) + "\uD83D\uDDA5", RenameRules.limit("a".repeat(31) + "\uD83D\uDDA5"))
+        assertEquals("\uD83D\uDDA5".repeat(32), RenameRules.limit("\uD83D\uDDA5".repeat(40)))
+        assertEquals(32, RenameRules.count("\uD83D\uDDA5".repeat(32)))
         assertTrue(dialogs.contains("onValueChange = { text = RenameRules.limit(it) }"))
-        assertTrue(dialogs.contains("R.string.pc_rename_counter, text.length, RenameRules.MAX"))
-        assertTrue("TalkBack reads 6 of 32", dialogs.contains("R.string.pc_rename_counter_description, text.length, RenameRules.MAX"))
+        assertTrue(dialogs.contains("R.string.pc_rename_counter, length, RenameRules.MAX"))
+        assertTrue("TalkBack reads 6 of 32", dialogs.contains("R.string.pc_rename_counter_description, length, RenameRules.MAX"))
+        assertTrue("the counter counts code points", dialogs.contains("val length = RenameRules.count(text)"))
         assertTrue(dialogs.contains("contentDescription = counterSpoken"))
         assertTrue(dialogs.contains("singleLine = true"))
     }
@@ -245,11 +249,12 @@ class PcSettingsUiTest {
         assertTrue(banner.contains("surfaceContainerHighest"))
         assertTrue(banner.contains("MaterialTheme.shapes.medium"))
         assertTrue("error-coloured ic_error, 20 dp, decoration", banner.contains("R.drawable.ic_error") && banner.contains("tint = colors.error") && banner.contains("BANNER_ICON = 20.dp"))
-        assertTrue(banner.contains("PcRemovedRules.title(removed.reason), removed.name"))
+        assertTrue(banner.contains("PcRemovedRules.title(removed.reason), name)"))
+        assertTrue(banner.contains("val name = PcNameRules.display(removed.name)"))
         assertTrue(banner.contains("MaterialTheme.typography.titleSmall"))
         assertTrue(banner.contains("R.string.pc_banner_body, it"))
         assertTrue(banner.contains("colors.onSurfaceVariant"))
-        assertTrue("Pair again names its PC", banner.contains("R.string.pc_pair_again_for, removed.name"))
+        assertTrue("Pair again names its PC", banner.contains("R.string.pc_pair_again_for, PcNameRules.clean(removed.name)"))
         assertTrue("a 48 dp close button", banner.contains("IconButton(onClick = onDismiss)"))
         assertTrue(banner.contains("R.string.pc_banner_dismiss"))
         assertTrue("polite live region on the texts only, so the button keeps its own action", banner.contains("liveRegion = LiveRegionMode.Polite"))

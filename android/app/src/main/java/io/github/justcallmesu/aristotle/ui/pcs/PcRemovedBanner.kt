@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.unit.dp
@@ -33,13 +34,17 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
  * Q157: "<PC> removed this phone", under Home's head and above the status card (design.md §5 Banners). Error-coloured
  * `ic_error` (non-text), title `titleSmall`, body `onSurfaceVariant` naming the PC the app is on now ([nowOn]), "Pair again"
  * and a 48 dp close button. Polite live region, so TalkBack reads it once. One at a time: a second removal replaces the first
- * ([PcRemovedRules.shown]).
+ * ([PcRemovedRules.shown]). The screen shows a name cut at 32 characters (§5); TalkBack reads it in full ([nowOnFull] for the
+ * body's PC).
  */
 @Composable
-fun PcRemovedBanner(removed: PcRemoved, nowOn: String?, onPairAgain: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun PcRemovedBanner(removed: PcRemoved, nowOn: String?, onPairAgain: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, nowOnFull: String? = nowOn) {
     val colors = MaterialTheme.colorScheme
     val dismiss = stringResource(R.string.pc_banner_dismiss)
-    val pairAgain = stringResource(R.string.pc_pair_again_for, removed.name)
+    val pairAgain = stringResource(R.string.pc_pair_again_for, PcNameRules.clean(removed.name))
+    val name = PcNameRules.display(removed.name)
+    val titleSpoken = stringResource(PcRemovedRules.title(removed.reason), PcNameRules.clean(removed.name))
+    val bodySpoken = nowOnFull?.let { stringResource(R.string.pc_banner_body, it) }
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = colors.surfaceContainerHighest,
@@ -53,15 +58,26 @@ fun PcRemovedBanner(removed: PcRemoved, nowOn: String?, onPairAgain: () -> Unit,
             Icon(painter = painterResource(R.drawable.ic_error), contentDescription = null, tint = colors.error, modifier = Modifier.size(BANNER_ICON))
             Column(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                    Text(text = stringResource(PcRemovedRules.title(removed.reason), removed.name), style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                    Text(
+                        text = stringResource(PcRemovedRules.title(removed.reason), name),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onSurface,
+                        modifier = Modifier.semantics { contentDescription = titleSpoken },
+                    )
                     nowOn?.let {
-                        Text(text = stringResource(R.string.pc_banner_body, it), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Text(
+                            text = stringResource(R.string.pc_banner_body, it),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.semantics { bodySpoken?.let { spoken -> contentDescription = spoken } },
+                        )
                     }
                 }
+                // §5: "Pair again" stays the visible label; TalkBack's action label names the PC (NIT 9). The button's own click stays.
                 TextButton(
                     onClick = onPairAgain,
                     shape = ButtonShape,
-                    modifier = Modifier.semantics { contentDescription = pairAgain },
+                    modifier = Modifier.semantics { onClick(label = pairAgain, action = null) },
                 ) { Text(stringResource(R.string.conn_pair_again)) }
             }
             IconButton(onClick = onDismiss) {

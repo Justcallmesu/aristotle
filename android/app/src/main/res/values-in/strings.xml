@@ -181,7 +181,7 @@
     <string name="settings_link_stopped">Dihentikan dari notifikasi</string>
     <string name="settings_link_revoked">PC mencabut akses ponsel ini</string>
     <string name="settings_fingerprint">Sidik jari sertifikat</string>
-    <string name="settings_fingerprint_body">Kunci PC seperti yang Anda konfirmasi saat memasangkan. Setiap alamat harus menunjukkan yang ini.</string>
+    <string name="settings_fingerprint_body">Kunci PC seperti yang Anda konfirmasi saat menyandingkan. Setiap alamat harus menunjukkan yang ini.</string>
     <string name="settings_address_lan">Wi-Fi (LAN)</string>
     <string name="settings_address_tailscale">Tailscale</string>
     <string name="settings_address_last_worked">terakhir berhasil</string>
@@ -215,7 +215,7 @@
     <string name="settings_source">Sumber</string>
     <string name="settings_source_body">Proyek pribadi oleh Justcallmesu. github.com/Justcallmesu/aristotle (privat)</string>
     <string name="repair_title">Sandingkan lagi</string>
-    <string name="repair_note">Pasangan saat ini tetap berjalan sampai yang ini berhasil; kembali membatalkan. Setelahnya, hapus pasangan lama di PC: %1$s</string>
+    <string name="repair_note">Penyandingan saat ini tetap berjalan sampai yang ini berhasil; kembali membatalkan. Setelahnya, hapus penyandingan lama di PC: %1$s</string>
 
     <!-- Panduan baterai (mockup 6) -->
     <string name="guide_title">Biarkan Aristotle tetap berjalan</string>
@@ -1530,7 +1530,7 @@
     <string name="pc_switch_description">Ganti PC. Saat ini: %1$s, %2$s</string>
     <string name="pc_state_connected">tersambung</string>
     <string name="pc_state_offline">offline</string>
-    <string name="pc_state_connecting">menyambung</string>
+    <string name="pc_state_connecting">menghubungkan</string>
     <string name="pc_status_via_tailscale">lewat Tailscale</string>
     <string name="pc_status_via_wifi">lewat Wi-Fi</string>
     <string name="pc_fingerprint_spoken">%1$s, sidik jari %2$s</string>
@@ -1560,7 +1560,10 @@
     <string name="pc_rename_counter_description">%1$d dari %2$d</string>
     <string name="pc_rename_save">Simpan</string>
     <string name="pc_unpair_title">Lepaskan %1$s?</string>
-    <string name="pc_unpair_text">Ponsel ini hanya melupakan %1$s: token akses, sidik jari sertifikat dan alamatnya, draf yang belum terkirim, dan pengaturannya. PC Anda yang lain tetap tersandingkan. %1$s masih mengenal ponsel ini sampai Anda menghapusnya di sana; untuk itu, jalankan ini di PC:</string>
+    <string name="pc_unpair_text">Ponsel ini hanya melupakan %1$s: token akses, sidik jari sertifikat dan alamatnya, draf yang belum terkirim, dan pengaturannya. PC Anda yang lain tetap tersandingkan.</string>
+    <string name="pc_unpair_text_last">Ponsel ini hanya melupakan %1$s: token akses, sidik jari sertifikat dan alamatnya, draf yang belum terkirim, dan pengaturannya.</string>
+    <string name="pc_unpair_knows">%1$s masih mengenal ponsel ini sampai Anda menghapusnya di sana; untuk itu, jalankan ini di PC:</string>
+    <string name="pc_unpair_knows_no_command">%1$s masih mengenal ponsel ini sampai Anda menghapusnya di sana.</string>
     <string name="pc_unpair_next">Aristotle lalu pindah ke %1$s.</string>
     <string name="pc_unpair_stays">Aristotle tetap di %1$s.</string>
     <string name="pc_unpair_last">Aristotle lalu membuka layar penyandingan.</string>

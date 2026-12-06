@@ -30,6 +30,7 @@ import io.github.justcallmesu.aristotle.data.HttpPairingApi
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.PcRemoved
+import io.github.justcallmesu.aristotle.data.PcView
 import io.github.justcallmesu.aristotle.data.SwitchResult
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcActions
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
@@ -169,7 +170,7 @@ private fun newPairViewModel(container: AppContainer, defaultDeviceName: String,
     matcher = container.pairMatcher,
     recordName = container.pcNames::recordServer,
     labelOf = { id ->
-        val entries = PcEntries.build(container.credentials.pcs.value, container.pcNames.all.value, null)
+        val entries = PcEntries.of(PcView.build(container.credentials.pcs.value, container.pcNames.all.value, null))
         PcLabels.of(entries)[id]?.text ?: id
     },
 )
@@ -460,7 +461,8 @@ private fun PairedPages(
     val pcNames by container.pcNames.all.collectAsStateWithLifecycle()
     val pointer by container.credentials.pointer.collectAsStateWithLifecycle()
     val removedPc by container.pcSwitcher.removed.collectAsStateWithLifecycle()
-    val pcEntries = remember(storedPcs, pcNames, pointer) { PcEntries.build(storedPcs, pcNames, pointer) }
+    // One naming rule (data layer, PcView.name); the UI only cuts it for display.
+    val pcEntries = remember(storedPcs, pcNames, pointer) { PcEntries.of(PcView.build(storedPcs, pcNames, pointer)) }
     // A switch is never cut off half way: the sheet may leave the screen while the Keystore opens the PC.
     val switchPc: suspend (String) -> SwitchResult = { id -> withContext(NonCancellable) { container.pcSwitcher.switchTo(id) } }
     val homePcs = HomePcs(
