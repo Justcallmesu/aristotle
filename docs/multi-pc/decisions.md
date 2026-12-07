@@ -10,3 +10,4 @@
 - 2026-12-07 User "do all" (after the status list) = run MP2b, MP3, MP4, MP5, MP6, MP7 autonomously under decisions Q148-Q164/P10-P13; per ticket: build -> PM gate + mutant -> commit -> review on the commit (in parallel with the next build); a review MAJOR = fix round before the dependent ticket. Release 2.4.0 (version, install) is NOT covered: ask the user when MP6 starts. New design questions -> spec open table; only tickets that need them wait.
 - 2026-12-07 "do all" queue finished (all tickets committed, 570a8f3). Release 2.4.0 NOT done: waits for the user.
 - 2026-12-07 User "release" = go for 2.4.0 (version 2.4.0, PM runs release.sh and installs on little-boy + cachyos-asus-1 like 2.3.0).
+- 2026-12-07 User: asus laptop is broken, cannot turn on -> skip the asus install. Phone gets 2.4.0 by sideloading the APK; little-boy becomes the phone's PC via Add a PC; two-PC QA steps wait until a second PC exists.

@@ -45,7 +45,7 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
 | Id | What | Since |
 |---|---|---|
 | U-AE4 | Chat-errors AE4 on the phone with 2.3.0 (busy chat on asus shows the busy page and opens by itself) | 2026-12-01 |
-| U-REL | 2.4.0 released; little-boy installed; asus OFFLINE (3 days) — turn it on, or sideload the APK | 2026-12-07 |
+| U-REL | 2.4.0 released + installed on little-boy; asus broken (skipped, user 2026-12-07); phone: sideload the APK | 2026-12-07 |
 | U-P | PM readings to confirm: P14 (debug log kept when one of several PCs is removed), P16 (refusal text), P22 (two same-named PCs: no Replace in the dialog; replace from Settings) | 2026-12-07 |
 
 ## Deferred review findings
