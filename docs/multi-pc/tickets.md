@@ -45,7 +45,7 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
 | Id | What | Since |
 |---|---|---|
 | U-AE4 | Chat-errors AE4 on the phone with 2.3.0 (busy chat on asus shows the busy page and opens by itself) | 2026-12-01 |
-| U-REL | Release 2.4.0 (version number, install on both PCs) — asked when MP6 starts | — |
+| U-REL | 2.4.0 released; little-boy installed; asus OFFLINE (3 days) — turn it on, or sideload the APK | 2026-12-07 |
 | U-P | PM readings to confirm: P14 (debug log kept when one of several PCs is removed), P16 (refusal text), P22 (two same-named PCs: no Replace in the dialog; replace from Settings) | 2026-12-07 |
 
 ## Deferred review findings
@@ -70,3 +70,4 @@ Red-team MINORs (m1-m12) go into the brief of the ticket that touches their code
 2. Nothing is released: 2.4.0 needs the user (U-REL: version, install on little-boy + cachyos-asus-1). Run docs/multi-pc/qa-checklist.md on the phone after install.
 3. Open for the user: U-AE4 (2.3.0 busy-chat check, can be folded into the 2.4.0 QA), U-P (P14, P16, P22 PM readings).
 4. Deferred: MPD9 (after-2.4.0 sweep).
+- 2026-12-07 Released 2.4.0 (b10a6f4, tag v2.4.0 local). Installed on little-boy (server 2.4.0, Hermes reachable, tray). NOT installed on cachyos-asus-1: offline 3 days on Tailscale and LAN (ssh timeout). Resume: when asus is online run scratch install-asus-2.4.0.sh (or recreate from install-asus-2.3.0 pattern); phone updates from asus or by sideloading dist/aristotle-2.4.0/aristotle-2.4.0.apk.
