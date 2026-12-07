@@ -8,6 +8,8 @@ file at build time and shows the `Phone:` entries only.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-07
+
 ### Added
 
 - Phone: You can pair several PCs with one phone. Tap the PC name on Home to switch to another PC in one tap, or choose Add a PC there (up to 8) to pair one more. Settings › Connection & PCs lists your PCs, where you can rename one, pair it again or unpair it.
