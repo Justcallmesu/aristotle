@@ -11,3 +11,4 @@
 - 2026-12-07 "do all" queue finished (all tickets committed, 570a8f3). Release 2.4.0 NOT done: waits for the user.
 - 2026-12-07 User "release" = go for 2.4.0 (version 2.4.0, PM runs release.sh and installs on little-boy + cachyos-asus-1 like 2.3.0).
 - 2026-12-07 User: asus laptop is broken, cannot turn on -> skip the asus install. Phone gets 2.4.0 by sideloading the APK; little-boy becomes the phone's PC via Add a PC; two-PC QA steps wait until a second PC exists.
+- 2026-12-07 asus came back online (Tailscale); user asked to ssh-install. 2.4.0 installed on cachyos-asus-1: server 2.4.0 (b10a6f4) active, Hermes reachable, tray started, serves app 2.4.0 (20400) to the phone. Its LAN address is now 192.168.0.144 (was .129). Supersedes the "asus broken, skipped" line above.
