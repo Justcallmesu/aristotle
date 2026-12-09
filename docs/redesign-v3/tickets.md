@@ -4,8 +4,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 
 | Id | Ticket | Depends | Status |
 |---|---|---|---|
-| RD1 | Design pass: options board for Home + Chat (3 compositions each, light/dark, Tweaks for Q172 conflicts), design notes mapped to Compose slots, slop score | — | DONE (uncommitted) |
-| RD2 | User picks on the phone/browser; one spec row with all picks; PM folds picks into `docs/design.md` (v3 sections) | RD1 | BUILDING (picks Q173–Q175 recorded; design.md fold dispatched, std) |
+| RD1 | Design pass: options board for Home + Chat (3 compositions each, light/dark, Tweaks for Q172 conflicts), design notes mapped to Compose slots, slop score | — | DONE (845fa8f) |
+| RD2 | User picks on the phone/browser; one spec row with all picks; PM folds picks into `docs/design.md` (v3 sections) | RD1 | DONE (design.md v3 + P1–P10) |
 | RD3 | Foundation: theme tokens (shapes, spacing, type slots), shared block/row/bar components, design.md | RD2 | TODO |
 | RD4 | Home restyle | RD3 | TODO |
 | RD5 | Chat restyle (transcript, steps line, composer, top bar, status stack) | RD3 | TODO |
@@ -20,3 +20,6 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   32 from the board at 2x + 3 `compare-*.png` sheets. VERIFIED the data gap: Home's session list has no approval state
   (`android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsScreen.kt:638`). PM view: Home B / Chat B are the
   real changes; Home A and Chat A are close to today. Waiting for the user's picks (9 open choices in `runs/RD1/report.md`).
+- 2026-12-09 User: Home B + Chat B, rest recommended, approval on Home (Q173–Q175). RD1 committed 845fa8f. RD2 (std, 2 min) folded
+  picks into design.md; 10 gaps decided by PM as P1–P10 (spec) and applied to design.md by PM (global M3 slots unchanged, new
+  `pcName`/`blockTitle` styles; bar actions are buttons, not tabs; Stocks keeps the PC chip line; New chat disabled not hidden).
