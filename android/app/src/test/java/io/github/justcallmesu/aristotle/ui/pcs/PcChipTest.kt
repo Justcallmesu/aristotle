@@ -129,19 +129,20 @@ class PcChipTest {
         assertEquals(PcState.Connected, PcChipRules.state(LinkState.HermesDown("pc1", "", PcUi.lan("10.0.0.2"))))
     }
 
-    // ---- the chip is on every Home page -----------------------------------------------------------------------------
+    // ---- the chip: Stocks and the error pages (Chats has the PC block's name button, design.md §5 v3) ------------------
 
     @Test
-    fun theChipIsInTheHeadWhichEveryHomePageDrawsAndNoPcLineIsLeft() {
+    fun theChipIsUnderTheTitleOnStocksAndTheErrorPagesOnlyAndNoPcLineIsLeft() {
         val content = home.substringAfter("fun SessionsContentView(")
-        val head = content.indexOf("HomeHead(state, address, timeText, actions, pcs, switch = stocks)")
+        val headCall = "HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)"
+        val head = content.indexOf(headCall)
         val stocksBranch = content.indexOf("if (stocksShown) {")
         val search = content.indexOf("if (state.searching) {")
         assertTrue("the head is drawn before the Stocks / list branches, so Chats, Stocks, offline and error pages all have it", head in (search + 1) until stocksBranch)
-        assertTrue(home.contains("HomePcChip(pcs, state.link, address, timeText)"))
+        assertTrue(home.contains("HomePcChip(pcs, state.link, address, timeText, Modifier.padding("))
+        assertTrue("the chip line is drawn only when asked for", home.contains("if (chipLine) HomePcChip("))
         assertEquals("one chip composable serves the head", 1, Regex("HomePcChip\\(").findAll(home).count())
-        assertFalse("the old PC line is gone", home.contains("PcLine("))
-        assertFalse(home.contains("showPcLine"))
+        assertFalse("the old PC line is gone", home.contains("PcLine(") || home.contains("showPcLine"))
         // Hidden only while searching: the search head replaces HomeHead.
         assertTrue(content.substring(search, head).contains("SearchHead(state.query, actions)"))
     }
@@ -199,8 +200,8 @@ class PcChipTest {
     /** Chip chrome next to the name: 10 + 18 + 6 | name | 6 + 18 + 6 (start padding, icon, gap; gap, caret, end padding). */
     private val chromeDp = 10f + 18f + 6f + 6f + 18f + 6f
 
-    /** Head column: the screen minus the 16 / 8 dp head padding minus the profile button (8 gap, 12 + name + 8 + 40 mark + 4). */
-    private fun columnDp(screenDp: Float, profileNameDp: Float) = screenDp - 16f - 8f - (8f + 12f + profileNameDp + 8f + 40f + 4f)
+    /** Chip line under the title (v3): the screen minus the title's start (8 gutter + 20 padding) and the 8 dp end gutter. */
+    private fun columnDp(screenDp: Float) = screenDp - 28f - 8f
 
     @Test
     fun atLargeTextAndAPhoneFontScaleTheLineHeightStaysInsideTheChip() {
@@ -214,24 +215,22 @@ class PcChipTest {
     }
 
     @Test
-    fun at393DpAndLargeTextTheChipFitsBesideTheProfileButtonAndTheNameEllipsizesOnlyWhenTheChipAloneIsTooWide() {
+    fun at393DpAndLargeTextTheChipFitsUnderTheTitleAndTheNameEllipsizesOnlyWhenTheChipAloneIsTooWide() {
         val rows = StringBuilder()
         for (appScale in listOf(1f, 1.15f)) {
             val style = aristotleTypography(appScale).labelLarge
             for (fontScale in listOf(1f, 1.3f)) {
                 val density = Density(2.75f, fontScale)
-                val profile = widthDp("default", style, density).coerceAtMost(120f)
-                val column = columnDp(393f, profile)
-                val worstColumn = columnDp(393f, 120f)
+                val column = columnDp(393f)
                 for (name in listOf("little-boy", "cachyos-asus-1")) {
                     val chip = chromeDp + widthDp(name, style, density)
                     rows.append("app $appScale × font $fontScale ($name): chip $chip dp in $column dp\n")
-                    assertTrue("$name must not need an ellipsis beside a typical profile name at app $appScale × font $fontScale: $chip > $column", chip <= column)
+                    assertTrue("$name must not need an ellipsis at app $appScale × font $fontScale: $chip > $column", chip <= column)
                 }
-                // The worst case (a 120 dp profile name, a 32-character PC name): the name gets what is left, the caret stays.
-                val room = worstColumn - chromeDp
-                rows.append("worst: name room $room dp in $worstColumn dp\n")
-                assertTrue("app $appScale × font $fontScale: only $room dp of name beside the longest profile name", room >= 64f)
+                // The worst case (a 32-character PC name): the name gets what is left, the caret stays.
+                val room = column - chromeDp
+                rows.append("worst: name room $room dp in $column dp\n")
+                assertTrue("app $appScale × font $fontScale: only $room dp of name", room >= 64f)
             }
         }
         println(rows)
@@ -241,12 +240,12 @@ class PcChipTest {
     fun theHeadStaysSmallEnoughOnA490DpTallLandscapePhoneAtLargeText() {
         val density = Density(2.75f, 1.3f)
         val type = aristotleTypography(1.15f)
-        val titleLine = with(density) { (type.titleLarge.lineHeight * 36f / 28f).toDp().value }
-        // Material's minimum interactive size makes the 32 dp chip a 48 dp layout row (§4, Q67): head = 12 + title + 48 + 4.
+        val titleLine = with(density) { type.displaySmall.lineHeight.toDp().value }
+        // Material's minimum interactive size makes the 32 dp chip a 48 dp layout row (§4, Q67): head = 8 + title + 48 + 4 (Stocks and error pages).
         val chipRow = maxOf(48f, with(density) { type.labelLarge.lineHeight.toDp().value })
-        val head = 12f + titleLine + chipRow + 4f
-        // The head, the bottom bar (80 dp) and one notice (48 dp) leave this much for the list in a 490 dp tall window.
-        val list = 490f - head - 80f - 48f
-        assertTrue("head $head dp leaves $list dp for the list", head <= 130f && list >= 200f)
+        val head = 8f + titleLine + chipRow + 4f
+        // The head, the floating bar's clearance (84 dp) and one notice (48 dp) leave this much for the list in a 490 dp tall window.
+        val list = 490f - head - 84f - 48f
+        assertTrue("head $head dp leaves $list dp for the list", head <= 140f && list >= 200f)
     }
 }

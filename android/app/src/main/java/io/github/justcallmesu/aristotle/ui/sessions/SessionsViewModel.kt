@@ -11,6 +11,7 @@ import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.HomeLimits
 import io.github.justcallmesu.aristotle.data.HomeLimitsPoller
+import io.github.justcallmesu.aristotle.data.HomeApproval
 import io.github.justcallmesu.aristotle.data.PcStatusPoller
 import io.github.justcallmesu.aristotle.data.PcStatusSource
 import io.github.justcallmesu.aristotle.data.PcStatusView
@@ -128,6 +129,8 @@ class SessionsViewModel(
     statusSource: PcStatusSource? = null,
     statusPause: suspend (Long) -> Unit = { delay(it) },
     limitsSource: (suspend (String?) -> PlanUsage)? = null,
+    /** Which sessions of the profile wait for an approval (Q175); read after each listing. */
+    private val waitingSource: suspend (String?) -> Set<String> = { profile -> HomeApproval.read(link, profile) },
 ) : ViewModel() {
     private val work: CoroutineScope = scope ?: viewModelScope
     private val repository = SessionRepository(link, pcId = pc.pcId)
@@ -152,6 +155,8 @@ class SessionsViewModel(
     }
 
     private var listing: SessionFeedEvent.Sessions? = null
+    private var waiting: Set<String> = emptySet()
+    private var waitingRead: Job? = null
     private var pinned: Set<String> = pins.of(pc.pcId, state.value.profile)
     private var loadingMore = false
     private var feed: Job? = null
@@ -420,6 +425,8 @@ class SessionsViewModel(
     private fun applyProfile(profile: String?) {
         if (profile == state.value.profile) return
         listing = null
+        waiting = emptySet()
+        waitingRead?.cancel()
         loadingMore = false
         pinned = pins.of(pc.pcId, profile)
         tree?.cancel()
@@ -504,6 +511,7 @@ class SessionsViewModel(
         // MP4 (MPD5): another PC's state (its session still ending after a switch) reads as connecting here.
         val link = raw.forPc(pc.pcId)
         val wasOnline = state.value.link is LinkState.Online
+        if (link !is LinkState.Online) waitingRead?.cancel()
         state.update {
             val address = when (link) {
                 is LinkState.Online -> link.endpoint
@@ -528,6 +536,7 @@ class SessionsViewModel(
                 val at = now()
                 state.update { it.copy(listedAt = at.format(DateTimeFormatter.ofPattern(TIME, locale())), listProblem = null, refreshing = false) }
                 rebuild()
+                readWaiting(event.profile)
             }
             is SessionFeedEvent.ListFailed -> if (event.profile == state.value.profile) {
                 loadingMore = false
@@ -550,7 +559,7 @@ class SessionsViewModel(
         }
         val ui = state.value
         val at = now()
-        val items = sessionListItems(ListInput(current.live, current.stored, pinned, ui.query, end), at, locale())
+        val items = sessionListItems(ListInput(current.live, current.stored, pinned, ui.query, end, waiting), at, locale())
         val tree = (projects.tree as? TreeLoad.Loaded)?.tree
         val sort = effectiveSort(ui.view, tree)
         val facts = HistoryFacts(current.stored, current.live, tree, projects.hydrated.values) { drafts?.get(pc.pcId, it)?.isNotBlank() == true }
@@ -563,6 +572,17 @@ class SessionsViewModel(
     }
 
     private fun reason(e: RpcException): String = e.error?.let { error -> error.reason ?: error.message.ifBlank { null } } ?: e.message.orEmpty()
+
+    /** Q175: `session.active_list` after each listing; the rows are built again only when the waiting set changed. */
+    private fun readWaiting(profile: String?) {
+        waitingRead?.cancel()
+        waitingRead = work.launch {
+            val ids = waitingSource(profile)
+            if (profile != state.value.profile || ids == waiting) return@launch
+            waiting = ids
+            rebuild()
+        }
+    }
 
     private companion object {
         const val TIME = "HH:mm"

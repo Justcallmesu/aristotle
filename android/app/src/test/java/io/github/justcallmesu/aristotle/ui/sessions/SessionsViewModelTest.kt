@@ -84,6 +84,7 @@ class SessionsViewModelTest {
             "profiles.list" -> json("""{"profiles":[{"name":"default","last_session":null},{"name":"pm","last_session":null},{"name":"off"}]}""")
             "session.list" -> if (call.text("scope") == "live") rows("$profile-live-", 1, running = true) else rows("$profile-h", call.int("limit")!!)
             "session.create" -> json("""{"session_id":"new-1"}""")
+            "session.active_list" -> json("""{"sessions":[]}""")
             "session.mutate" -> json("""{"session_id":"x","operation":"rename","revision":1}""")
             else -> throw AssertionError("unexpected ${call.method}")
         }

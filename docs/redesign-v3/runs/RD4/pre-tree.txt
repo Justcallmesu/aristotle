@@ -1,0 +1,12 @@
+4dc778d51f32a24136ca888acb53fb8b0b08ae3e
+?? docs/redesign-v3/runs/RD3/review-brief.md
+?? docs/redesign-v3/runs/RD4/
+?? docs/redesign-v3/runs/RD5/
+?? docs/redesign-v3/runs/commit-rd3.sh
+?? docs/redesign-v3/runs/common-rd4-rd5.md
+e604d8c28b033cfb9eaf26e5f777f8c22ccb5ea97239cfb47a1387b5e4dd79ca  docs/redesign-v3/runs/RD3/review-brief.md
+4a41a085249cd1851ad31d5475530bc122cfd3f0faa57ab283bdc52c71270b66  docs/redesign-v3/runs/RD4/pre-tree.txt
+4cbf937eb91583f9c169296ac41a238bde3779cc6b89275c124291383de3d6aa  docs/redesign-v3/runs/RD4/build-brief.md
+83d2b9de80baf3958b6bc2981c8fd763d75240406d626a253a4986fdbb36dbe9  docs/redesign-v3/runs/RD5/build-brief.md
+6ada53a4dc860be9a90ff5b05dc1433fb7c9429ed633f17aaecd9960bc1d0c12  docs/redesign-v3/runs/commit-rd3.sh
+2fff976f01f7a3cecdc6ec5e039844dc962f207a9121190ea8f50a52e51720b7  docs/redesign-v3/runs/common-rd4-rd5.md

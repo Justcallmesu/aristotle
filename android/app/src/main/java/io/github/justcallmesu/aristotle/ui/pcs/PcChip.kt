@@ -44,9 +44,9 @@ import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /**
- * Home's PC chip row (design.md §5 PC chip), under `HomeModeSwitch` on every Home page: the chip (computer or cloud-off
- * icon, name, caret) opens the switch sheet, then the status text. One shared composable for Chats, Stocks, the offline
- * notice and the error pages. Shown with one PC too (Q164). [address]: the link's host for the status text.
+ * Home's PC chip row (design.md §5 PC chip), under the `displaySmall` title on Stocks and on the error pages (Chats has the PC
+ * block's name button instead): the chip (computer or cloud-off icon, name, caret) opens the switch sheet, then the status
+ * text. Shown with one PC too (Q164). [address]: the link's host for the status text.
  */
 @Composable
 fun HomePcChip(
@@ -55,6 +55,43 @@ fun HomePcChip(
     address: String,
     timeText: (Long) -> String,
     modifier: Modifier = Modifier,
+) {
+    HomePcSwitcher(pcs, link, address, timeText) { control ->
+        PcChip(
+            label = control.label,
+            state = control.state,
+            icon = control.icon,
+            status = control.status,
+            statusLive = control.statusLive,
+            onOpen = control.onOpen,
+            focusRequester = control.focusRequester,
+            modifier = modifier,
+        )
+    }
+}
+
+/** What a PC switch control shows and does: the chip, and the PC block's name button on Home. */
+class PcControl(
+    val label: PcLabel,
+    val state: PcState,
+    val icon: Int,
+    val status: String,
+    val statusLive: Boolean,
+    val onOpen: () -> Unit,
+    val focusRequester: FocusRequester,
+)
+
+/**
+ * The switch sheet and its focus rule (§5: closing it returns focus to the control that opened it), shared by every control
+ * that opens it. [content] draws the control from [PcControl].
+ */
+@Composable
+fun HomePcSwitcher(
+    pcs: HomePcs,
+    link: LinkState,
+    address: String,
+    timeText: (Long) -> String,
+    content: @Composable (PcControl) -> Unit,
 ) {
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     // §5: closing the sheet returns focus to the chip (TalkBack lands where it started).
@@ -70,15 +107,16 @@ fun HomePcChip(
     val activeLabel = pcs.active?.let { labels[it.pcId] } ?: PcLabel(address.ifEmpty { "—" }, null)
     val state = PcChipRules.state(link)
     val statusText = statusText(PcChipRules.status(link), address, timeText)
-    PcChip(
-        label = activeLabel,
-        state = state,
-        icon = PcChipRules.icon(link),
-        status = statusText,
-        statusLive = link is LinkState.Offline,
-        onOpen = { sheetOpen = true },
-        focusRequester = chipFocus,
-        modifier = modifier,
+    content(
+        PcControl(
+            label = activeLabel,
+            state = state,
+            icon = PcChipRules.icon(link),
+            status = statusText,
+            statusLive = link is LinkState.Offline,
+            onOpen = { sheetOpen = true },
+            focusRequester = chipFocus,
+        ),
     )
     if (sheetOpen) {
         SwitchSheet(

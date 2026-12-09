@@ -1,0 +1,3316 @@
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/pcs/PcChip.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/pcs/PcChip.kt
+@@ -44,9 +44,9 @@
+ import io.github.justcallmesu.aristotle.ui.theme.Spacing
+ 
+ /**
+- * Home's PC chip row (design.md §5 PC chip), under `HomeModeSwitch` on every Home page: the chip (computer or cloud-off
+- * icon, name, caret) opens the switch sheet, then the status text. One shared composable for Chats, Stocks, the offline
+- * notice and the error pages. Shown with one PC too (Q164). [address]: the link's host for the status text.
++ * Home's PC chip row (design.md §5 PC chip), under the `displaySmall` title on Stocks and on the error pages (Chats has the PC
++ * block's name button instead): the chip (computer or cloud-off icon, name, caret) opens the switch sheet, then the status
++ * text. Shown with one PC too (Q164). [address]: the link's host for the status text.
+  */
+ @Composable
+ fun HomePcChip(
+@@ -56,6 +56,43 @@
+     timeText: (Long) -> String,
+     modifier: Modifier = Modifier,
+ ) {
++    HomePcSwitcher(pcs, link, address, timeText) { control ->
++        PcChip(
++            label = control.label,
++            state = control.state,
++            icon = control.icon,
++            status = control.status,
++            statusLive = control.statusLive,
++            onOpen = control.onOpen,
++            focusRequester = control.focusRequester,
++            modifier = modifier,
++        )
++    }
++}
++
++/** What a PC switch control shows and does: the chip, and the PC block's name button on Home. */
++class PcControl(
++    val label: PcLabel,
++    val state: PcState,
++    val icon: Int,
++    val status: String,
++    val statusLive: Boolean,
++    val onOpen: () -> Unit,
++    val focusRequester: FocusRequester,
++)
++
++/**
++ * The switch sheet and its focus rule (§5: closing it returns focus to the control that opened it), shared by every control
++ * that opens it. [content] draws the control from [PcControl].
++ */
++@Composable
++fun HomePcSwitcher(
++    pcs: HomePcs,
++    link: LinkState,
++    address: String,
++    timeText: (Long) -> String,
++    content: @Composable (PcControl) -> Unit,
++) {
+     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+     // §5: closing the sheet returns focus to the chip (TalkBack lands where it started).
+     val chipFocus = remember { FocusRequester() }
+@@ -70,15 +107,16 @@
+     val activeLabel = pcs.active?.let { labels[it.pcId] } ?: PcLabel(address.ifEmpty { "—" }, null)
+     val state = PcChipRules.state(link)
+     val statusText = statusText(PcChipRules.status(link), address, timeText)
+-    PcChip(
+-        label = activeLabel,
+-        state = state,
+-        icon = PcChipRules.icon(link),
+-        status = statusText,
+-        statusLive = link is LinkState.Offline,
+-        onOpen = { sheetOpen = true },
+-        focusRequester = chipFocus,
+-        modifier = modifier,
++    content(
++        PcControl(
++            label = activeLabel,
++            state = state,
++            icon = PcChipRules.icon(link),
++            status = statusText,
++            statusLive = link is LinkState.Offline,
++            onOpen = { sheetOpen = true },
++            focusRequester = chipFocus,
++        ),
+     )
+     if (sheetOpen) {
+         SwitchSheet(
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HistoryViewRows.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HistoryViewRows.kt
+@@ -51,7 +51,7 @@
+     val summary = stringResource(R.string.sessions_view_summary, groupingLabel(bar.grouping), sortLabel(bar.sort))
+     val label = stringResource(R.string.sessions_view_open)
+     Row(
+-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.s, top = Spacing.xs),
++        modifier = Modifier.fillMaxWidth().padding(start = Spacing.blockPadding, end = Spacing.s, top = Spacing.xs),
+         horizontalArrangement = Arrangement.End,
+     ) {
+         TextButton(
+@@ -101,7 +101,7 @@
+                     onLongClick(label = orderLabel) { menu = true; true }
+                 }
+                 .heightIn(min = PROJECT_HEADER_HEIGHT)
+-                .padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.s),
++                .padding(start = Spacing.blockPadding, end = Spacing.blockPadding, top = Spacing.s),
+             verticalAlignment = Alignment.CenterVertically,
+             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+         ) {
+@@ -137,7 +137,7 @@
+         ProjectMore.More -> Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s)) {
+             TextButton(onClick = { actions.moreInProject(footer.id) }, shape = ButtonShape) { Text(stringResource(R.string.sessions_load_more)) }
+         }
+-        ProjectMore.Loading -> QuietLine(stringResource(R.string.sessions_loading_more))
++        ProjectMore.Loading -> QuietLine(stringResource(R.string.sessions_loading_more), Spacing.blockPadding)
+         ProjectMore.Failed -> RetryLine(stringResource(R.string.sessions_project_failed)) { actions.moreInProject(footer.id) }
+     }
+ }
+@@ -148,7 +148,7 @@
+ 
+ @Composable
+ private fun RetryLine(text: String, onRetry: () -> Unit) {
+-    Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
++    Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.blockPadding, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+         Text(
+             text = text,
+             style = MaterialTheme.typography.bodyMedium,
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HomeModeSwitch.kt
++++ /dev/null
+@@ -1,43 +0,0 @@
+-package io.github.justcallmesu.aristotle.ui.sessions
+-
+-import androidx.compose.foundation.layout.Arrangement
+-import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.selection.selectable
+-import androidx.compose.foundation.selection.selectableGroup
+-import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.Text
+-import androidx.compose.runtime.Composable
+-import androidx.compose.ui.Modifier
+-import androidx.compose.ui.res.stringResource
+-import androidx.compose.ui.semantics.Role
+-import androidx.compose.ui.text.TextStyle
+-import io.github.justcallmesu.aristotle.R
+-import io.github.justcallmesu.aristotle.data.HomeMode
+-import io.github.justcallmesu.aristotle.ui.theme.Spacing
+-
+-/**
+- * Q92 title words: "Chats  Stocks" in place of the wordmark, Literata; the selected word in ink at the wordmark's size,
+- * the other muted at `titleLarge`. A tab row for assistive tech (role Tab, selected state).
+- *
+- * No extra height (Q92): each word is laid out at its own line height (36 / 28), so the row is the wordmark's 36 dp line.
+- * The 48 dp touch area comes from Compose's minimum-touch-target expansion of a smaller clickable, not from layout
+- * height (Q67, as the chat's "N steps" line); the words are wider than 48 dp, so only the height is widened, into the
+- * head's own top padding and the line under it, and the two words never compete for a touch (16 dp apart).
+- */
+-@Composable
+-fun HomeModeSwitch(mode: HomeMode, onMode: (HomeMode) -> Unit, selectedStyle: TextStyle, modifier: Modifier = Modifier) {
+-    Row(modifier = modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+-        HomeMode.entries.forEach { option ->
+-            val selected = option == mode
+-            Text(
+-                text = stringResource(if (option == HomeMode.Chats) R.string.home_mode_chats else R.string.home_mode_stocks),
+-                style = if (selected) selectedStyle else MaterialTheme.typography.titleLarge,
+-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+-                maxLines = 1,
+-                modifier = Modifier
+-                    .alignByBaseline()
+-                    .selectable(selected = selected, role = Role.Tab, onClick = { if (!selected) onMode(option) }),
+-            )
+-        }
+-    }
+-}
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/PcStatusCard.kt
++++ /dev/null
+@@ -1,360 +0,0 @@
+-package io.github.justcallmesu.aristotle.ui.sessions
+-
+-import androidx.annotation.DrawableRes
+-import androidx.compose.animation.AnimatedVisibility
+-import androidx.compose.animation.animateContentSize
+-import androidx.compose.animation.core.animateFloatAsState
+-import androidx.compose.foundation.clickable
+-import androidx.compose.foundation.layout.Arrangement
+-import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.IntrinsicSize
+-import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.layout.Spacer
+-import androidx.compose.foundation.layout.fillMaxHeight
+-import androidx.compose.foundation.layout.fillMaxWidth
+-import androidx.compose.foundation.layout.height
+-import androidx.compose.foundation.layout.heightIn
+-import androidx.compose.foundation.layout.padding
+-import androidx.compose.foundation.layout.size
+-import androidx.compose.material3.Icon
+-import androidx.compose.material3.LinearProgressIndicator
+-import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.Surface
+-import androidx.compose.material3.Text
+-import androidx.compose.runtime.Composable
+-import androidx.compose.runtime.getValue
+-import androidx.compose.ui.Alignment
+-import androidx.compose.ui.Modifier
+-import androidx.compose.ui.draw.rotate
+-import androidx.compose.ui.graphics.StrokeCap
+-import androidx.compose.ui.platform.LocalLocale
+-import androidx.compose.ui.res.painterResource
+-import androidx.compose.ui.res.stringResource
+-import androidx.compose.ui.semantics.Role
+-import androidx.compose.ui.semantics.clearAndSetSemantics
+-import androidx.compose.ui.semantics.contentDescription
+-import androidx.compose.ui.semantics.semantics
+-import androidx.compose.ui.text.AnnotatedString
+-import androidx.compose.ui.text.buildAnnotatedString
+-import androidx.compose.ui.text.font.FontWeight
+-import androidx.compose.ui.text.style.TextOverflow
+-import androidx.compose.ui.text.withStyle
+-import androidx.compose.ui.unit.dp
+-import io.github.justcallmesu.aristotle.R
+-import io.github.justcallmesu.aristotle.data.Network
+-import io.github.justcallmesu.aristotle.data.PcMemory
+-import io.github.justcallmesu.aristotle.data.PcStatus
+-import io.github.justcallmesu.aristotle.data.PcStatusFormat
+-import io.github.justcallmesu.aristotle.data.Uptime
+-import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+-import io.github.justcallmesu.aristotle.ui.theme.AtkinsonMonoFamily
+-import io.github.justcallmesu.aristotle.ui.theme.Sizes
+-import java.util.Locale
+-
+-/**
+- * The PC status card on Home, design option A "Meters" (Q79, design-notes §5.7): battery, CPU and RAM as label + value +
+- * thin bar; tap to open 2-column tiles (disk, uptime, Hermes, Tailscale, address). [address] is the PC line (shown when
+- * opened); [asOf] is set when the values are old: they are muted and the card says "As of HH:MM". TalkBack reads the
+- * head row as one sentence. A null field hides its meter or tile.
+- */
+-@Composable
+-fun PcStatusCard(
+-    status: PcStatus,
+-    address: String,
+-    network: Network?,
+-    expanded: Boolean,
+-    onToggle: () -> Unit,
+-    asOf: String?,
+-    modifier: Modifier = Modifier,
+-) {
+-    val colors = MaterialTheme.colorScheme
+-    val locale: Locale = LocalLocale.current.platformLocale
+-    val stale = asOf != null
+-    val sentence = cardSentence(status, locale, asOf)
+-    val toggleLabel = stringResource(if (expanded) R.string.pc_collapse else R.string.pc_expand)
+-    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+-        Column(Modifier.animateContentSize()) {
+-            Row(
+-                verticalAlignment = Alignment.Top,
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
+-                    .heightIn(min = Sizes.minTouchTarget)
+-                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)
+-                    .clearAndSetSemantics { contentDescription = sentence },
+-            ) {
+-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+-                    if (asOf != null) AsOfLine(asOf)
+-                    if (status.hermesRunning == false && !stale) HermesDownLine()
+-                    MeterRow(status, locale, stale)
+-                }
+-                val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "pc-chevron")
+-                Icon(
+-                    painterResource(R.drawable.ic_expand_more),
+-                    contentDescription = null,
+-                    tint = colors.onSurfaceVariant,
+-                    modifier = Modifier.padding(start = 8.dp).size(Sizes.fieldIcon).rotate(turn),
+-                )
+-            }
+-            AnimatedVisibility(visible = expanded) { DetailTiles(status, address, network, locale, stale) }
+-        }
+-    }
+-}
+-
+-@Composable
+-private fun MeterRow(status: PcStatus, locale: Locale, stale: Boolean) {
+-    val colors = MaterialTheme.colorScheme
+-    val battery = PcStatusFormat.batteryFraction(status.battery)
+-    val cpu = PcStatusFormat.cpuFraction(status.cpuPercent)
+-    val ram = PcStatusFormat.ramFraction(status.memory)
+-    if (battery == null && cpu == null && ram == null) {
+-        // Nothing to meter: the uptime as text keeps the row from being empty.
+-        status.uptimeSeconds?.let {
+-            Text(
+-                uptimeText(PcStatusFormat.uptime(it)),
+-                style = AristotleTextStyles.tabular(MaterialTheme.typography.titleMedium),
+-                color = if (stale) colors.onSurfaceVariant else colors.onSurface,
+-            )
+-        }
+-        return
+-    }
+-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+-        if (battery != null && status.battery != null) {
+-            Meter(
+-                stringResource(R.string.pc_battery_label),
+-                AnnotatedString(stringResource(R.string.pc_battery_value, status.battery.percent)),
+-                battery,
+-                stale,
+-                charging = status.battery.charging,
+-                modifier = Modifier.weight(1f),
+-            )
+-        }
+-        if (cpu != null && status.cpuPercent != null) {
+-            Meter(
+-                stringResource(R.string.pc_cpu_label),
+-                AnnotatedString(stringResource(R.string.pc_cpu_meter_value, PcStatusFormat.percent(status.cpuPercent))),
+-                cpu,
+-                stale || status.cpuStale,
+-                modifier = Modifier.weight(1f),
+-            )
+-        }
+-        if (ram != null && status.memory != null) {
+-            Meter(stringResource(R.string.pc_ram_label), ramValue(status.memory, locale), ram, stale, modifier = Modifier.weight(1.55f))
+-        }
+-    }
+-}
+-
+-@Composable
+-private fun ramValue(memory: PcMemory, locale: Locale): AnnotatedString {
+-    val gb = stringResource(R.string.pc_ram_gb, PcStatusFormat.memoryGb(memory.usedBytes, locale), PcStatusFormat.memoryGb(memory.totalBytes, locale))
+-    val unit = MaterialTheme.typography.bodySmall.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+-    return buildAnnotatedString {
+-        append(gb)
+-        withStyle(unit) { append(" GB") }
+-    }
+-}
+-
+-@Composable
+-private fun AsOfLine(asOf: String) {
+-    val colors = MaterialTheme.colorScheme
+-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+-        Icon(painterResource(R.drawable.ic_history), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
+-        Text(
+-            stringResource(R.string.pc_as_of_title, asOf),
+-            style = AristotleTextStyles.tabular(MaterialTheme.typography.labelMedium),
+-            color = colors.onSurfaceVariant,
+-        )
+-    }
+-}
+-
+-@Composable
+-private fun HermesDownLine() {
+-    val colors = MaterialTheme.colorScheme
+-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+-        Icon(painterResource(R.drawable.ic_error), null, tint = colors.error, modifier = Modifier.size(18.dp))
+-        Text(stringResource(R.string.pc_hermes_down_line), style = MaterialTheme.typography.titleSmall, color = colors.error)
+-    }
+-}
+-
+-@Composable
+-private fun Meter(
+-    label: String,
+-    value: AnnotatedString,
+-    fraction: Float,
+-    stale: Boolean,
+-    charging: Boolean = false,
+-    modifier: Modifier = Modifier,
+-) {
+-    val colors = MaterialTheme.colorScheme
+-    Column(modifier) {
+-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+-            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1)
+-            if (charging) Icon(painterResource(R.drawable.ic_bolt), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
+-        }
+-        Text(
+-            value,
+-            style = AristotleTextStyles.tabular(MaterialTheme.typography.titleMedium),
+-            color = if (stale) colors.onSurfaceVariant else colors.onSurface,
+-            maxLines = 1,
+-            overflow = TextOverflow.Ellipsis,
+-        )
+-        Bar(fraction, stale, Modifier.padding(top = 6.dp))
+-    }
+-}
+-
+-@Composable
+-private fun Bar(fraction: Float, stale: Boolean, modifier: Modifier = Modifier) {
+-    val colors = MaterialTheme.colorScheme
+-    LinearProgressIndicator(
+-        progress = { fraction.coerceIn(0f, 1f) },
+-        modifier = modifier.fillMaxWidth().height(4.dp),
+-        color = if (stale) colors.outline else colors.primary,
+-        trackColor = colors.surfaceContainerHighest,
+-        strokeCap = StrokeCap.Round,
+-        gapSize = 4.dp,
+-        drawStopIndicator = {},
+-    )
+-}
+-
+-private data class PcTile(
+-    @DrawableRes val icon: Int,
+-    val label: String,
+-    val value: String,
+-    val mono: Boolean = false,
+-    val sub: String? = null,
+-    val fraction: Float? = null,
+-    val error: Boolean = false,
+-)
+-
+-@Composable
+-private fun DetailTiles(status: PcStatus, address: String, network: Network?, locale: Locale, stale: Boolean) {
+-    val tiles = buildList {
+-        status.disk?.let {
+-            add(
+-                PcTile(
+-                    R.drawable.ic_hard_drive,
+-                    stringResource(R.string.pc_disk_label),
+-                    stringResource(R.string.pc_disk_free, PcStatusFormat.diskSize(it.freeBytes, locale)),
+-                    sub = stringResource(R.string.pc_disk_of, PcStatusFormat.diskSize(it.totalBytes, locale)),
+-                    fraction = PcStatusFormat.diskUsedFraction(it),
+-                ),
+-            )
+-        }
+-        status.uptimeSeconds?.let {
+-            add(
+-                PcTile(
+-                    R.drawable.ic_timer,
+-                    stringResource(R.string.pc_uptime_label),
+-                    uptimeValue(PcStatusFormat.uptime(it)),
+-                    sub = stringResource(R.string.pc_uptime_since_boot),
+-                ),
+-            )
+-        }
+-        status.hermesRunning?.let {
+-            add(
+-                PcTile(
+-                    if (it) R.drawable.ic_check_circle else R.drawable.ic_error,
+-                    stringResource(R.string.pc_hermes_label),
+-                    stringResource(if (it) R.string.pc_hermes_running else R.string.pc_hermes_not_running),
+-                    error = !it,
+-                ),
+-            )
+-        }
+-        status.tailscaleUp?.let {
+-            add(
+-                PcTile(
+-                    R.drawable.ic_vpn_lock,
+-                    stringResource(R.string.pc_tailscale_label),
+-                    stringResource(if (it) R.string.pc_tailscale_up else R.string.pc_tailscale_down),
+-                ),
+-            )
+-        }
+-    }
+-    if (tiles.isEmpty() && address.isBlank()) return
+-    Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+-        tiles.chunked(2).forEach { pair ->
+-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                pair.forEach { Tile(it, stale, Modifier.weight(1f).fillMaxHeight()) }
+-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+-            }
+-        }
+-        if (address.isNotBlank()) {
+-            Tile(
+-                PcTile(
+-                    if (network == Network.Tailscale) R.drawable.ic_vpn_lock else R.drawable.ic_wifi,
+-                    stringResource(R.string.pc_address_label),
+-                    address,
+-                    mono = true,
+-                ),
+-                stale,
+-                Modifier.fillMaxWidth(),
+-            )
+-        }
+-    }
+-}
+-
+-@Composable
+-private fun Tile(t: PcTile, stale: Boolean, modifier: Modifier) {
+-    val colors = MaterialTheme.colorScheme
+-    Surface(shape = MaterialTheme.shapes.small, color = colors.surfaceContainer, modifier = modifier.semantics(mergeDescendants = true) {}) {
+-        Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-            Icon(
+-                painterResource(t.icon),
+-                null,
+-                tint = if (t.error) colors.error else colors.onSurfaceVariant,
+-                modifier = Modifier.padding(top = 8.dp).size(20.dp),
+-            )
+-            Column(Modifier.weight(1f)) {
+-                Text(t.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+-                Text(
+-                    t.value,
+-                    style = if (t.mono) {
+-                        MaterialTheme.typography.titleSmall.copy(fontFamily = AtkinsonMonoFamily, fontWeight = FontWeight.W500)
+-                    } else {
+-                        AristotleTextStyles.tabular(MaterialTheme.typography.titleSmall)
+-                    },
+-                    color = when {
+-                        t.error -> colors.error
+-                        stale -> colors.onSurfaceVariant
+-                        else -> colors.onSurface
+-                    },
+-                )
+-                t.sub?.let { Text(it, style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = colors.onSurfaceVariant) }
+-                t.fraction?.let { Bar(it, stale, Modifier.padding(top = 6.dp)) }
+-            }
+-        }
+-    }
+-}
+-
+-@Composable
+-private fun uptimeValue(uptime: Uptime): String = when (uptime.kind) {
+-    Uptime.Kind.DaysHours -> stringResource(R.string.pc_uptime_value_dh, uptime.days, uptime.hours)
+-    Uptime.Kind.HoursMinutes -> stringResource(R.string.pc_uptime_value_hm, uptime.hours, uptime.minutes)
+-    Uptime.Kind.Minutes -> stringResource(R.string.pc_uptime_value_m, uptime.minutes)
+-}
+-
+-@Composable
+-private fun uptimeText(uptime: Uptime): String = when (uptime.kind) {
+-    Uptime.Kind.DaysHours -> stringResource(R.string.pc_uptime_dh, uptime.days, uptime.hours)
+-    Uptime.Kind.HoursMinutes -> stringResource(R.string.pc_uptime_hm, uptime.hours, uptime.minutes)
+-    Uptime.Kind.Minutes -> stringResource(R.string.pc_uptime_m, uptime.minutes)
+-}
+-
+-/** One sentence for TalkBack: "PC status. Battery 58 percent, processor 27 percent, memory 7.0 of 11.5 gigabytes used. Hermes not running. Values as of 17:40." */
+-@Composable
+-private fun cardSentence(status: PcStatus, locale: Locale, asOf: String?): String {
+-    val readings = listOfNotNull(
+-        status.battery?.let { stringResource(if (it.charging) R.string.pc_say_charging else R.string.pc_say_battery, it.percent) },
+-        status.cpuPercent?.let { stringResource(R.string.pc_say_cpu, PcStatusFormat.percent(it)) },
+-        status.memory?.let {
+-            stringResource(R.string.pc_say_ram, PcStatusFormat.memoryGb(it.usedBytes, locale), PcStatusFormat.memoryGb(it.totalBytes, locale))
+-        },
+-    ).joinToString(", ").replaceFirstChar { it.titlecase(locale) }
+-    val sentences = listOfNotNull(
+-        stringResource(R.string.pc_say_title),
+-        readings.takeIf { it.isNotEmpty() },
+-        stringResource(R.string.pc_say_hermes_down).takeIf { status.hermesRunning == false },
+-        asOf?.let { stringResource(R.string.pc_say_as_of, it).replaceFirstChar { c -> c.titlecase(locale) } },
+-    )
+-    return sentences.joinToString(". ", postfix = ".")
+-}
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/PlanLimitsRow.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/PlanLimitsRow.kt
+@@ -5,70 +5,94 @@
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.ExperimentalLayoutApi
++import androidx.compose.foundation.layout.FlowRow
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.clearAndSetSemantics
+ import androidx.compose.ui.semantics.contentDescription
+-import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.semantics.stateDescription
+-import androidx.compose.ui.text.style.TextOverflow
+-import androidx.compose.ui.unit.dp
++import androidx.compose.ui.text.SpanStyle
++import androidx.compose.ui.text.buildAnnotatedString
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.withStyle
+ import io.github.justcallmesu.aristotle.R
+ import io.github.justcallmesu.aristotle.data.chat.PlanLimitsLogic
++import io.github.justcallmesu.aristotle.data.chat.PlanReset
+ import io.github.justcallmesu.aristotle.data.chat.PlanUsage
+ import io.github.justcallmesu.aristotle.data.chat.PlanWindow
+-import io.github.justcallmesu.aristotle.ui.chat.LimitBar
+-import io.github.justcallmesu.aristotle.ui.chat.LimitMeter
++import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+ import io.github.justcallmesu.aristotle.ui.theme.Sizes
+ import io.github.justcallmesu.aristotle.ui.theme.Spacing
+ import java.time.Instant
+ import java.time.ZoneId
+ 
++/** The window's shown percent turns the value `error` from 90 % (design.md §5 Home, as the bar did). */
++internal fun limitHigh(window: PlanWindow): Boolean = Math.round(window.usedPercent) >= PlanLimitsLogic.RED_AT
++
+ /**
+- * Home's Claude limits (Q83): under the PC status card, "Session · Week · Opus · Sonnet" as four thin labelled bars (the
+- * model sheet's meter, compact); a tap opens the full list with "resets in…". A bar turns red from 90%. The caller shows this
+- * only with data: there is no loading or empty state here.
++ * Home's Claude limits (Q83) inside the PC block: one labelled text row, `Session 34% · Week 61% · Opus 12% · Sonnet 8%`, that
++ * wraps by group at large text. A tap opens one line per window with "resets in…". Only with data: the caller shows no loading
++ * or empty state.
+  */
++@OptIn(ExperimentalLayoutApi::class)
+ @Composable
+ fun PlanLimitsRow(plan: PlanUsage, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+     val colors = MaterialTheme.colorScheme
+     val now = Instant.now()
+     val zone = ZoneId.systemDefault()
+     val locale = LocalConfiguration.current.locales[0]
+-    val title = stringResource(R.string.plan_title)
+-    val names = plan.windows.map { it to shortName(it) }
++    val names = plan.windows.map { shortName(it) }
+     val percents = plan.windows.map { stringResource(R.string.plan_percent, Math.round(it.usedPercent).toInt()) }
+-    val spoken = title + ": " + names.indices.joinToString(", ") { names[it].second + " " + percents[it] }
++    val spoken = stringResource(R.string.plan_title) + ": " + names.indices.joinToString(", ") { names[it] + " " + percents[it] }
+     val state = stringResource(if (expanded) R.string.plan_row_open else R.string.plan_row_closed)
+-    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+-        Column(Modifier.animateContentSize()) {
+-            Row(
+-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .clickable(role = Role.Button, onClick = onToggle)
+-                    .heightIn(min = Sizes.minTouchTarget)
+-                    .padding(horizontal = Spacing.l, vertical = 10.dp)
+-                    .clearAndSetSemantics { contentDescription = spoken; stateDescription = state },
+-            ) {
+-                names.forEach { (w, name) -> CompactBar(w, name, Modifier.weight(1f)) }
++    val style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)
++    Column(modifier.fillMaxWidth().animateContentSize()) {
++        Text(
++            text = stringResource(R.string.plan_title),
++            style = MaterialTheme.typography.labelMedium,
++            color = colors.onSurfaceVariant,
++            modifier = Modifier.clearAndSetSemantics { },
++        )
++        FlowRow(
++            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
++            itemVerticalAlignment = Alignment.CenterVertically,
++            modifier = Modifier
++                .fillMaxWidth()
++                .clickable(role = Role.Button, onClick = onToggle)
++                .heightIn(min = Sizes.minTouchTarget)
++                .clearAndSetSemantics { contentDescription = spoken; stateDescription = state },
++        ) {
++            plan.windows.forEachIndexed { index, window ->
++                Text(
++                    text = buildAnnotatedString {
++                        append(names[index] + " ")
++                        withStyle(SpanStyle(fontWeight = FontWeight.W600, color = if (limitHigh(window)) colors.error else colors.onSurface)) { append(percents[index]) }
++                        if (index < plan.windows.lastIndex) append(" ·")
++                    },
++                    style = style,
++                    color = colors.onSurfaceVariant,
++                )
+             }
+-            AnimatedVisibility(visible = expanded) {
+-                Column(
+-                    modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.m),
+-                    verticalArrangement = Arrangement.spacedBy(Spacing.m),
+-                ) {
+-                    plan.windows.forEach { w -> LimitMeter(w, PlanLimitsLogic.reset(w.resetsAt, now, zone, locale)) }
++        }
++        AnimatedVisibility(visible = expanded) {
++            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.padding(bottom = Spacing.s)) {
++                plan.windows.forEachIndexed { index, window ->
++                    val reset = resetText(PlanLimitsLogic.reset(window.resetsAt, now, zone, locale))
++                    Text(
++                        text = listOfNotNull(names[index] + " " + percents[index], reset).joinToString(" · "),
++                        style = style,
++                        color = if (limitHigh(window)) colors.error else colors.onSurfaceVariant,
++                    )
+                 }
+             }
+         }
+@@ -76,11 +100,11 @@
+ }
+ 
+ @Composable
+-private fun CompactBar(w: PlanWindow, name: String, modifier: Modifier) {
+-    Column(modifier = modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+-        Text(name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+-        LimitBar(w, Modifier.fillMaxWidth())
+-    }
++private fun resetText(reset: PlanReset): String? = when (reset) {
++    PlanReset.Unknown -> null
++    PlanReset.Passed -> stringResource(R.string.plan_resets_passed)
++    is PlanReset.In -> if (reset.hours == 0) stringResource(R.string.plan_resets_in_m, reset.minutes) else stringResource(R.string.plan_resets_in_hm, reset.hours, reset.minutes)
++    is PlanReset.At -> stringResource(R.string.plan_resets_at, reset.text)
+ }
+ 
+ @Composable
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/ProfileAvatar.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/ProfileAvatar.kt
+@@ -1,10 +1,8 @@
+ package io.github.justcallmesu.aristotle.ui.sessions
+ 
+ import androidx.compose.foundation.clickable
+-import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+-import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.layout.heightIn
++import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.widthIn
+@@ -29,37 +27,36 @@
+ import androidx.compose.ui.unit.dp
+ import io.github.justcallmesu.aristotle.R
+ import io.github.justcallmesu.aristotle.ui.theme.Sizes
++import io.github.justcallmesu.aristotle.ui.theme.SquareIconButtonShape
+ import io.github.justcallmesu.aristotle.ui.theme.Spacing
+ 
+ /**
+- * design-notes §5.6 + Q76: the Hermes profile at the top right of Home C, replacing the profile chip. The name sits
+- * BESIDE the 40 dp mark on one row (user's call over the notes' "under"); the whole row is one 48 dp target opening
+- * today's profile sheet. Enabled only while online (no sheet without a roster), dimmed to 38 % otherwise.
++ * design.md §5 Home (v3): the Hermes profile at the end of the head, a 40 dp [SquareIconButtonShape] mark with the name under it
++ * at 11 sp. The whole column is one 48 dp target opening today's profile sheet. Enabled only while online (no sheet without a
++ * roster), dimmed to 38 % otherwise.
+  */
+ @Composable
+ fun ProfileAvatarButton(name: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+     val description = stringResource(R.string.sessions_profile_description, name)
+-    Row(
++    Column(
+         modifier = modifier
+-            .heightIn(min = Sizes.minTouchTarget)
+             .widthIn(min = Sizes.minTouchTarget)
+             .clip(MaterialTheme.shapes.medium)
+             .clickable(enabled = enabled, role = Role.Button, onClickLabel = stringResource(R.string.sessions_profile_change), onClick = onClick)
+             .semantics { contentDescription = description }
+             .alpha(if (enabled) 1f else DISABLED_ALPHA)
+-            .padding(start = Spacing.m, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
+-        verticalAlignment = Alignment.CenterVertically,
+-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
++            .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
++        horizontalAlignment = Alignment.CenterHorizontally,
+     ) {
++        ProfileMark(name, size = Sizes.squareButton, shape = SquareIconButtonShape, style = avatarInitialStyle())
+         Text(
+             text = name,
+-            style = MaterialTheme.typography.labelLarge,
++            style = MaterialTheme.typography.labelSmall,
+             color = MaterialTheme.colorScheme.onSurfaceVariant,
+             maxLines = 1,
+             overflow = TextOverflow.Ellipsis,
+             modifier = Modifier.widthIn(max = NAME_MAX_WIDTH).clearAndSetSemantics { },
+         )
+-        ProfileMark(name, size = AVATAR_SIZE, shape = MaterialTheme.shapes.medium, style = avatarInitialStyle())
+     }
+ }
+ 
+@@ -90,8 +87,7 @@
+     return base.copy(fontSize = base.fontSize * INITIAL_SCALE, lineHeight = base.lineHeight * LINE_SCALE, fontWeight = FontWeight.SemiBold)
+ }
+ 
+-private val AVATAR_SIZE = 40.dp
+-private val NAME_MAX_WIDTH = 120.dp
++private val NAME_MAX_WIDTH = 72.dp
+ private const val DISABLED_ALPHA = 0.38f
+ private const val INITIAL_SCALE = 19f / 22f
+ private const val LINE_SCALE = 24f / 28f
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionRows.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionRows.kt
+@@ -2,6 +2,7 @@
+ 
+ import io.github.justcallmesu.aristotle.data.HistoryGrouping
+ import io.github.justcallmesu.aristotle.data.HistorySort
++import io.github.justcallmesu.aristotle.data.HomeApproval
+ import io.github.justcallmesu.aristotle.data.SessionSummary
+ import io.github.justcallmesu.aristotle.data.StatusBucket
+ import java.time.Instant
+@@ -32,6 +33,8 @@
+     val stored: Boolean = false,
+     /** The Home C ledger day this row files under (phone's local date of last activity); null = no time known. */
+     val day: RowDay? = null,
++    /** `session.active_list` says this chat waits for an approval (Q175); false while that read is missing or failed. */
++    val waiting: Boolean = false,
+ )
+ 
+ /** Home C ledger day groups (design-notes §5.1), top to bottom. */
+@@ -63,6 +66,8 @@
+     /** Search text; blank = no search. Matches titles of the loaded rows only (no search over the relay). */
+     val query: String = "",
+     val end: HistoryEnd = HistoryEnd.All,
++    /** Ids of the sessions that wait for an approval ([io.github.justcallmesu.aristotle.data.HomeApproval.waitingIds]); ids that match no row are ignored. */
++    val waiting: Set<String> = emptySet(),
+ )
+ 
+ /**
+@@ -78,8 +83,8 @@
+     val live = input.live
+         .sortedWith(compareByDescending<SessionSummary> { it.running }.thenByDescending { it.lastActivitySeconds ?: Double.NEGATIVE_INFINITY })
+         .filter(::matches)
+-        .map { sessionRow(it, now, today, locale).copy(pinned = it.key in input.pins) }
+-    val stored = input.stored.filter(::matches).map { sessionRow(it, now, today, locale).copy(pinned = it.key in input.pins, stored = true) }
++        .map { sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins) }
++    val stored = input.stored.filter(::matches).map { sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins, stored = true) }
+     val pinned = (live + stored).filter { it.pinned }
+     val items = mutableListOf<SessionListItem>()
+     fun section(section: ListSection, rows: List<SessionRow>) {
+@@ -97,13 +102,20 @@
+     return items
+ }
+ 
+-fun sessionRow(session: SessionSummary, now: ZonedDateTime, today: LocalDate, locale: Locale): SessionRow = SessionRow(
++fun sessionRow(
++    session: SessionSummary,
++    now: ZonedDateTime,
++    today: LocalDate,
++    locale: Locale,
++    waiting: Set<String> = emptySet(),
++): SessionRow = SessionRow(
+     key = session.key,
+     title = session.title.trim().ifEmpty { null },
+     running = session.running,
+     messageCount = session.messageCount,
+     time = rowTime(session, now, today, locale),
+     day = rowDay(session, now, today, locale),
++    waiting = HomeApproval.isWaiting(session, waiting),
+ )
+ 
+ private fun rowDay(session: SessionSummary, now: ZonedDateTime, today: LocalDate, locale: Locale): RowDay? {
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsScreen.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsScreen.kt
+@@ -1,10 +1,6 @@
+ package io.github.justcallmesu.aristotle.ui.sessions
+ 
+ import androidx.compose.foundation.BorderStroke
+-import androidx.compose.foundation.ExperimentalFoundationApi
+-import androidx.compose.foundation.combinedClickable
+-import androidx.compose.foundation.gestures.snapping.SnapPosition
+-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -14,6 +10,8 @@
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.foundation.layout.WindowInsetsSides
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.consumeWindowInsets
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+@@ -22,34 +20,22 @@
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.safeDrawing
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.width
+-import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.LazyListState
+-import androidx.compose.foundation.lazy.LazyRow
+-import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.foundation.text.KeyboardOptions
+-import androidx.compose.material3.Badge
+-import androidx.compose.material3.BottomAppBar
+-import androidx.compose.material3.DropdownMenu
+-import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+-import androidx.compose.material3.FloatingActionButton
+-import androidx.compose.material3.FloatingActionButtonDefaults
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+-import androidx.compose.material3.IconButtonColors
+-import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.LinearProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+@@ -67,18 +53,15 @@
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.SolidColor
+ import androidx.compose.ui.res.painterResource
+-import androidx.compose.ui.res.pluralStringResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.semantics.LiveRegionMode
+-import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.heading
+ import androidx.compose.ui.semantics.liveRegion
+-import androidx.compose.ui.semantics.onLongClick
+ import androidx.compose.ui.semantics.semantics
+-import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.text.input.ImeAction
+ import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import androidx.lifecycle.compose.LifecycleResumeEffect
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+@@ -91,15 +74,15 @@
+ import io.github.justcallmesu.aristotle.data.OfflineCause
+ import io.github.justcallmesu.aristotle.data.ProfileOption
+ import io.github.justcallmesu.aristotle.data.ProjectFrames
++import io.github.justcallmesu.aristotle.ui.components.Block
+ import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
++import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
+ import io.github.justcallmesu.aristotle.ui.components.reducedMotion
+ import io.github.justcallmesu.aristotle.ui.pcs.HomePcChip
++import io.github.justcallmesu.aristotle.ui.pcs.HomePcSwitcher
+ import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
+ import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedBanner
+ import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedRules
+-import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
+-import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+-import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+ import io.github.justcallmesu.aristotle.ui.theme.FieldShape
+ import io.github.justcallmesu.aristotle.ui.theme.Sizes
+ import io.github.justcallmesu.aristotle.ui.theme.Spacing
+@@ -150,7 +133,7 @@
+ }
+ 
+ /**
+- * Home's two views (Q89, Q92): [mode] picks Chats or Stocks with the title words in the head, [onMode] remembers the
++ * Home's two views (Q89, Q92): [mode] is the one the floating bar shows as active and the head names, [onMode] remembers the
+  * choice; in Stocks mode [body] fills everything under the head (market line, lists, its own bottom bar).
+  */
+ class HomeStocks(
+@@ -218,8 +201,8 @@
+ data class ScheduledRequest(val profile: String?, val label: String?)
+ 
+ /**
+- * Home C (Q75, design-notes §5.1 / §5.6): a head row (wordmark, PC line, profile avatar), up to two notices, live
+- * sessions as wide cards over a one-line ledger, and a bottom app bar (search, Scheduled, ⋮, New chat).
++ * Home (v3, design.md §5): a head (`displaySmall` mode name, search, profile avatar), up to two notices, then in a scrolling
++ * list three blocks (the PC block with New chat, Live now, History), and the floating bar over it (Chats, Stocks, Scheduled, More).
+  */
+ @Composable
+ fun SessionsContentView(
+@@ -246,75 +229,75 @@
+             actions.messageShown()
+         }
+     }
+-    // Edge-to-edge (D8): the surface runs under both system bars; the bottom bar (or, while searching, the list) takes
+-    // the navigation bar inset.
++    // Edge-to-edge (D8): the surface runs under both system bars; the floating bar (or, while searching, the list) takes the
++    // navigation bar inset.
+     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
++    val navBottom = bottom.asPaddingValues().calculateBottomPadding()
++    val barSpace = Sizes.barClearance + navBottom
+     val page = pageFor(state)
+     val showBar = !state.searching
++    val stocksShown = stocks != null && stocks.mode == HomeMode.Stocks && !state.searching
+     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+-            val pcStatus = state.pcStatus.shown
+-            val online = state.link is LinkState.Online
+-            val stocksShown = stocks != null && stocks.mode == HomeMode.Stocks && !state.searching
+-            if (state.searching) {
+-                SearchHead(state.query, actions)
+-            } else {
+-                HomeHead(state, address, timeText, actions, pcs, switch = stocks)
+-                // Q157: under the head and above the status card, on Chats and Stocks alike; a second removal replaces the first.
+-                RemovedBanner(pcs)
+-            }
+-            if (stocksShown) {
+-                // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
+-                // hides it); the stocks under it still load whenever the server answers.
+-                noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
+-                stocks.body(this)
+-            } else {
+-                if (!state.searching && page == null && pcStatus != null) {
+-                    var pcExpanded by rememberSaveable { mutableStateOf(false) }
+-                    PcStatusCard(
+-                        status = pcStatus,
+-                        address = if (online) pcLineText(state.link, address) else "",
+-                        network = (state.link as? LinkState.Online)?.endpoint?.network,
+-                        expanded = pcExpanded,
+-                        onToggle = { pcExpanded = !pcExpanded },
+-                        asOf = if (online) null else state.pcStatus.fetchedAtMillis?.let(timeText),
+-                        modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.s),
+-                    )
+-                }
+-                // Q83: the Claude limits, only with data (no loading text); the clock is read again whenever the reading changes.
+-                val limits = state.limits
+-                if (!state.searching && page == null && limits.shown(System.currentTimeMillis())) {
+-                    var limitsExpanded by rememberSaveable { mutableStateOf(false) }
+-                    PlanLimitsRow(
+-                        plan = limits.usage,
+-                        expanded = limitsExpanded,
+-                        onToggle = { limitsExpanded = !limitsExpanded },
+-                        modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.s),
+-                    )
+-                }
+-                if (page == null) {
+-                    val offline = state.link as? LinkState.Offline
+-                    val compatibility = compatibilityText(pcId)
+-                    offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
+-                    compatibility?.let { CompatibilityNotice(it) }
+-                    if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
+-                }
+-                Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
+-                    if (page != null) ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain) else ListBody(state, pcs.activeLabel ?: address, actions)
+-                    SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter))
++        Box(Modifier.fillMaxSize()) {
++            Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
++                if (state.searching) {
++                    SearchHead(state.query, actions)
++                } else {
++                    // Chats has the PC block's name button; Stocks and the error pages keep the v2 PC chip line under the title.
++                    HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)
++                    // Q157: under the head, on Chats and Stocks alike; a second removal replaces the first.
++                    RemovedBanner(pcs)
+                 }
+-                if (showBar) {
+-                    HomeBottomBar(
+-                        state = state,
+-                        newChat = state.link is LinkState.Online && page == null,
+-                        onScheduled = onScheduled,
+-                        onSettings = onSettings,
+-                        actions = actions,
+-                        terminalAvailable = terminalAvailable,
+-                        onTerminal = onTerminal,
+-                    )
++                if (stocksShown) {
++                    // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
++                    // hides it); the stocks under it still load whenever the server answers.
++                    noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
++                    // The Stocks body keeps its own v2 bottom bar; it sits above the floating bar.
++                    Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }
++                } else {
++                    if (page == null) {
++                        val offline = state.link as? LinkState.Offline
++                        val compatibility = compatibilityText(pcId)
++                        offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
++                        compatibility?.let { CompatibilityNotice(it) }
++                        if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
++                    }
++                    Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
++                        if (page != null) {
++                            Box(Modifier.fillMaxSize().padding(bottom = if (showBar) barSpace else 0.dp)) {
++                                ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain)
++                            }
++                        } else {
++                            val pcBlock: (@Composable () -> Unit)? = if (state.searching) null else {
++                                { PcBlockHost(state, address, timeText, actions, pcs) }
++                            }
++                            ListBody(state, pcs.activeLabel ?: address, actions, pcBlock, bottomPadding = if (showBar) barSpace else 0.dp)
++                        }
++                    }
+                 }
+             }
++            if (showBar) {
++                HomeFloatingBar(
++                    mode = stocks?.mode ?: HomeMode.Chats,
++                    withModes = stocks != null,
++                    onMode = { stocks?.onMode?.invoke(it) },
++                    // T18: the listed profile's Hermes cron jobs.
++                    onScheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) },
++                    menuEntries = homeMenuEntries(terminalAvailable),
++                    onEntry = { entry ->
++                        when (entry) {
++                            ListMenuEntry.Scheduled -> onScheduled(ScheduledRequest(state.profile, state.profileName))
++                            ListMenuEntry.Terminal -> onTerminal()
++                            ListMenuEntry.Settings -> onSettings()
++                        }
++                    },
++                    modifier = Modifier
++                        .align(Alignment.BottomCenter)
++                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
++                        .padding(start = Spacing.barInset, end = Spacing.barInset, bottom = Spacing.barBottom),
++                )
++            }
++            SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (showBar) barSpace else navBottom))
+         }
+     }
+ }
+@@ -330,24 +313,108 @@
+     else -> null
+ }
+ 
++/** The PC block with this screen's state: readings, the two chevrons' open state and New chat. */
++@Composable
++private fun PcBlockHost(state: SessionsUiState, address: String, timeText: (Long) -> String, actions: ListActions, pcs: HomePcs) {
++    var expanded by rememberSaveable { mutableStateOf(false) }
++    var limitsExpanded by rememberSaveable { mutableStateOf(false) }
++    val online = state.link is LinkState.Online
++    // Q83: the Claude limits, only with data (no loading text); the clock is read again whenever the reading changes.
++    val limits = state.limits.takeIf { it.shown(System.currentTimeMillis()) }?.usage
++    val readings = PcBlockReadings(
++        status = state.pcStatus.shown,
++        address = if (online) pcLineText(state.link, address) else "",
++        asOf = if (online) null else state.pcStatus.fetchedAtMillis?.let(timeText),
++        limits = limits,
++    )
++    val newChat = NewChat(
++        enabled = newChatEnabled(state.link, listShown = true, creating = state.creating),
++        busy = state.creating,
++        onClick = actions::newSession,
++    )
++    HomePcSwitcher(pcs, state.link, address, timeText) { control ->
++        PcBlock(
++            control = control,
++            readings = readings,
++            expanded = expanded,
++            onToggle = { expanded = !expanded },
++            limitsExpanded = limitsExpanded,
++            onLimitsToggle = { limitsExpanded = !limitsExpanded },
++            newChat = newChat,
++        )
++    }
++}
++
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+-private fun ListBody(state: SessionsUiState, pcName: String, actions: ListActions) {
++private fun ListBody(state: SessionsUiState, pcName: String, actions: ListActions, pcBlock: (@Composable () -> Unit)?, bottomPadding: Dp) {
+     val items = state.items
+     // The spinner and the line are live work (§4): only while the link is on its way or the list is being read.
+     val loading = state.link.let { it == LinkState.Idle || it == LinkState.Connecting || it is LinkState.Online }
+-    when {
+-        items == null -> if (state.link !is LinkState.Offline) ConnectingBody(pcName, loading)
+-        items.isEmpty() -> EmptyBody()
+-        else -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) {
+-            HomeListView(items, state.ledger, state.searching, state.staleAt, actions)
++    val column = @Composable { HomeList(state, items, pcName, loading, actions, pcBlock, bottomPadding) }
++    if (items.isNullOrEmpty()) column() else PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) { column() }
++}
++
++/**
++ * The list under the head: the PC block first (not while searching), then Live now and History as blocks 6 dp apart, inset 8 dp.
++ * History is one block drawn in slices ([BlockSlice]), so it can page. The last row scrolls clear of the floating bar.
++ */
++@Composable
++private fun HomeList(
++    state: SessionsUiState,
++    items: List<SessionListItem>?,
++    pcName: String,
++    loading: Boolean,
++    actions: ListActions,
++    pcBlock: (@Composable () -> Unit)?,
++    bottomPadding: Dp,
++) {
++    val list = rememberLazyListState()
++    val home = remember(items, state.ledger) { items?.let { homeList(it).let { home -> if (state.ledger != null) home.copy(ledger = state.ledger) else home } } }
++    LoadMoreAtTheEnd(list, home?.ledger.orEmpty(), state.searching, actions::loadMore)
++    LazyColumn(
++        state = list,
++        modifier = Modifier.fillMaxSize(),
++        contentPadding = PaddingValues(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.blockGap, bottom = bottomPadding),
++    ) {
++        if (pcBlock != null) item(key = "pc-block") { Box(Modifier.padding(bottom = Spacing.blockGap)) { pcBlock() } }
++        when {
++            home == null -> if (state.link !is LinkState.Offline) item(key = "connecting") { Block { ConnectingBody(pcName, loading) } }
++            items.isNullOrEmpty() -> item(key = "empty") { Block { EmptyBody() } }
++            else -> {
++                if (home.live.isNotEmpty()) {
++                    item(key = "live-now") { LiveNowBlock(home.live, state.staleAt, actions, Modifier.padding(bottom = Spacing.blockGap)) }
++                }
++                itemsIndexed(home.ledger, key = { _, item -> ledgerKey(item) }) { index, item ->
++                    BlockSlice(first = index == 0, last = index == home.ledger.lastIndex) { LedgerItemContent(item, state.staleAt, actions) }
++                }
++            }
+         }
+     }
+ }
+ 
++@Composable
++private fun LedgerItemContent(item: LedgerItem, staleAt: String?, actions: ListActions) {
++    val gutter = Spacing.blockPadding
++    when (item) {
++        is LedgerItem.Header -> LedgerHeader(item)
++        is LedgerItem.Row -> HistoryRow(item.row, staleAt, actions)
++        is LedgerItem.Footer -> HistoryFooter(item.end, actions::loadMore, actions::retryHistory)
++        LedgerItem.NoMatch -> QuietLine(stringResource(R.string.sessions_search_none), gutter)
++        is LedgerItem.ViewBar -> ViewBarRow(item, actions::openView)
++        is LedgerItem.StatusHeader -> SectionHeader(statusLabel(item.bucket), gutter = gutter)
++        is LedgerItem.ProjectHeader -> ProjectHeaderRow(item, actions)
++        is LedgerItem.ProjectFooter -> ProjectFooterRow(item, actions)
++        LedgerItem.ProjectsLoading -> QuietLine(stringResource(R.string.sessions_projects_loading), gutter)
++        LedgerItem.ProjectsFailed -> ProjectsFailedRow(actions::retryProjects)
++        LedgerItem.ProjectsEmpty -> QuietLine(stringResource(R.string.sessions_projects_empty), gutter)
++        LedgerItem.ProjectsCapped -> QuietLine(stringResource(R.string.sessions_projects_capped, ProjectFrames.SESSION_LIMIT), gutter)
++    }
++}
++
+ /**
+- * Home C head (§5.1): not a TopAppBar; wordmark (or the Chats / Stocks title words) + the PC chip, the profile avatar at the
+- * end, top-aligned. The chip is under the title words on every Home page (design.md §5 PC chip); [pcs] holds its sheet.
++ * Home's head (design.md §5): the current mode's name in `displaySmall`, a filled search button (Chats only) and the profile
++ * avatar. [chipLine]: the v2 PC chip line under the title, on Stocks and on the error pages (Chats has the PC block's name button).
+  */
+ @Composable
+ private fun HomeHead(
+@@ -356,36 +423,39 @@
+     timeText: (Long) -> String,
+     actions: ListActions,
+     pcs: HomePcs,
+-    switch: HomeStocks? = null,
++    stocksMode: Boolean,
++    chipLine: Boolean,
+ ) {
+-    Row(
+-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.s, top = Spacing.m, bottom = Spacing.xs),
+-        verticalAlignment = Alignment.Top,
+-    ) {
+-        Column(modifier = Modifier.weight(1f)) {
+-            // Q92: with Stocks, the title words "Chats  Stocks" take the wordmark's place (the same 36 dp line).
+-            if (switch != null) HomeModeSwitch(switch.mode, switch.onMode, selectedStyle = homeWordmark())
+-            else Text(text = stringResource(R.string.app_name), style = homeWordmark(), maxLines = 1)
+-            HomePcChip(pcs, state.link, address, timeText)
+-        }
+-        state.profileName?.let {
+-            ProfileAvatarButton(
+-                name = it,
+-                enabled = state.link is LinkState.Online,
+-                onClick = actions::openProfiles,
+-                modifier = Modifier.padding(start = Spacing.s),
++    val titleStart = Spacing.blockGutter + Spacing.blockPadding
++    Column(Modifier.fillMaxWidth()) {
++        Row(
++            modifier = Modifier.fillMaxWidth().padding(start = titleStart, end = Spacing.blockGutter, top = Spacing.s),
++            verticalAlignment = Alignment.Top,
++            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
++        ) {
++            Text(
++                text = stringResource(if (stocksMode) R.string.home_mode_stocks else R.string.home_mode_chats),
++                style = MaterialTheme.typography.displaySmall,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.weight(1f).semantics { heading() },
+             )
++            if (!stocksMode) {
++                SquareIconButton(
++                    icon = painterResource(R.drawable.ic_search),
++                    label = stringResource(R.string.sessions_search),
++                    onClick = actions::openSearch,
++                    enabled = state.items != null,
++                )
++            }
++            state.profileName?.let {
++                ProfileAvatarButton(name = it, enabled = state.link is LinkState.Online, onClick = actions::openProfiles)
++            }
+         }
++        if (chipLine) HomePcChip(pcs, state.link, address, timeText, Modifier.padding(start = titleStart, end = Spacing.blockGutter, bottom = Spacing.xs))
+     }
+ }
+ 
+-/** Literata 600 at 28 / 36 (the wordmark token is 22 / 28), kept at the app's text size. */
+-@Composable
+-private fun homeWordmark(): TextStyle {
+-    val base = AristotleTextStyles.wordmark
+-    return base.copy(fontSize = base.fontSize * WORDMARK_SIZE_SCALE, lineHeight = base.lineHeight * WORDMARK_LINE_SCALE)
+-}
+-
+ /**
+  * Q157 banner under the head ([PcRemovedBanner]). Only a PC that took this phone off or whose pairing was unreadable is news
+  * ([PcRemovedRules.shown]); the user's own Unpair clears the notice at once. "Pair again" opens the pair form (the removed PC's
+@@ -407,7 +477,7 @@
+     }
+ }
+ 
+-/** "100.74.61.96 · via Tailscale" and its Wi-Fi twin; the bare address while the link is not online (the status card's line). */
++/** "100.74.61.96 · via Tailscale" and its Wi-Fi twin; the bare address while the link is not online (the detail lines' address). */
+ @Composable
+ private fun pcLineText(link: LinkState, address: String): String = when {
+     link is LinkState.Online && link.endpoint.network == Network.Tailscale -> stringResource(R.string.sessions_via_tailscale, address)
+@@ -499,7 +569,7 @@
+             }
+         }
+         Row(
+-            modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.xxl).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
++            modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.xxl).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+             verticalAlignment = Alignment.CenterVertically,
+             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+         ) {
+@@ -515,7 +585,7 @@
+ 
+ @Composable
+ private fun EmptyBody() {
+-    Column(modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.l)) {
++    Column(modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.l)) {
+         Text(text = stringResource(R.string.sessions_empty_title), style = MaterialTheme.typography.titleSmall)
+         Spacer(Modifier.height(Spacing.xs))
+         Text(
+@@ -526,36 +596,6 @@
+     }
+ }
+ 
+-/** [staleAt]: the list is from that time and the link is not up, so nothing reads as live (design.md §5). */
+-@Composable
+-private fun HomeListView(items: List<SessionListItem>, arranged: List<LedgerItem>?, searching: Boolean, staleAt: String?, actions: ListActions) {
+-    val list = rememberLazyListState()
+-    val home = remember(items, arranged) { homeList(items).let { if (arranged != null) it.copy(ledger = arranged) else it } }
+-    LoadMoreAtTheEnd(list, home.ledger, searching, actions::loadMore)
+-    LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.l)) {
+-        if (home.live.isNotEmpty()) {
+-            item(key = "live-header") { SectionHeader(stringResource(R.string.sessions_section_live_now)) }
+-            item(key = "live-cards") { LiveCards(home.live, staleAt, actions) }
+-        }
+-        items(home.ledger, key = ::ledgerKey) { item ->
+-            when (item) {
+-                is LedgerItem.Header -> LedgerHeader(item)
+-                is LedgerItem.Row -> LedgerRow(item.row, staleAt, actions)
+-                is LedgerItem.Footer -> HistoryFooter(item.end, actions::loadMore, actions::retryHistory)
+-                LedgerItem.NoMatch -> QuietLine(stringResource(R.string.sessions_search_none))
+-                is LedgerItem.ViewBar -> ViewBarRow(item, actions::openView)
+-                is LedgerItem.StatusHeader -> SectionHeader(statusLabel(item.bucket))
+-                is LedgerItem.ProjectHeader -> ProjectHeaderRow(item, actions)
+-                is LedgerItem.ProjectFooter -> ProjectFooterRow(item, actions)
+-                LedgerItem.ProjectsLoading -> QuietLine(stringResource(R.string.sessions_projects_loading))
+-                LedgerItem.ProjectsFailed -> ProjectsFailedRow(actions::retryProjects)
+-                LedgerItem.ProjectsEmpty -> QuietLine(stringResource(R.string.sessions_projects_empty))
+-                LedgerItem.ProjectsCapped -> QuietLine(stringResource(R.string.sessions_projects_capped, ProjectFrames.SESSION_LIMIT))
+-            }
+-        }
+-    }
+-}
+-
+ /** History pages in as the end of the list comes into view (protocol §4: the same `session.list`, a larger limit). */
+ @Composable
+ private fun LoadMoreAtTheEnd(list: LazyListState, ledger: List<LedgerItem>, searching: Boolean, loadMore: () -> Unit) {
+@@ -570,28 +610,16 @@
+     }
+ }
+ 
+-private fun ledgerKey(item: LedgerItem): String = when (item) {
+-    is LedgerItem.Header -> "header-${item.section}"
+-    is LedgerItem.Row -> "row-${item.row.key}"
+-    is LedgerItem.Footer -> "footer"
+-    LedgerItem.NoMatch -> "no-match"
+-    is LedgerItem.ViewBar -> "view-bar"
+-    is LedgerItem.StatusHeader -> "status-${item.bucket}"
+-    is LedgerItem.ProjectHeader -> "project-${item.id}"
+-    is LedgerItem.ProjectFooter -> "project-more-${item.id}"
+-    LedgerItem.ProjectsLoading -> "projects-loading"
+-    LedgerItem.ProjectsFailed -> "projects-failed"
+-    LedgerItem.ProjectsEmpty -> "projects-empty"
+-    LedgerItem.ProjectsCapped -> "projects-capped"
+-}
+-
+-/** `labelMedium` `onSurfaceVariant` section header on the 16 dp gutter; Pinned carries a 16 dp pin (board `.sec`). */
++/**
++ * `labelMedium` `onSurfaceVariant` section header on [gutter] (16 dp on the Stocks lists, the block's 20 dp in History);
++ * Pinned carries a 16 dp pin (board `.sec`).
++ */
+ @Composable
+-internal fun SectionHeader(text: String, pinned: Boolean = false) {
++internal fun SectionHeader(text: String, pinned: Boolean = false, gutter: Dp = Spacing.listGutter) {
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.l, bottom = Spacing.s)
++            .padding(start = gutter, end = gutter, top = Spacing.l, bottom = Spacing.s)
+             .semantics(mergeDescendants = true) { heading() },
+         verticalAlignment = Alignment.CenterVertically,
+         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+@@ -609,295 +637,15 @@
+ }
+ 
+ @Composable
+-private fun LedgerHeader(header: LedgerItem.Header) {
+-    val date = header.date.orEmpty()
+-    when (header.section) {
+-        LedgerSection.Pinned -> SectionHeader(stringResource(R.string.sessions_section_pinned), pinned = true)
+-        LedgerSection.Today -> SectionHeader(stringResource(R.string.sessions_section_today, date))
+-        LedgerSection.Yesterday -> SectionHeader(stringResource(R.string.sessions_section_yesterday, date))
+-        LedgerSection.Earlier -> SectionHeader(stringResource(R.string.sessions_section_earlier))
+-    }
+-}
+-
+-/** §5.1 live cards: 300 dp wide, snapping to the start, 12 dp apart on the 16 dp gutter. */
+-@Composable
+-private fun LiveCards(rows: List<SessionRow>, staleAt: String?, actions: ListActions) {
+-    val cards = rememberLazyListState()
+-    LazyRow(
+-        state = cards,
+-        flingBehavior = rememberSnapFlingBehavior(cards, SnapPosition.Start),
+-        contentPadding = PaddingValues(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.xs, bottom = Spacing.s),
+-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+-    ) {
+-        items(rows, key = { "card-${it.key}" }) { row -> LiveCard(row, staleAt, actions) }
+-    }
+-}
+-
+-/**
+- * One live session (`large`, `surfaceContainerLow`): status + time, the title in two lines, and the message count at
+- * the foot (the relay lists no step number, approval or last step, so those parts of the board's card are absent).
+- * Tap opens; long press opens the row's actions, as on the ledger.
+- */
+-@OptIn(ExperimentalFoundationApi::class)
+-@Composable
+-private fun LiveCard(row: SessionRow, staleAt: String?, actions: ListActions) {
+-    val more = stringResource(R.string.session_actions)
+-    Surface(
+-        shape = MaterialTheme.shapes.large,
+-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+-        modifier = Modifier.width(CARD_WIDTH).heightIn(min = CARD_MIN_HEIGHT),
+-    ) {
+-        Column(
+-            modifier = Modifier
+-                .combinedClickable(onClick = { actions.open(row) }, onLongClick = { actions.showActions(row) }, role = Role.Button)
+-                .semantics { onLongClick(label = more) { actions.showActions(row); true } }
+-                .padding(horizontal = Spacing.l, vertical = CARD_VERTICAL_PADDING),
+-            verticalArrangement = Arrangement.SpaceBetween,
+-        ) {
+-            Column(verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+-                    CardStatus(row, staleAt, Modifier.weight(1f))
+-                    row.time?.let { RowTimeText(it, staleAt, AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)) }
+-                }
+-                Text(
+-                    text = row.title ?: stringResource(R.string.session_untitled),
+-                    style = AristotleTextStyles.chatTitle,
+-                    maxLines = 2,
+-                    overflow = TextOverflow.Ellipsis,
+-                )
+-            }
+-            Text(
+-                text = pluralStringResource(R.plurals.session_messages, row.messageCount, row.messageCount),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                maxLines = 1,
+-                modifier = Modifier.padding(top = CARD_GAP),
+-            )
+-        }
+-    }
+-}
+-
+-/** Running: spinner + "Running" (tertiary); listed while offline: "Was running at HH:MM"; idle: nothing. */
+-@Composable
+-private fun CardStatus(row: SessionRow, staleAt: String?, modifier: Modifier = Modifier) {
+-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+-        if (row.running && staleAt != null) {
+-            Text(
+-                text = stringResource(R.string.session_was_running, staleAt),
+-                style = AristotleTextStyles.liveStatusSmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                maxLines = 1,
+-                overflow = TextOverflow.Ellipsis,
+-            )
+-        } else if (row.running) {
+-            RunningSpinner()
+-            Text(
+-                text = stringResource(R.string.session_running),
+-                style = AristotleTextStyles.liveStatusSmall,
+-                color = MaterialTheme.colorScheme.tertiary,
+-                maxLines = 1,
+-            )
+-        }
+-    }
+-}
+-
+-/** §5.1 ledger row: one line, 52 dp; a 56 dp time column (today/yesterday a clock, earlier a date) + the title. No count (Q75). */
+-@OptIn(ExperimentalFoundationApi::class)
+-@Composable
+-private fun LedgerRow(row: SessionRow, staleAt: String?, actions: ListActions) {
+-    val more = stringResource(R.string.session_actions)
+-    Row(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .combinedClickable(onClick = { actions.open(row) }, onLongClick = { actions.showActions(row) }, role = Role.Button)
+-            .semantics { onLongClick(label = more) { actions.showActions(row); true } }
+-            .heightIn(min = LEDGER_ROW_HEIGHT)
+-            .padding(horizontal = Spacing.listGutter, vertical = LEDGER_VERTICAL_PADDING),
+-        verticalAlignment = Alignment.CenterVertically,
+-    ) {
+-        Box(modifier = Modifier.padding(end = Spacing.xs).widthIn(min = TIME_COLUMN)) {
+-            row.time?.let { RowTimeText(it, staleAt, ledgerTimeStyle()) }
+-        }
+-        Text(
+-            text = row.title ?: stringResource(R.string.session_untitled),
+-            style = MaterialTheme.typography.bodyLarge,
+-            maxLines = 1,
+-            overflow = TextOverflow.Ellipsis,
+-            modifier = Modifier.weight(1f),
+-        )
+-    }
+-}
+-
+-/** bodyMedium at 13 sp (it is 14), tabular, kept at the app's text size. */
+-@Composable
+-private fun ledgerTimeStyle(): TextStyle {
+-    val base = MaterialTheme.typography.bodyMedium
+-    return AristotleTextStyles.tabular(base.copy(fontSize = base.fontSize * LEDGER_TIME_SCALE))
+-}
+-
+-@Composable
+-private fun RowTimeText(time: RowTime, staleAt: String?, style: TextStyle, modifier: Modifier = Modifier) {
+-    Text(
+-        text = when (time) {
+-            RowTime.Now -> staleAt ?: stringResource(R.string.session_now)
+-            is RowTime.At -> time.text
+-        },
+-        style = style,
+-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+-        maxLines = 1,
+-        modifier = modifier,
+-    )
+-}
+-
+-/** Under the history: "Load more" (the scroll also loads), "Loading…", or where the relay's paging stops. */
+-@Composable
+-private fun HistoryFooter(end: HistoryEnd, loadMore: () -> Unit, retry: () -> Unit) {
+-    when (end) {
+-        HistoryEnd.More -> Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s, vertical = Spacing.s)) {
+-            TextButton(onClick = loadMore, shape = ButtonShape) {
+-                Text(stringResource(R.string.sessions_load_more))
+-            }
+-        }
+-        HistoryEnd.Loading -> QuietLine(stringResource(R.string.sessions_loading_more))
+-        HistoryEnd.Capped -> QuietLine(stringResource(R.string.sessions_history_capped))
+-        HistoryEnd.Failed -> Row(
+-            modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.s),
+-            verticalAlignment = Alignment.CenterVertically,
+-        ) {
+-            Text(
+-                text = stringResource(R.string.sessions_history_failed),
+-                style = MaterialTheme.typography.bodyMedium,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                modifier = Modifier.weight(1f).padding(vertical = Spacing.l),
+-            )
+-            TextButton(onClick = retry, shape = ButtonShape) {
+-                Text(stringResource(R.string.sessions_history_retry))
+-            }
+-        }
+-        HistoryEnd.All -> Unit
+-    }
+-}
+-
+-@Composable
+-internal fun QuietLine(text: String) {
++internal fun QuietLine(text: String, gutter: Dp = Spacing.listGutter) {
+     Text(
+         text = text,
+         style = MaterialTheme.typography.bodyMedium,
+         color = MaterialTheme.colorScheme.onSurfaceVariant,
+-        modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.l),
+-    )
+-}
+-
+-/**
+- * §5.1 bottom app bar (`surfaceContainer`, icons `onSurfaceVariant`): search, Scheduled, ⋮ (Terminal when shown,
+- * Settings), and the New chat FAB while online with the list showing. Settings stays reachable on every page.
+- */
+-@Composable
+-private fun HomeBottomBar(
+-    state: SessionsUiState,
+-    newChat: Boolean,
+-    onScheduled: (ScheduledRequest) -> Unit,
+-    onSettings: () -> Unit,
+-    actions: ListActions,
+-    terminalAvailable: Boolean,
+-    onTerminal: () -> Unit,
+-) {
+-    val icons = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+-    // T18: the listed profile's Hermes cron jobs.
+-    val scheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) }
+-    BottomAppBar(
+-        actions = {
+-            IconButton(onClick = actions::openSearch, enabled = state.items != null, colors = icons) {
+-                Icon(painter = painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.sessions_search))
+-            }
+-            IconButton(onClick = scheduled, colors = icons) {
+-                Icon(painter = painterResource(R.drawable.ic_schedule), contentDescription = stringResource(R.string.cron_open))
+-            }
+-            OverflowMenu(
+-                entries = homeMenuEntries(terminalAvailable),
+-                colors = icons,
+-                onEntry = { entry ->
+-                    when (entry) {
+-                        ListMenuEntry.Scheduled -> scheduled()
+-                        ListMenuEntry.Terminal -> onTerminal()
+-                        ListMenuEntry.Settings -> onSettings()
+-                    }
+-                },
+-            )
+-        },
+-        floatingActionButton = if (newChat) {
+-            { NewChatButton(busy = state.creating, onClick = actions::newSession) }
+-        } else {
+-            null
+-        },
+-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
++        modifier = Modifier.padding(horizontal = gutter, vertical = Spacing.l),
+     )
+ }
+ 
+-/** The ⋮ menu (`surfaceContainerHigh`, `medium`, 1 dp `outlineVariant` border; TU1 S6). */
+-@Composable
+-private fun OverflowMenu(entries: List<ListMenuEntry>, colors: IconButtonColors, onEntry: (ListMenuEntry) -> Unit) {
+-    var open by remember { mutableStateOf(false) }
+-    // TY1: "Running" first, its badge from one read when the menu opens (never a poll from Home).
+-    val running = LocalRunningNav.current
+-    LaunchedEffect(open) { if (open) running?.countNow() }
+-    Box {
+-        IconButton(onClick = { open = true }, colors = colors) {
+-            Icon(painter = painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.sessions_more))
+-        }
+-        DropdownMenu(
+-            expanded = open,
+-            onDismissRequest = { open = false },
+-            shape = MaterialTheme.shapes.medium,
+-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+-            border = BorderStroke(Sizes.divider, MaterialTheme.colorScheme.outlineVariant),
+-        ) {
+-            running?.let { nav ->
+-                val count = nav.count
+-                val badge = if (count > 0) pluralStringResource(R.plurals.running_badge, count, count) else null
+-                DropdownMenuItem(
+-                    text = { Text(stringResource(R.string.running_title)) },
+-                    leadingIcon = { Icon(painter = painterResource(R.drawable.ic_bolt), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+-                    trailingIcon = if (badge != null) {
+-                        { Badge(modifier = Modifier.semantics { contentDescription = badge }) { Text(count.toString()) } }
+-                    } else {
+-                        null
+-                    },
+-                    onClick = { open = false; nav.open() },
+-                )
+-            }
+-            entries.forEach { entry ->
+-                val (icon, label) = when (entry) {
+-                    ListMenuEntry.Scheduled -> R.drawable.ic_schedule to R.string.cron_open
+-                    ListMenuEntry.Terminal -> R.drawable.ic_terminal to R.string.terminal_open
+-                    ListMenuEntry.Settings -> R.drawable.ic_settings to R.string.settings_title
+-                }
+-                DropdownMenuItem(
+-                    text = { Text(stringResource(label)) },
+-                    leadingIcon = { Icon(painter = painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+-                    onClick = { open = false; onEntry(entry) },
+-                )
+-            }
+-        }
+-    }
+-}
+-
+-/** §5.1 FAB in the bottom bar: `large` shape, `primaryContainer`, no shadow inside the bar. Shown only while online. */
+-@Composable
+-private fun NewChatButton(busy: Boolean, onClick: () -> Unit) {
+-    val label = stringResource(if (busy) R.string.sessions_new_busy else R.string.sessions_new_chat)
+-    FloatingActionButton(
+-        onClick = { if (!busy) onClick() },
+-        shape = MaterialTheme.shapes.large,
+-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+-        elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
+-        modifier = Modifier.semantics { contentDescription = label },
+-    ) {
+-        if (busy) RunningSpinner() else Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null)
+-    }
+-}
+-
+ @Composable
+ private fun sessionsMessage(message: SessionsMessage): String = when (message) {
+     is SessionsMessage.RenameFailed -> stringResource(R.string.session_rename_failed, message.reason)
+@@ -905,17 +653,6 @@
+     is SessionsMessage.ProfileFellBack -> stringResource(R.string.sessions_profile_fell_back, message.name)
+ }
+ 
+-// Home C tokens (design-notes §5.1 / board `.bighead`, `.lcard`, `.ledger`) not in the theme.
+-private const val WORDMARK_SIZE_SCALE = 28f / 22f
+-private const val WORDMARK_LINE_SCALE = 36f / 28f
+-private const val LEDGER_TIME_SCALE = 13f / 14f
+-private val CARD_WIDTH = 300.dp
+-private val CARD_MIN_HEIGHT = 132.dp
+-private val CARD_VERTICAL_PADDING = 14.dp
+-private val CARD_GAP = 6.dp
+-private val LEDGER_ROW_HEIGHT = 52.dp
+-private val LEDGER_VERTICAL_PADDING = 14.dp
+-private val TIME_COLUMN = 56.dp
+ private val SECTION_ICON = 16.dp
+ private val FOCUS_RING = 2.dp
+ private const val STATIC_PROGRESS = 0.4f
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsViewModel.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsViewModel.kt
+@@ -11,6 +11,7 @@
+ import io.github.justcallmesu.aristotle.data.PcCredentials
+ import io.github.justcallmesu.aristotle.data.HomeLimits
+ import io.github.justcallmesu.aristotle.data.HomeLimitsPoller
++import io.github.justcallmesu.aristotle.data.HomeApproval
+ import io.github.justcallmesu.aristotle.data.PcStatusPoller
+ import io.github.justcallmesu.aristotle.data.PcStatusSource
+ import io.github.justcallmesu.aristotle.data.PcStatusView
+@@ -128,6 +129,8 @@
+     statusSource: PcStatusSource? = null,
+     statusPause: suspend (Long) -> Unit = { delay(it) },
+     limitsSource: (suspend (String?) -> PlanUsage)? = null,
++    /** Which sessions of the profile wait for an approval (Q175); read after each listing. */
++    private val waitingSource: suspend (String?) -> Set<String> = { profile -> HomeApproval.read(link, profile) },
+ ) : ViewModel() {
+     private val work: CoroutineScope = scope ?: viewModelScope
+     private val repository = SessionRepository(link, pcId = pc.pcId)
+@@ -152,6 +155,8 @@
+     }
+ 
+     private var listing: SessionFeedEvent.Sessions? = null
++    private var waiting: Set<String> = emptySet()
++    private var waitingRead: Job? = null
+     private var pinned: Set<String> = pins.of(pc.pcId, state.value.profile)
+     private var loadingMore = false
+     private var feed: Job? = null
+@@ -420,6 +425,8 @@
+     private fun applyProfile(profile: String?) {
+         if (profile == state.value.profile) return
+         listing = null
++        waiting = emptySet()
++        waitingRead?.cancel()
+         loadingMore = false
+         pinned = pins.of(pc.pcId, profile)
+         tree?.cancel()
+@@ -504,6 +511,7 @@
+         // MP4 (MPD5): another PC's state (its session still ending after a switch) reads as connecting here.
+         val link = raw.forPc(pc.pcId)
+         val wasOnline = state.value.link is LinkState.Online
++        if (link !is LinkState.Online) waitingRead?.cancel()
+         state.update {
+             val address = when (link) {
+                 is LinkState.Online -> link.endpoint
+@@ -528,6 +536,7 @@
+                 val at = now()
+                 state.update { it.copy(listedAt = at.format(DateTimeFormatter.ofPattern(TIME, locale())), listProblem = null, refreshing = false) }
+                 rebuild()
++                readWaiting(event.profile)
+             }
+             is SessionFeedEvent.ListFailed -> if (event.profile == state.value.profile) {
+                 loadingMore = false
+@@ -550,7 +559,7 @@
+         }
+         val ui = state.value
+         val at = now()
+-        val items = sessionListItems(ListInput(current.live, current.stored, pinned, ui.query, end), at, locale())
++        val items = sessionListItems(ListInput(current.live, current.stored, pinned, ui.query, end, waiting), at, locale())
+         val tree = (projects.tree as? TreeLoad.Loaded)?.tree
+         val sort = effectiveSort(ui.view, tree)
+         val facts = HistoryFacts(current.stored, current.live, tree, projects.hydrated.values) { drafts?.get(pc.pcId, it)?.isNotBlank() == true }
+@@ -564,6 +573,17 @@
+ 
+     private fun reason(e: RpcException): String = e.error?.let { error -> error.reason ?: error.message.ifBlank { null } } ?: e.message.orEmpty()
+ 
++    /** Q175: `session.active_list` after each listing; the rows are built again only when the waiting set changed. */
++    private fun readWaiting(profile: String?) {
++        waitingRead?.cancel()
++        waitingRead = work.launch {
++            val ids = waitingSource(profile)
++            if (profile != state.value.profile || ids == waiting) return@launch
++            waiting = ids
++            rebuild()
++        }
++    }
++
+     private companion object {
+         const val TIME = "HH:mm"
+         const val TREE_CHANGED_WAIT_MS = 2_000L
+--- a/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/pcs/PcChipTest.kt
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/pcs/PcChipTest.kt
+@@ -129,19 +129,20 @@
+         assertEquals(PcState.Connected, PcChipRules.state(LinkState.HermesDown("pc1", "", PcUi.lan("10.0.0.2"))))
+     }
+ 
+-    // ---- the chip is on every Home page -----------------------------------------------------------------------------
++    // ---- the chip: Stocks and the error pages (Chats has the PC block's name button, design.md §5 v3) ------------------
+ 
+     @Test
+-    fun theChipIsInTheHeadWhichEveryHomePageDrawsAndNoPcLineIsLeft() {
++    fun theChipIsUnderTheTitleOnStocksAndTheErrorPagesOnlyAndNoPcLineIsLeft() {
+         val content = home.substringAfter("fun SessionsContentView(")
+-        val head = content.indexOf("HomeHead(state, address, timeText, actions, pcs, switch = stocks)")
++        val headCall = "HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)"
++        val head = content.indexOf(headCall)
+         val stocksBranch = content.indexOf("if (stocksShown) {")
+         val search = content.indexOf("if (state.searching) {")
+         assertTrue("the head is drawn before the Stocks / list branches, so Chats, Stocks, offline and error pages all have it", head in (search + 1) until stocksBranch)
+-        assertTrue(home.contains("HomePcChip(pcs, state.link, address, timeText)"))
++        assertTrue(home.contains("HomePcChip(pcs, state.link, address, timeText, Modifier.padding("))
++        assertTrue("the chip line is drawn only when asked for", home.contains("if (chipLine) HomePcChip("))
+         assertEquals("one chip composable serves the head", 1, Regex("HomePcChip\\(").findAll(home).count())
+-        assertFalse("the old PC line is gone", home.contains("PcLine("))
+-        assertFalse(home.contains("showPcLine"))
++        assertFalse("the old PC line is gone", home.contains("PcLine(") || home.contains("showPcLine"))
+         // Hidden only while searching: the search head replaces HomeHead.
+         assertTrue(content.substring(search, head).contains("SearchHead(state.query, actions)"))
+     }
+@@ -199,8 +200,8 @@
+     /** Chip chrome next to the name: 10 + 18 + 6 | name | 6 + 18 + 6 (start padding, icon, gap; gap, caret, end padding). */
+     private val chromeDp = 10f + 18f + 6f + 6f + 18f + 6f
+ 
+-    /** Head column: the screen minus the 16 / 8 dp head padding minus the profile button (8 gap, 12 + name + 8 + 40 mark + 4). */
+-    private fun columnDp(screenDp: Float, profileNameDp: Float) = screenDp - 16f - 8f - (8f + 12f + profileNameDp + 8f + 40f + 4f)
++    /** Chip line under the title (v3): the screen minus the title's start (8 gutter + 20 padding) and the 8 dp end gutter. */
++    private fun columnDp(screenDp: Float) = screenDp - 28f - 8f
+ 
+     @Test
+     fun atLargeTextAndAPhoneFontScaleTheLineHeightStaysInsideTheChip() {
+@@ -214,24 +215,22 @@
+     }
+ 
+     @Test
+-    fun at393DpAndLargeTextTheChipFitsBesideTheProfileButtonAndTheNameEllipsizesOnlyWhenTheChipAloneIsTooWide() {
++    fun at393DpAndLargeTextTheChipFitsUnderTheTitleAndTheNameEllipsizesOnlyWhenTheChipAloneIsTooWide() {
+         val rows = StringBuilder()
+         for (appScale in listOf(1f, 1.15f)) {
+             val style = aristotleTypography(appScale).labelLarge
+             for (fontScale in listOf(1f, 1.3f)) {
+                 val density = Density(2.75f, fontScale)
+-                val profile = widthDp("default", style, density).coerceAtMost(120f)
+-                val column = columnDp(393f, profile)
+-                val worstColumn = columnDp(393f, 120f)
++                val column = columnDp(393f)
+                 for (name in listOf("little-boy", "cachyos-asus-1")) {
+                     val chip = chromeDp + widthDp(name, style, density)
+                     rows.append("app $appScale × font $fontScale ($name): chip $chip dp in $column dp\n")
+-                    assertTrue("$name must not need an ellipsis beside a typical profile name at app $appScale × font $fontScale: $chip > $column", chip <= column)
++                    assertTrue("$name must not need an ellipsis at app $appScale × font $fontScale: $chip > $column", chip <= column)
+                 }
+-                // The worst case (a 120 dp profile name, a 32-character PC name): the name gets what is left, the caret stays.
+-                val room = worstColumn - chromeDp
+-                rows.append("worst: name room $room dp in $worstColumn dp\n")
+-                assertTrue("app $appScale × font $fontScale: only $room dp of name beside the longest profile name", room >= 64f)
++                // The worst case (a 32-character PC name): the name gets what is left, the caret stays.
++                val room = column - chromeDp
++                rows.append("worst: name room $room dp in $column dp\n")
++                assertTrue("app $appScale × font $fontScale: only $room dp of name", room >= 64f)
+             }
+         }
+         println(rows)
+@@ -241,12 +240,12 @@
+     fun theHeadStaysSmallEnoughOnA490DpTallLandscapePhoneAtLargeText() {
+         val density = Density(2.75f, 1.3f)
+         val type = aristotleTypography(1.15f)
+-        val titleLine = with(density) { (type.titleLarge.lineHeight * 36f / 28f).toDp().value }
+-        // Material's minimum interactive size makes the 32 dp chip a 48 dp layout row (§4, Q67): head = 12 + title + 48 + 4.
++        val titleLine = with(density) { type.displaySmall.lineHeight.toDp().value }
++        // Material's minimum interactive size makes the 32 dp chip a 48 dp layout row (§4, Q67): head = 8 + title + 48 + 4 (Stocks and error pages).
+         val chipRow = maxOf(48f, with(density) { type.labelLarge.lineHeight.toDp().value })
+-        val head = 12f + titleLine + chipRow + 4f
+-        // The head, the bottom bar (80 dp) and one notice (48 dp) leave this much for the list in a 490 dp tall window.
+-        val list = 490f - head - 80f - 48f
+-        assertTrue("head $head dp leaves $list dp for the list", head <= 130f && list >= 200f)
++        val head = 8f + titleLine + chipRow + 4f
++        // The head, the floating bar's clearance (84 dp) and one notice (48 dp) leave this much for the list in a 490 dp tall window.
++        val list = 490f - head - 84f - 48f
++        assertTrue("head $head dp leaves $list dp for the list", head <= 140f && list >= 200f)
+     }
+ }
+--- a/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/pcs/PcSettingsUiTest.kt
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/pcs/PcSettingsUiTest.kt
+@@ -234,11 +234,11 @@
+     fun theBannerSitsUnderTheHeadOnChatsAndStocksAndClearsItselfWhenItIsNotNews() {
+         val home = PcUi.source("ui/sessions/SessionsScreen.kt")
+         val content = home.substringAfter("fun SessionsContentView(")
+-        val head = content.indexOf("HomeHead(state, address, timeText, actions, pcs, switch = stocks)")
++        val head = content.indexOf("HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)")
+         val banner = content.indexOf("RemovedBanner(pcs)")
+         val stocks = content.indexOf("if (stocksShown) {")
+-        val card = content.indexOf("PcStatusCard(")
+-        assertTrue("under the head, before the Stocks body and the status card", head < banner && banner < stocks && stocks < card)
++        val list = content.indexOf("ListBody(state")
++        assertTrue("under the head, before the Stocks body and the list with the PC block", head >= 0 && head < banner && banner < stocks && stocks < list)
+         assertTrue(home.contains("LaunchedEffect(removed) { if (removed != null && news == null) pcs.actions.dismissRemoved() }"))
+     }
+ 
+--- a/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/ProjectsViewModelTest.kt
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/ProjectsViewModelTest.kt
+@@ -103,6 +103,7 @@
+ 
+     private fun viewModel(link: FakeLink) = SessionsViewModel(
+         pc, link, selection = selection, pins = SessionPins(store), views = views, locale = { Locale.ENGLISH }, now = { now }, scope = scope,
++        waitingSource = { emptySet() },
+     )
+ 
+     private fun waitFor(what: String, condition: () -> Boolean) = runBlocking {
+--- a/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsViewModelTest.kt
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsViewModelTest.kt
+@@ -84,6 +84,7 @@
+             "profiles.list" -> json("""{"profiles":[{"name":"default","last_session":null},{"name":"pm","last_session":null},{"name":"off"}]}""")
+             "session.list" -> if (call.text("scope") == "live") rows("$profile-live-", 1, running = true) else rows("$profile-h", call.int("limit")!!)
+             "session.create" -> json("""{"session_id":"new-1"}""")
++            "session.active_list" -> json("""{"sessions":[]}""")
+             "session.mutate" -> json("""{"session_id":"x","operation":"rename","revision":1}""")
+             else -> throw AssertionError("unexpected ${call.method}")
+         }
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/data/HomeApproval.kt
+@@ -0,0 +1,35 @@
++package io.github.justcallmesu.aristotle.data
++
++import kotlinx.coroutines.withTimeoutOrNull
++
++/**
++ * Which listed sessions wait for an approval (design.md §5 Home, Q175). `session.list` carries no approval state, so Home
++ * asks `session.active_list` for the same profile each time it lists, and matches rows by id ([SessionSummary.ids] against
++ * [ActiveSession.ids]).
++ */
++object HomeApproval {
++    /** Every id of the sessions whose status is `waiting`; a failed read (null) names none. */
++    fun waitingIds(active: List<ActiveSession>?): Set<String> =
++        active.orEmpty().filter { RunningStatus.of(it.status) == RunningStatus.Waiting }.flatMapTo(HashSet()) { it.ids }
++
++    fun isWaiting(session: SessionSummary, waiting: Set<String>): Boolean = session.ids.any { it in waiting }
++
++    /**
++     * One `session.active_list` of [profile] (null = launch profile). Any failure, a closed link and a slow answer included,
++     * reads as nobody waiting: the list stays, no error is shown, and the next list load asks again. Cancellation passes.
++     */
++    suspend fun read(link: RelayLink, profile: String?): Set<String> {
++        val active = withTimeoutOrNull(READ_TIMEOUT_MS) {
++            try {
++                HermesJson.decodeFromJsonElement(ActiveListResult.serializer(), link.call(RunningWork.ACTIVE_LIST, RunningFrames.activeList(profile))).sessions
++            } catch (_: RpcException) {
++                null
++            } catch (_: IllegalArgumentException) {
++                null
++            }
++        }
++        return waitingIds(active)
++    }
++
++    const val READ_TIMEOUT_MS = 5_000L
++}
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HomeStatus.kt
+@@ -0,0 +1,21 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import io.github.justcallmesu.aristotle.data.LinkState
++
++/** The first part of a Live now row's status line (design.md §5 Home, Q175). The message count follows it in every case. */
++enum class LiveLead { Approval, Running, WasRunning, None }
++
++/**
++ * Approval beats running, running beats the plain count. [stale]: the list is from before the link dropped, so nothing reads
++ * as live: a running row says it *was* running and an approval read earlier is not shown.
++ */
++fun liveLead(row: SessionRow, stale: Boolean): LiveLead = when {
++    stale -> if (row.running) LiveLead.WasRunning else LiveLead.None
++    row.waiting -> LiveLead.Approval
++    row.running -> LiveLead.Running
++    else -> LiveLead.None
++}
++
++/** New chat (design.md §5, P7): drawn whenever the PC block is, but enabled only on a live link with the list showing and no create under way. */
++fun newChatEnabled(link: LinkState, listShown: Boolean, creating: Boolean): Boolean =
++    link is LinkState.Online && listShown && !creating
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HomeBlocks.kt
+@@ -0,0 +1,256 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import androidx.compose.foundation.ExperimentalFoundationApi
++import androidx.compose.foundation.combinedClickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ExperimentalLayoutApi
++import androidx.compose.foundation.layout.FlowRow
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.heightIn
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.widthIn
++import androidx.compose.foundation.shape.ZeroCornerSize
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.pluralStringResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.heading
++import androidx.compose.ui.semantics.onLongClick
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.ui.components.Block
++import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
++import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
++import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
++import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
++import io.github.justcallmesu.aristotle.ui.theme.BlockShape
++import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
++import io.github.justcallmesu.aristotle.ui.theme.Sizes
++import io.github.justcallmesu.aristotle.ui.theme.Spacing
++
++/**
++ * Live now (design.md §5 Home, block 2): a `labelMedium` header with "See all" (opens the Running page), then one row per live
++ * chat: status line, title, time. No cards and no horizontal scroll.
++ */
++@Composable
++internal fun LiveNowBlock(rows: List<SessionRow>, staleAt: String?, actions: ListActions, modifier: Modifier = Modifier) {
++    val running = LocalRunningNav.current
++    val seeAll = stringResource(R.string.running_see_all_label)
++    Block(modifier.fillMaxWidth()) {
++        Column(Modifier.padding(vertical = Spacing.s)) {
++            Row(Modifier.fillMaxWidth().padding(start = Spacing.blockPadding, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
++                Text(
++                    text = stringResource(R.string.sessions_section_live_now),
++                    style = MaterialTheme.typography.labelMedium,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    modifier = Modifier.weight(1f).semantics { heading() },
++                )
++                running?.let { nav ->
++                    TextButton(onClick = nav.open, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = seeAll }) {
++                        Text(stringResource(R.string.running_see_all))
++                    }
++                }
++            }
++            rows.forEach { row -> LiveRow(row, staleAt, actions) }
++        }
++    }
++}
++
++@OptIn(ExperimentalFoundationApi::class)
++@Composable
++private fun LiveRow(row: SessionRow, staleAt: String?, actions: ListActions) {
++    val more = stringResource(R.string.session_actions)
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .combinedClickable(onClick = { actions.open(row) }, onLongClick = { actions.showActions(row) }, role = Role.Button)
++            .semantics { onLongClick(label = more) { actions.showActions(row); true } }
++            .heightIn(min = Sizes.listRowHeight)
++            .padding(horizontal = Spacing.blockPadding, vertical = Spacing.s),
++        verticalArrangement = Arrangement.Center,
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
++            Box(Modifier.weight(1f)) { LiveStatusLine(row, staleAt) }
++            row.time?.let { RowTimeText(it, staleAt, AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)) }
++        }
++        Text(
++            text = row.title ?: stringResource(R.string.session_untitled),
++            style = MaterialTheme.typography.bodyLarge,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++        )
++    }
++}
++
++/**
++ * "Needs your approval" (`error`, hand icon) beats "Running" (`tertiary`, spinner), which beats the plain message count
++ * ([liveLead]). Offline nothing reads as live: a running row says "Was running at HH:MM".
++ */
++@OptIn(ExperimentalLayoutApi::class)
++@Composable
++private fun LiveStatusLine(row: SessionRow, staleAt: String?) {
++    val colors = MaterialTheme.colorScheme
++    val lead = liveLead(row, stale = staleAt != null)
++    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
++        when (lead) {
++            LiveLead.Approval -> {
++                Icon(painterResource(R.drawable.ic_pan_tool), contentDescription = null, tint = colors.error, modifier = Modifier.size(Sizes.lineIcon))
++                Text(stringResource(R.string.chat_needs_approval), style = AristotleTextStyles.liveStatusSmall, color = colors.error)
++            }
++            LiveLead.Running -> {
++                RunningSpinner()
++                Text(stringResource(R.string.session_running), style = AristotleTextStyles.liveStatusSmall, color = colors.tertiary)
++            }
++            LiveLead.WasRunning -> Text(stringResource(R.string.session_was_running, staleAt.orEmpty()), style = AristotleTextStyles.liveStatusSmall, color = colors.onSurfaceVariant)
++            LiveLead.None -> Unit
++        }
++        if (lead != LiveLead.None) Text("·", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
++        Text(
++            text = pluralStringResource(R.plurals.session_messages, row.messageCount, row.messageCount),
++            style = MaterialTheme.typography.bodySmall,
++            color = colors.onSurfaceVariant,
++        )
++    }
++}
++
++/**
++ * One piece of the History block: the ledger is one block drawn in slices, so the list can stay lazy. The first slice has the
++ * block's top corners, the last its bottom corners; everything between is square and flush.
++ */
++@Composable
++internal fun BlockSlice(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
++    val shape = BlockShape.copy(
++        topStart = if (first) BlockShape.topStart else ZeroCornerSize,
++        topEnd = if (first) BlockShape.topEnd else ZeroCornerSize,
++        bottomStart = if (last) BlockShape.bottomStart else ZeroCornerSize,
++        bottomEnd = if (last) BlockShape.bottomEnd else ZeroCornerSize,
++    )
++    Surface(shape = shape, color = AristotleSurfaces.block, modifier = Modifier.fillMaxWidth()) {
++        Column(Modifier.padding(top = if (first) Spacing.s else 0.dp, bottom = if (last) Spacing.s else 0.dp)) { content() }
++    }
++}
++
++/** A History row: a 52 dp time column (today and yesterday a clock, earlier a date) and the title, min 56 dp. */
++@OptIn(ExperimentalFoundationApi::class)
++@Composable
++internal fun HistoryRow(row: SessionRow, staleAt: String?, actions: ListActions) {
++    val more = stringResource(R.string.session_actions)
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .combinedClickable(onClick = { actions.open(row) }, onLongClick = { actions.showActions(row) }, role = Role.Button)
++            .semantics { onLongClick(label = more) { actions.showActions(row); true } }
++            .heightIn(min = Sizes.listRowHeight)
++            .padding(horizontal = Spacing.blockPadding, vertical = Spacing.s),
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
++    ) {
++        Box(Modifier.widthIn(min = TIME_COLUMN)) {
++            row.time?.let { RowTimeText(it, staleAt, ledgerTimeStyle()) }
++        }
++        Text(
++            text = row.title ?: stringResource(R.string.session_untitled),
++            style = MaterialTheme.typography.bodyLarge,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier.weight(1f),
++        )
++    }
++}
++
++/** bodyMedium at 13 sp (it is 14), tabular, kept at the app's text size. */
++@Composable
++private fun ledgerTimeStyle(): TextStyle {
++    val base = MaterialTheme.typography.bodyMedium
++    return AristotleTextStyles.tabular(base.copy(fontSize = base.fontSize * LEDGER_TIME_SCALE))
++}
++
++@Composable
++private fun RowTimeText(time: RowTime, staleAt: String?, style: TextStyle, modifier: Modifier = Modifier) {
++    Text(
++        text = when (time) {
++            RowTime.Now -> staleAt ?: stringResource(R.string.session_now)
++            is RowTime.At -> time.text
++        },
++        style = style,
++        color = MaterialTheme.colorScheme.onSurfaceVariant,
++        maxLines = 1,
++        modifier = modifier,
++    )
++}
++
++@Composable
++internal fun LedgerHeader(header: LedgerItem.Header) {
++    val date = header.date.orEmpty()
++    val gutter = Spacing.blockPadding
++    when (header.section) {
++        LedgerSection.Pinned -> SectionHeader(stringResource(R.string.sessions_section_pinned), pinned = true, gutter = gutter)
++        LedgerSection.Today -> SectionHeader(stringResource(R.string.sessions_section_today, date), gutter = gutter)
++        LedgerSection.Yesterday -> SectionHeader(stringResource(R.string.sessions_section_yesterday, date), gutter = gutter)
++        LedgerSection.Earlier -> SectionHeader(stringResource(R.string.sessions_section_earlier), gutter = gutter)
++    }
++}
++
++/** Under the history: "Load more" (the scroll also loads), "Loading…", or where the relay's paging stops. */
++@Composable
++internal fun HistoryFooter(end: HistoryEnd, loadMore: () -> Unit, retry: () -> Unit) {
++    val gutter = Spacing.blockPadding
++    when (end) {
++        HistoryEnd.More -> Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s)) {
++            TextButton(onClick = loadMore, shape = ButtonShape) {
++                Text(stringResource(R.string.sessions_load_more))
++            }
++        }
++        HistoryEnd.Loading -> QuietLine(stringResource(R.string.sessions_loading_more), gutter)
++        HistoryEnd.Capped -> QuietLine(stringResource(R.string.sessions_history_capped), gutter)
++        HistoryEnd.Failed -> Row(
++            modifier = Modifier.fillMaxWidth().padding(start = gutter, end = Spacing.s),
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            Text(
++                text = stringResource(R.string.sessions_history_failed),
++                style = MaterialTheme.typography.bodyMedium,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++                modifier = Modifier.weight(1f).padding(vertical = Spacing.l),
++            )
++            TextButton(onClick = retry, shape = ButtonShape) {
++                Text(stringResource(R.string.sessions_history_retry))
++            }
++        }
++        HistoryEnd.All -> Unit
++    }
++}
++
++internal fun ledgerKey(item: LedgerItem): String = when (item) {
++    is LedgerItem.Header -> "header-${item.section}"
++    is LedgerItem.Row -> "row-${item.row.key}"
++    is LedgerItem.Footer -> "footer"
++    LedgerItem.NoMatch -> "no-match"
++    is LedgerItem.ViewBar -> "view-bar"
++    is LedgerItem.StatusHeader -> "status-${item.bucket}"
++    is LedgerItem.ProjectHeader -> "project-${item.id}"
++    is LedgerItem.ProjectFooter -> "project-more-${item.id}"
++    LedgerItem.ProjectsLoading -> "projects-loading"
++    LedgerItem.ProjectsFailed -> "projects-failed"
++    LedgerItem.ProjectsEmpty -> "projects-empty"
++    LedgerItem.ProjectsCapped -> "projects-capped"
++}
++
++private const val LEDGER_TIME_SCALE = 13f / 14f
++private val TIME_COLUMN = 52.dp
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HomeBar.kt
+@@ -0,0 +1,112 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.layout.Box
++import androidx.compose.material3.Badge
++import androidx.compose.material3.DropdownMenu
++import androidx.compose.material3.DropdownMenuItem
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.pluralStringResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.data.HomeMode
++import io.github.justcallmesu.aristotle.ui.components.BarAction
++import io.github.justcallmesu.aristotle.ui.components.BarMode
++import io.github.justcallmesu.aristotle.ui.components.FloatingBar
++import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
++import io.github.justcallmesu.aristotle.ui.theme.Sizes
++
++/**
++ * Home's floating bar (design.md §5): Chats and Stocks are the modes (a tap switches the mode as the title words did; the mode
++ * is remembered per PC by [onMode]'s owner), Scheduled opens Cron, More opens the menu. the bar has no modes when Home has no Stocks.
++ */
++@Composable
++internal fun HomeFloatingBar(
++    mode: HomeMode,
++    withModes: Boolean,
++    onMode: (HomeMode) -> Unit,
++    onScheduled: () -> Unit,
++    menuEntries: List<ListMenuEntry>,
++    onEntry: (ListMenuEntry) -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    var menuOpen by remember { mutableStateOf(false) }
++    // TY1: "Running" first in the menu, its badge from one read when it opens (never a poll from Home).
++    val running = LocalRunningNav.current
++    LaunchedEffect(menuOpen) { if (menuOpen) running?.countNow() }
++    val barModes = if (withModes) {
++        listOf(
++            BarMode(HomeMode.Chats, stringResource(R.string.home_mode_chats), painterResource(R.drawable.ic_chat), painterResource(R.drawable.ic_chat_filled)),
++            BarMode(HomeMode.Stocks, stringResource(R.string.home_mode_stocks), painterResource(R.drawable.ic_candlestick_chart), painterResource(R.drawable.ic_candlestick_chart)),
++        )
++    } else {
++        emptyList()
++    }
++    Box(modifier) {
++        FloatingBar(
++            modes = barModes,
++            selectedMode = mode,
++            onSelectMode = { if (it != mode) onMode(it) },
++            actions = listOf(
++                BarAction(stringResource(R.string.cron_open), painterResource(R.drawable.ic_schedule), onScheduled),
++                BarAction(stringResource(R.string.sessions_more), painterResource(R.drawable.ic_more_vert)) { menuOpen = true },
++            ),
++        )
++        Box(Modifier.align(Alignment.TopEnd)) {
++            HomeMoreMenu(menuOpen, { menuOpen = false }, menuEntries, onEntry)
++        }
++    }
++}
++
++/** The More menu (`surfaceContainerHigh`, `medium`, 1 dp `outlineVariant` border; TU1 S6): Running with its badge, Terminal when shown, Settings. */
++@Composable
++private fun HomeMoreMenu(open: Boolean, onDismiss: () -> Unit, entries: List<ListMenuEntry>, onEntry: (ListMenuEntry) -> Unit) {
++    val running = LocalRunningNav.current
++    DropdownMenu(
++        expanded = open,
++        onDismissRequest = onDismiss,
++        shape = MaterialTheme.shapes.medium,
++        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
++        border = BorderStroke(Sizes.divider, MaterialTheme.colorScheme.outlineVariant),
++    ) {
++        running?.let { nav ->
++            val count = nav.count
++            val badge = if (count > 0) pluralStringResource(R.plurals.running_badge, count, count) else null
++            DropdownMenuItem(
++                text = { Text(stringResource(R.string.running_title)) },
++                leadingIcon = { Icon(painter = painterResource(R.drawable.ic_bolt), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
++                trailingIcon = if (badge != null) {
++                    { Badge(modifier = Modifier.semantics { contentDescription = badge }) { Text(count.toString()) } }
++                } else {
++                    null
++                },
++                onClick = { onDismiss(); nav.open() },
++            )
++        }
++        entries.forEach { entry ->
++            val (icon, label) = when (entry) {
++                ListMenuEntry.Scheduled -> R.drawable.ic_schedule to R.string.cron_open
++                ListMenuEntry.Terminal -> R.drawable.ic_terminal to R.string.terminal_open
++                ListMenuEntry.Settings -> R.drawable.ic_settings to R.string.settings_title
++            }
++            DropdownMenuItem(
++                text = { Text(stringResource(label)) },
++                leadingIcon = { Icon(painter = painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
++                onClick = { onDismiss(); onEntry(entry) },
++            )
++        }
++    }
++}
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/PcBlock.kt
+@@ -0,0 +1,95 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.animateContentSize
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.rotate
++import androidx.compose.ui.platform.LocalLocale
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.data.PcStatus
++import io.github.justcallmesu.aristotle.data.chat.PlanUsage
++import io.github.justcallmesu.aristotle.ui.components.Block
++import io.github.justcallmesu.aristotle.ui.components.LargePrimaryButton
++import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
++import io.github.justcallmesu.aristotle.ui.pcs.PcControl
++import io.github.justcallmesu.aristotle.ui.pcs.PcNameButton
++import io.github.justcallmesu.aristotle.ui.theme.Spacing
++
++/** The PC block's two optional readings: [status] (battery, CPU, RAM, details) and the Claude [limits]; each is simply absent without data. */
++class PcBlockReadings(
++    val status: PcStatus?,
++    /** The PC line for the detail lines (`100.74.61.96 · via Tailscale`); empty while the link is not online. */
++    val address: String,
++    /** Set when the values are old (the link is down): they are muted and the block says "As of HH:MM". */
++    val asOf: String?,
++    val limits: PlanUsage?,
++)
++
++/** New chat's state (P7): always drawn, [enabled] only on a live link; [busy] while `session.create` runs. */
++class NewChat(val enabled: Boolean, val busy: Boolean, val onClick: () -> Unit)
++
++/**
++ * The PC block (design.md §5 Home, first block, Chats mode): the PC name button and its status line, the meters, the Claude
++ * limits text row and New chat. The ghost chevron opens the detail lines inside the block.
++ */
++@Composable
++fun PcBlock(
++    control: PcControl,
++    readings: PcBlockReadings,
++    expanded: Boolean,
++    onToggle: () -> Unit,
++    limitsExpanded: Boolean,
++    onLimitsToggle: () -> Unit,
++    newChat: NewChat,
++    modifier: Modifier = Modifier,
++) {
++    val locale = LocalLocale.current.platformLocale
++    val status = readings.status
++    Block(modifier.fillMaxWidth()) {
++        Column(Modifier.padding(Spacing.blockPadding).animateContentSize()) {
++            Row(verticalAlignment = Alignment.Top) {
++                PcNameButton(control, Modifier.weight(1f))
++                if (status != null) {
++                    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "pc-chevron")
++                    SquareIconButton(
++                        icon = painterResource(R.drawable.ic_expand_more),
++                        label = stringResource(if (expanded) R.string.pc_collapse else R.string.pc_expand),
++                        onClick = onToggle,
++                        filled = false,
++                        modifier = Modifier.rotate(turn),
++                    )
++                }
++            }
++            if (status != null) {
++                Spacer(Modifier.height(Spacing.l))
++                PcMeters(status, locale, readings.asOf)
++                AnimatedVisibility(visible = expanded) {
++                    PcDetailLines(status, readings.address, locale, stale = readings.asOf != null, modifier = Modifier.padding(top = Spacing.m))
++                }
++            }
++            readings.limits?.let {
++                Spacer(Modifier.height(Spacing.s))
++                PlanLimitsRow(plan = it, expanded = limitsExpanded, onToggle = onLimitsToggle)
++            }
++            Spacer(Modifier.height(Spacing.l))
++            LargePrimaryButton(
++                text = stringResource(if (newChat.busy) R.string.sessions_new_busy else R.string.sessions_new_chat),
++                icon = painterResource(R.drawable.ic_edit),
++                onClick = newChat.onClick,
++                enabled = newChat.enabled,
++            )
++        }
++    }
++}
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/PcMeters.kt
+@@ -0,0 +1,233 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.material3.Icon
++import androidx.compose.material3.LinearProgressIndicator
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.text.AnnotatedString
++import androidx.compose.ui.text.buildAnnotatedString
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.text.withStyle
++import androidx.compose.ui.unit.dp
++import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.data.PcMemory
++import io.github.justcallmesu.aristotle.data.PcStatus
++import io.github.justcallmesu.aristotle.data.PcStatusFormat
++import io.github.justcallmesu.aristotle.data.Uptime
++import io.github.justcallmesu.aristotle.ui.components.LinkPathRules
++import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
++import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
++import io.github.justcallmesu.aristotle.ui.theme.AtkinsonMonoFamily
++import io.github.justcallmesu.aristotle.ui.theme.Sizes
++import io.github.justcallmesu.aristotle.ui.theme.Spacing
++import java.util.Locale
++
++/**
++ * The PC block's meters (design.md §5 Home): battery, CPU and RAM as label + value (`meterValue`) over a 4 dp bar whose track
++ * is `onBlock`. [asOf] is set when the values are old: they are muted and a line says "As of HH:MM". One sentence for TalkBack.
++ * Above an effective text scale of 1.15 the meters stack, one per line, instead of sharing one row. A null reading hides its meter.
++ */
++@Composable
++internal fun PcMeters(status: PcStatus, locale: Locale, asOf: String?, modifier: Modifier = Modifier) {
++    val sentence = meterSentence(status, locale, asOf)
++    val stale = asOf != null
++    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = sentence }, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
++        if (asOf != null) AsOfLine(asOf)
++        if (status.hermesRunning == false && !stale) HermesDownLine()
++        MeterRow(status, locale, stale)
++    }
++}
++
++@Composable
++private fun MeterRow(status: PcStatus, locale: Locale, stale: Boolean) {
++    val colors = MaterialTheme.colorScheme
++    val battery = PcStatusFormat.batteryFraction(status.battery)
++    val cpu = PcStatusFormat.cpuFraction(status.cpuPercent)
++    val ram = PcStatusFormat.ramFraction(status.memory)
++    if (battery == null && cpu == null && ram == null) {
++        // Nothing to meter: the uptime as text keeps the row from being empty.
++        status.uptimeSeconds?.let {
++            Text(
++                uptimeText(PcStatusFormat.uptime(it)),
++                style = AristotleTextStyles.meterValue,
++                color = if (stale) colors.onSurfaceVariant else colors.onSurface,
++            )
++        }
++        return
++    }
++    val appScale = MaterialTheme.typography.labelMedium.fontSize.value / LinkPathRules.BASE_LABEL_SP
++    val stacked = LinkPathRules.stacked(LinkPathRules.effectiveScale(LocalDensity.current.fontScale, appScale))
++    val meters = buildList<MeterSlot> {
++        if (battery != null && status.battery != null) {
++            add(MeterSlot(1f) { Meter(stringResource(R.string.pc_battery_label), AnnotatedString(stringResource(R.string.pc_battery_value, status.battery.percent)), battery, stale, status.battery.charging, it) })
++        }
++        if (cpu != null && status.cpuPercent != null) {
++            add(MeterSlot(1f) { Meter(stringResource(R.string.pc_cpu_label), AnnotatedString(stringResource(R.string.pc_cpu_meter_value, PcStatusFormat.percent(status.cpuPercent))), cpu, stale || status.cpuStale, false, it) })
++        }
++        if (ram != null && status.memory != null) {
++            add(MeterSlot(RAM_METER_WEIGHT) { Meter(stringResource(R.string.pc_ram_label), ramValue(status.memory, locale), ram, stale, false, it) })
++        }
++    }
++    if (stacked) {
++        Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) { meters.forEach { it.content(Modifier.fillMaxWidth()) } }
++    } else {
++        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) { meters.forEach { it.content(Modifier.weight(it.weight)) } }
++    }
++}
++
++private class MeterSlot(val weight: Float, val content: @Composable (Modifier) -> Unit)
++
++/** The RAM value ("7.0 / 11.5 GB") is the longest, so its meter gets more of the shared row. */
++internal const val RAM_METER_WEIGHT = 1.55f
++
++@Composable
++private fun ramValue(memory: PcMemory, locale: Locale): AnnotatedString {
++    val gb = stringResource(R.string.pc_ram_gb, PcStatusFormat.memoryGb(memory.usedBytes, locale), PcStatusFormat.memoryGb(memory.totalBytes, locale))
++    val unit = MaterialTheme.typography.bodySmall.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
++    return buildAnnotatedString {
++        append(gb)
++        withStyle(unit) { append(" GB") }
++    }
++}
++
++@Composable
++private fun AsOfLine(asOf: String) {
++    val colors = MaterialTheme.colorScheme
++    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
++        Icon(painterResource(R.drawable.ic_history), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(Sizes.lineIcon))
++        Text(
++            stringResource(R.string.pc_as_of_title, asOf),
++            style = AristotleTextStyles.tabular(MaterialTheme.typography.labelMedium),
++            color = colors.onSurfaceVariant,
++        )
++    }
++}
++
++@Composable
++private fun HermesDownLine() {
++    val colors = MaterialTheme.colorScheme
++    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++        Icon(painterResource(R.drawable.ic_error), null, tint = colors.error, modifier = Modifier.size(Sizes.chipIcon))
++        Text(stringResource(R.string.pc_hermes_down_line), style = MaterialTheme.typography.titleSmall, color = colors.error)
++    }
++}
++
++@Composable
++private fun Meter(label: String, value: AnnotatedString, fraction: Float, stale: Boolean, charging: Boolean, modifier: Modifier) {
++    val colors = MaterialTheme.colorScheme
++    Column(modifier) {
++        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
++            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1)
++            if (charging) Icon(painterResource(R.drawable.ic_bolt), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(Sizes.lineIcon))
++        }
++        Text(
++            value,
++            style = AristotleTextStyles.meterValue,
++            color = if (stale) colors.onSurfaceVariant else colors.onSurface,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++        )
++        LinearProgressIndicator(
++            progress = { fraction.coerceIn(0f, 1f) },
++            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(Sizes.progressLine),
++            color = if (stale) colors.outline else colors.primary,
++            trackColor = AristotleSurfaces.onBlock,
++            strokeCap = StrokeCap.Round,
++            gapSize = Spacing.xs,
++            drawStopIndicator = {},
++        )
++    }
++}
++
++private class PcLine(val label: String, val value: String, val error: Boolean = false, val mono: Boolean = false)
++
++/** The lines under the meters while the block's chevron is open: disk, uptime, Hermes, Tailscale and the address. */
++@Composable
++internal fun PcDetailLines(status: PcStatus, address: String, locale: Locale, stale: Boolean, modifier: Modifier = Modifier) {
++    val colors = MaterialTheme.colorScheme
++    val lines = buildList {
++        status.disk?.let {
++            add(PcLine(stringResource(R.string.pc_disk_label), stringResource(R.string.pc_disk_value, PcStatusFormat.diskSize(it.freeBytes, locale), PcStatusFormat.diskSize(it.totalBytes, locale))))
++        }
++        status.uptimeSeconds?.let { add(PcLine(stringResource(R.string.pc_uptime_label), uptimeValue(PcStatusFormat.uptime(it)))) }
++        status.hermesRunning?.let {
++            add(PcLine(stringResource(R.string.pc_hermes_label), stringResource(if (it) R.string.pc_hermes_running else R.string.pc_hermes_not_running), error = !it))
++        }
++        status.tailscaleUp?.let { add(PcLine(stringResource(R.string.pc_tailscale_label), stringResource(if (it) R.string.pc_tailscale_up else R.string.pc_tailscale_down))) }
++        if (address.isNotBlank()) add(PcLine(stringResource(R.string.pc_address_label), address, mono = true))
++    }
++    if (lines.isEmpty()) return
++    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
++        lines.forEach { line ->
++            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
++                Text(line.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
++                Text(
++                    line.value,
++                    style = if (line.mono) {
++                        MaterialTheme.typography.bodyMedium.copy(fontFamily = AtkinsonMonoFamily, fontWeight = FontWeight.W500)
++                    } else {
++                        AristotleTextStyles.tabular(MaterialTheme.typography.bodyMedium)
++                    },
++                    color = when {
++                        line.error -> colors.error
++                        stale -> colors.onSurfaceVariant
++                        else -> colors.onSurface
++                    },
++                    textAlign = TextAlign.End,
++                    modifier = Modifier.weight(1.4f),
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun uptimeValue(uptime: Uptime): String = when (uptime.kind) {
++    Uptime.Kind.DaysHours -> stringResource(R.string.pc_uptime_value_dh, uptime.days, uptime.hours)
++    Uptime.Kind.HoursMinutes -> stringResource(R.string.pc_uptime_value_hm, uptime.hours, uptime.minutes)
++    Uptime.Kind.Minutes -> stringResource(R.string.pc_uptime_value_m, uptime.minutes)
++}
++
++@Composable
++private fun uptimeText(uptime: Uptime): String = when (uptime.kind) {
++    Uptime.Kind.DaysHours -> stringResource(R.string.pc_uptime_dh, uptime.days, uptime.hours)
++    Uptime.Kind.HoursMinutes -> stringResource(R.string.pc_uptime_hm, uptime.hours, uptime.minutes)
++    Uptime.Kind.Minutes -> stringResource(R.string.pc_uptime_m, uptime.minutes)
++}
++
++/** One sentence for TalkBack: "PC status. Battery 58 percent, processor 27 percent, memory 7.0 of 11.5 gigabytes used. Hermes not running. Values as of 17:40." */
++@Composable
++private fun meterSentence(status: PcStatus, locale: Locale, asOf: String?): String {
++    val readings = listOfNotNull(
++        status.battery?.let { stringResource(if (it.charging) R.string.pc_say_charging else R.string.pc_say_battery, it.percent) },
++        status.cpuPercent?.let { stringResource(R.string.pc_say_cpu, PcStatusFormat.percent(it)) },
++        status.memory?.let {
++            stringResource(R.string.pc_say_ram, PcStatusFormat.memoryGb(it.usedBytes, locale), PcStatusFormat.memoryGb(it.totalBytes, locale))
++        },
++    ).joinToString(", ").replaceFirstChar { it.titlecase(locale) }
++    val sentences = listOfNotNull(
++        stringResource(R.string.pc_say_title),
++        readings.takeIf { it.isNotEmpty() },
++        stringResource(R.string.pc_say_hermes_down).takeIf { status.hermesRunning == false },
++        asOf?.let { stringResource(R.string.pc_say_as_of, it).replaceFirstChar { c -> c.titlecase(locale) } },
++    )
++    return sentences.joinToString(". ", postfix = ".")
++}
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/pcs/PcNameButton.kt
+@@ -0,0 +1,83 @@
++package io.github.justcallmesu.aristotle.ui.pcs
++
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.size
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.focus.focusRequester
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.LiveRegionMode
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.liveRegion
++import androidx.compose.ui.semantics.onClick
++import androidx.compose.ui.semantics.role
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.style.TextOverflow
++import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
++import io.github.justcallmesu.aristotle.ui.theme.Sizes
++import io.github.justcallmesu.aristotle.ui.theme.Spacing
++
++/**
++ * The PC block's headline (design.md §5 Home, "PC name button"): the PC's name in `pcName` with a caret, opening the Switch PC
++ * sheet, and the status line under it. It carries the PC chip's accessibility contract unchanged: one node, `Role.Button`, named
++ * by `pc_switch_description`, with the `pc_switch_title` click label. Offline the status line leads with the cloud-off icon and
++ * says "Offline since"; it is never red (P4).
++ */
++@Composable
++fun PcNameButton(control: PcControl, modifier: Modifier = Modifier) {
++    val colors = MaterialTheme.colorScheme
++    val description = stringResource(R.string.pc_switch_description, control.label.spoken(), stringResource(control.state.word))
++    val clickLabel = stringResource(R.string.pc_switch_title)
++    Column(modifier) {
++        Surface(
++            onClick = control.onOpen,
++            shape = MaterialTheme.shapes.small,
++            color = Color.Transparent,
++            contentColor = colors.onSurface,
++            modifier = Modifier.focusRequester(control.focusRequester).clearAndSetSemantics {
++                role = Role.Button
++                contentDescription = description
++                onClick(label = clickLabel) { control.onOpen(); true }
++            },
++        ) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Text(
++                    text = control.label.name,
++                    style = AristotleTextStyles.pcName,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                    modifier = Modifier.weight(1f, fill = false),
++                )
++                control.label.suffix?.let {
++                    Text(text = " · $it", style = AristotleTextStyles.tabular(MaterialTheme.typography.titleMedium), color = colors.onSurfaceVariant, maxLines = 1)
++                }
++                Icon(painter = painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(Sizes.fieldIcon))
++            }
++        }
++        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
++            if (control.statusLive) {
++                Icon(painter = painterResource(control.icon), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(CHIP_ICON))
++            }
++            Text(
++                text = control.status,
++                style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
++                color = colors.onSurfaceVariant,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.then(if (control.statusLive) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
++            )
++        }
++    }
++}
+--- /dev/null
++++ b/android/app/src/main/res/drawable/ic_chat.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Material Symbols Outlined "chat_bubble", weight 400, grade 0, 24 dp (Apache 2.0). Tinted by the composable. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="960"
++    android:viewportHeight="960">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M80,880L80,160Q80,127 103.5,103.5Q127,80 160,80L800,80Q833,80 856.5,103.5Q880,127 880,160L880,640Q880,673 856.5,696.5Q833,720 800,720L240,720L80,880ZM206,640L800,640L800,160L160,160L160,685L206,640Z" />
++</vector>
+--- /dev/null
++++ b/android/app/src/main/res/drawable/ic_chat_filled.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Material Symbols "chat_bubble", filled, weight 400, grade 0, 24 dp (Apache 2.0). The active bar item. Tinted by the composable. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="960"
++    android:viewportHeight="960">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M80,880L80,160Q80,127 103.5,103.5Q127,80 160,80L800,80Q833,80 856.5,103.5Q880,127 880,160L880,640Q880,673 856.5,696.5Q833,720 800,720L240,720L80,880Z" />
++</vector>
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/data/HomeApprovalTest.kt
+@@ -0,0 +1,85 @@
++package io.github.justcallmesu.aristotle.data
++
++import kotlinx.coroutines.flow.MutableSharedFlow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.runBlocking
++import kotlinx.serialization.json.JsonElement
++import kotlinx.serialization.json.JsonObject
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** Q175 / P10: which listed sessions wait for an approval, from `session.active_list`. */
++class HomeApprovalTest {
++    private fun active(id: String, status: String, key: String? = null, resolved: String? = null) =
++        ActiveSession(id = id, sessionKey = key, resolvedId = resolved, status = status)
++
++    private fun summary(id: String, resolved: String? = null) = SessionSummary(sessionId = id, id = id, resolvedId = resolved)
++
++    private class FakeLink(private val answer: () -> JsonElement) : RelayLink {
++        override val state = MutableStateFlow<LinkState>(LinkState.Connecting)
++        override val events = MutableSharedFlow<InboundFrame>(extraBufferCapacity = 1)
++        val calls = mutableListOf<Pair<String, JsonObject>>()
++
++        override suspend fun call(method: String, params: JsonObject): JsonElement {
++            calls += method to params
++            return answer()
++        }
++
++        override fun respond(requestId: String, result: JsonObject) = false
++        override fun retryNow() = Unit
++    }
++
++    private fun json(text: String): JsonElement = HermesJson.parseToJsonElement(text)
++
++    @Test
++    fun onlyTheWaitingStatusCountsAndEveryIdOfARowIsKept() {
++        val ids = HomeApproval.waitingIds(
++            listOf(
++                active("a", "waiting", key = "a-key"),
++                active("b", "working"),
++                active("c", "starting"),
++                active("d", "idle"),
++                active("e", "something-new"),
++                active("f", "waiting", resolved = "f-tip"),
++            ),
++        )
++        assertEquals(setOf("a", "a-key", "f", "f-tip"), ids)
++    }
++
++    @Test
++    fun aFailedReadNamesNobodyWaiting() {
++        assertTrue(HomeApproval.waitingIds(null).isEmpty())
++        assertTrue(HomeApproval.waitingIds(emptyList()).isEmpty())
++    }
++
++    @Test
++    fun aListedRowIsWaitingWhenAnyOfItsIdsIsInTheSet() {
++        val waiting = setOf("tip-1")
++        assertTrue(HomeApproval.isWaiting(summary("root-1", resolved = "tip-1"), waiting))
++        assertFalse(HomeApproval.isWaiting(summary("other"), waiting))
++        assertFalse(HomeApproval.isWaiting(summary("root-1"), emptySet()))
++    }
++
++    @Test
++    fun theReadAsksOnlyForTheProfileAndReturnsTheWaitingIds() {
++        val link = FakeLink { json("""{"sessions":[{"id":"s1","status":"waiting"},{"id":"s2","status":"working"}]}""") }
++        val ids = runBlocking { HomeApproval.read(link, "pm") }
++        assertEquals(setOf("s1"), ids)
++        assertEquals(listOf("session.active_list"), link.calls.map { it.first })
++        assertEquals(json("""{"profile":"pm"}"""), link.calls.single().second)
++        runBlocking { HomeApproval.read(link, null) }
++        assertEquals(json("{}"), link.calls.last().second)
++    }
++
++    @Test
++    fun aRefusedOrUnreadableAnswerReadsAsNobodyWaiting() {
++        val refused = FakeLink { throw RpcException(RpcError(5000, "boom"), "session.active_list failed") }
++        assertTrue(runBlocking { HomeApproval.read(refused, null) }.isEmpty())
++        val closed = FakeLink { throw RpcException(null, "closed") }
++        assertTrue(runBlocking { HomeApproval.read(closed, null) }.isEmpty())
++        val garbage = FakeLink { json("""{"sessions":"nope"}""") }
++        assertTrue(runBlocking { HomeApproval.read(garbage, null) }.isEmpty())
++    }
++}
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/HomeStatusTest.kt
+@@ -0,0 +1,93 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import io.github.justcallmesu.aristotle.data.ActiveSession
++import io.github.justcallmesu.aristotle.data.HomeApproval
++import io.github.justcallmesu.aristotle.data.LinkState
++import io.github.justcallmesu.aristotle.data.Network
++import io.github.justcallmesu.aristotle.data.OfflineCause
++import io.github.justcallmesu.aristotle.data.ServerEndpoint
++import io.github.justcallmesu.aristotle.data.SessionSummary
++import io.github.justcallmesu.aristotle.data.chat.PlanWindow
++import java.time.ZoneId
++import java.time.ZonedDateTime
++import java.util.Locale
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** Home's Live now status line (Q175: approval > running > messages), New chat's enabled rule (P7) and the limits row's red (≥ 90 %). */
++class HomeStatusTest {
++    private val now = ZonedDateTime.of(2026, 11, 4, 10, 0, 0, 0, ZoneId.of("Asia/Jakarta"))
++    private val endpoint = ServerEndpoint("100.74.61.96", 8760, Network.Tailscale)
++
++    private fun live(id: String, running: Boolean, resolved: String? = null) =
++        SessionSummary(sessionId = id, id = id, title = id, running = running, resolvedId = resolved, messageCount = 443, lastActive = 1.0)
++
++    /** The merge Home does: the list rows with the ids `session.active_list` reported as waiting, or null for a failed read. */
++    private fun leads(rows: List<SessionSummary>, active: List<ActiveSession>?, stale: Boolean = false): Map<String, LiveLead> {
++        val input = ListInput(live = rows, stored = emptyList(), waiting = HomeApproval.waitingIds(active))
++        return sessionListItems(input, now, Locale.ENGLISH).filterIsInstance<SessionListItem.Row>().associate { it.row.key to liveLead(it.row, stale) }
++    }
++
++    private fun waiting(id: String) = ActiveSession(id = id, status = "waiting")
++
++    @Test
++    fun aChatThatIsWaitingAndRunningReadsAsApproval() {
++        assertEquals(mapOf("a" to LiveLead.Approval), leads(listOf(live("a", running = true)), listOf(waiting("a"))))
++    }
++
++    @Test
++    fun aChatThatOnlyRunsReadsAsRunningAndAnIdleOneHasNoLead() {
++        val rows = listOf(live("a", running = true), live("b", running = false))
++        assertEquals(mapOf("a" to LiveLead.Running, "b" to LiveLead.None), leads(rows, active = emptyList()))
++    }
++
++    @Test
++    fun aFailedActiveListLeavesRunningOnly() {
++        val rows = listOf(live("a", running = true), live("b", running = false))
++        assertEquals(mapOf("a" to LiveLead.Running, "b" to LiveLead.None), leads(rows, active = null))
++    }
++
++    @Test
++    fun anIdInTheActiveListThatTheListDoesNotHaveIsIgnored() {
++        val rows = listOf(live("a", running = true))
++        val result = leads(rows, listOf(waiting("ghost"), waiting("another")))
++        assertEquals(mapOf("a" to LiveLead.Running), result)
++    }
++
++    @Test
++    fun aRowMatchesByAnyOfItsIds() {
++        val rows = listOf(live("root-1", running = true, resolved = "tip-1"))
++        val active = listOf(ActiveSession(id = "live-9", sessionKey = "tip-1", status = "waiting"))
++        assertEquals(mapOf("root-1" to LiveLead.Approval), leads(rows, active))
++    }
++
++    @Test
++    fun whenTheListIsStaleNothingReadsAsLiveAndNoApprovalIsShown() {
++        val rows = listOf(live("a", running = true), live("b", running = false))
++        val result = leads(rows, listOf(waiting("a"), waiting("b")), stale = true)
++        assertEquals(mapOf("a" to LiveLead.WasRunning, "b" to LiveLead.None), result)
++    }
++
++    @Test
++    fun newChatIsEnabledOnlyOnALiveLinkWithTheListShownAndNothingBeingCreated() {
++        val online = LinkState.Online("pc", endpoint, 1)
++        assertTrue(newChatEnabled(online, listShown = true, creating = false))
++        assertFalse("connecting", newChatEnabled(LinkState.Connecting, listShown = true, creating = false))
++        assertFalse("idle", newChatEnabled(LinkState.Idle, listShown = true, creating = false))
++        assertFalse("offline", newChatEnabled(LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", endpoint, 1, null), listShown = true, creating = false))
++        assertFalse("an error page", newChatEnabled(online, listShown = false, creating = false))
++        assertFalse("create under way", newChatEnabled(online, listShown = true, creating = true))
++    }
++
++    @Test
++    fun aLimitValueTurnsErrorFromNinetyPercentAsShown() {
++        fun high(percent: Double) = limitHigh(PlanWindow("Current session", percent, null, null))
++        assertFalse(high(0.0))
++        assertFalse(high(89.4))
++        assertTrue("89.5 shows as 90 %", high(89.5))
++        assertTrue(high(90.0))
++        assertTrue(high(100.0))
++    }
++}
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/HomeApprovalViewModelTest.kt
+@@ -0,0 +1,130 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import io.github.justcallmesu.aristotle.data.DeviceToken
++import io.github.justcallmesu.aristotle.data.HermesJson
++import io.github.justcallmesu.aristotle.data.InboundFrame
++import io.github.justcallmesu.aristotle.data.LinkState
++import io.github.justcallmesu.aristotle.data.Network
++import io.github.justcallmesu.aristotle.data.PcCredentials
++import io.github.justcallmesu.aristotle.data.ProfileSelection
++import io.github.justcallmesu.aristotle.data.RelayLink
++import io.github.justcallmesu.aristotle.data.ServerEndpoint
++import io.github.justcallmesu.aristotle.data.SessionPins
++import io.github.justcallmesu.aristotle.data.MemoryStore
++import java.time.ZoneId
++import java.time.ZonedDateTime
++import java.util.Locale
++import java.util.concurrent.CopyOnWriteArrayList
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableSharedFlow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.withTimeout
++import kotlinx.serialization.json.JsonElement
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.JsonPrimitive
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** Q175 / P10: the session list reads `session.active_list` with each listing and the rows say "Needs your approval". */
++class HomeApprovalViewModelTest {
++    private val lan = ServerEndpoint("192.168.1.61", 8760, Network.Lan)
++    private val pc = PcCredentials("pc-1", "pc-1", listOf(lan), "F", DeviceToken("t"))
++    private val now = ZonedDateTime.of(2026, 11, 4, 10, 0, 0, 0, ZoneId.of("Asia/Jakarta"))
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
++    private val selection = ProfileSelection(MemoryStore()).apply { follow(pc.pcId) }
++    private val pins = SessionPins(MemoryStore())
++
++    @After
++    fun stop() = scope.cancel()
++
++    private class FakeLink : RelayLink {
++        override val state = MutableStateFlow<LinkState>(LinkState.Connecting)
++        override val events = MutableSharedFlow<InboundFrame>(extraBufferCapacity = 16)
++        val methods = CopyOnWriteArrayList<String>()
++
++        override suspend fun call(method: String, params: JsonObject): JsonElement {
++            methods += method
++            val profile = (params["profile"] as? JsonPrimitive)?.content ?: "default"
++            val live = (params["scope"] as? JsonPrimitive)?.content == "live"
++            return when (method) {
++                "runtime.describe" -> HermesJson.parseToJsonElement("""{"profile_id":"/h/.hermes"}""")
++                "session.list" -> HermesJson.parseToJsonElement(
++                    if (live) """{"sessions":[{"session_id":"$profile-live-0","title":"Live","running":true,"message_count":3}]}""" else """{"sessions":[]}""",
++                )
++                else -> throw AssertionError("unexpected $method")
++            }
++        }
++
++        override fun respond(requestId: String, result: JsonObject) = false
++        override fun retryNow() = Unit
++    }
++
++    private val reads = CopyOnWriteArrayList<String?>()
++    private var answer: () -> Set<String> = { emptySet() }
++
++    private fun viewModel(link: FakeLink) = SessionsViewModel(
++        pc, link, selection = selection, pins = pins, locale = { Locale.ENGLISH }, now = { now }, scope = scope,
++        waitingSource = { profile ->
++            reads += profile
++            answer()
++        },
++    )
++
++    private fun waitFor(what: String, condition: () -> Boolean) = runBlocking {
++        try {
++            withTimeout(5_000) { while (!condition()) delay(5) }
++        } catch (e: Exception) {
++            throw AssertionError(what, e)
++        }
++    }
++
++    private fun SessionsViewModel.liveRow(): SessionRow = uiState.value.items.orEmpty().rows().single()
++
++    @Test
++    fun aListedChatThatWaitsIsMarkedAfterTheListingAndTheListIsNotHeldBackByTheRead() {
++        answer = { setOf("default-live-0") }
++        val link = FakeLink()
++        val vm = viewModel(link)
++        link.state.value = LinkState.Online("pc-1", lan, 1)
++        waitFor("listed") { vm.uiState.value.items != null }
++        waitFor("marked") { vm.uiState.value.items.orEmpty().rows().singleOrNull()?.waiting == true }
++        assertTrue(vm.liveRow().running)
++        assertEquals(listOf<String?>(null), reads.toList())
++    }
++
++    @Test
++    fun aFailedReadShowsNoApprovalAndTheNextRefreshAsksAgain() {
++        answer = { setOf("default-live-0") }
++        val link = FakeLink()
++        val vm = viewModel(link)
++        link.state.value = LinkState.Online("pc-1", lan, 1)
++        waitFor("marked") { vm.uiState.value.items.orEmpty().rows().singleOrNull()?.waiting == true }
++        answer = { emptySet() } // what a failed read returns
++        vm.refresh()
++        waitFor("read again") { reads.size == 2 }
++        waitFor("cleared") { vm.uiState.value.items.orEmpty().rows().singleOrNull()?.waiting == false }
++        assertEquals("the list stays", "Live", vm.liveRow().title)
++        assertTrue(vm.uiState.value.listProblem == null)
++    }
++
++    @Test
++    fun theReadAsksForTheListedProfileAndNothingIsReadBeforeTheLinkIsOnline() {
++        selection.select("pm")
++        val link = FakeLink()
++        val vm = viewModel(link)
++        assertTrue("offline: nothing read", reads.isEmpty())
++        link.state.value = LinkState.Online("pc-1", lan, 1)
++        waitFor("listed") { vm.uiState.value.items != null }
++        waitFor("read") { reads.isNotEmpty() }
++        assertEquals("pm", reads.last())
++        assertFalse(link.methods.contains("session.active_list"))
++    }
++}
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/HomeV3SourceTest.kt
+@@ -0,0 +1,179 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import java.io.File
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** design.md §5 Home (v3, option B): the structural rules, read from the sources (the project's tests have no Compose runtime). */
++class HomeV3SourceTest {
++    private val pkg = "java/io/github/justcallmesu/aristotle"
++
++    private fun file(path: String): File = listOf(File("src/main/$path"), File("app/src/main/$path")).first { it.exists() || it.parentFile?.exists() == true }
++
++    private fun source(path: String): String = file("$pkg/$path").readText()
++
++    private val screen = source("ui/sessions/SessionsScreen.kt")
++    private val blocks = source("ui/sessions/HomeBlocks.kt")
++    private val bar = source("ui/sessions/HomeBar.kt")
++    private val pcBlock = source("ui/sessions/PcBlock.kt")
++    private val meters = source("ui/sessions/PcMeters.kt")
++    private val limits = source("ui/sessions/PlanLimitsRow.kt")
++    private val nameButton = source("ui/pcs/PcNameButton.kt")
++    private val avatar = source("ui/sessions/ProfileAvatar.kt")
++    private val homeFiles = listOf(screen, blocks, bar, pcBlock, meters, limits, nameButton, avatar)
++
++    private fun squash(text: String) = text.replace(Regex("\\s+"), " ")
++
++    // ---- what v3 deletes ------------------------------------------------------------------------------------------
++
++    @Test
++    fun theV2HomePiecesAreGone() {
++        for (text in homeFiles) {
++            for (word in listOf("BottomAppBar", "FloatingActionButton", "HorizontalDivider", "Divider(", "LiveCard", "LazyRow", "HomeModeSwitch", "PcStatusCard", "LimitBar", "LimitMeter")) {
++                assertFalse("$word must not be on Home", text.contains(word))
++            }
++        }
++        assertFalse(file("$pkg/ui/sessions/PcStatusCard.kt").exists())
++        assertFalse(file("$pkg/ui/sessions/HomeModeSwitch.kt").exists())
++    }
++
++    // ---- composition ----------------------------------------------------------------------------------------------
++
++    @Test
++    fun theListHoldsThePcBlockThenLiveNowThenHistoryOnTheBlockGuttersAndGaps() {
++        val list = screen.substringAfter("private fun HomeList(")
++        val pc = list.indexOf("item(key = \"pc-block\")")
++        val live = list.indexOf("item(key = \"live-now\")")
++        val history = list.indexOf("itemsIndexed(home.ledger")
++        assertTrue("PC block, then Live now, then History", pc in 0 until live && live < history)
++        assertTrue(squash(list).contains("contentPadding = PaddingValues(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.blockGap, bottom = bottomPadding)"))
++        assertTrue("blocks are 6 dp apart", list.contains("Modifier.padding(bottom = Spacing.blockGap)"))
++        assertTrue("the last row scrolls clear of the bar", screen.contains("val barSpace = Sizes.barClearance + navBottom"))
++        assertTrue(screen.contains("ListBody(state, pcs.activeLabel ?: address, actions, pcBlock, bottomPadding = if (showBar) barSpace else 0.dp)"))
++    }
++
++    @Test
++    fun everyBlockIsABlockWithTheBlockPaddingAndHistoryIsOneBlockInSlices() {
++        assertTrue(pcBlock.contains("Block(modifier.fillMaxWidth())") && pcBlock.contains("Modifier.padding(Spacing.blockPadding)"))
++        assertTrue(blocks.contains("Block(modifier.fillMaxWidth())"))
++        assertTrue(blocks.contains("BlockShape.copy("))
++        assertTrue(blocks.contains("color = AristotleSurfaces.block"))
++        assertTrue("first slice has the top corners, last the bottom ones", blocks.contains("first) BlockShape.topStart else ZeroCornerSize") && blocks.contains("last) BlockShape.bottomStart else ZeroCornerSize"))
++        assertTrue(screen.contains("BlockSlice(first = index == 0, last = index == home.ledger.lastIndex)"))
++        assertEquals("no rounded shape of its own", 0, homeFiles.sumOf { Regex("RoundedCornerShape\\(").findAll(it).count() })
++    }
++
++    @Test
++    fun theHeadIsTheModeNameInDisplaySmallWithSearchAndTheAvatarAndSearchReplacesIt() {
++        val head = screen.substringAfter("private fun HomeHead(")
++        assertTrue(head.contains("if (stocksMode) R.string.home_mode_stocks else R.string.home_mode_chats"))
++        assertTrue(head.contains("MaterialTheme.typography.displaySmall"))
++        assertTrue(head.contains("SquareIconButton("))
++        assertTrue("search only in Chats, only with a list", head.contains("if (!stocksMode)") && head.contains("enabled = state.items != null"))
++        assertTrue("avatar is disabled offline", head.contains("enabled = state.link is LinkState.Online"))
++        assertTrue(screen.contains("if (state.searching) {\n                    SearchHead(state.query, actions)"))
++        assertTrue("no bar while searching", screen.contains("val showBar = !state.searching"))
++    }
++
++    @Test
++    fun theAvatarIsA40DpSquareMarkWithItsNameUnderItAtElevenSp() {
++        assertTrue(avatar.contains("size = Sizes.squareButton, shape = SquareIconButtonShape"))
++        assertTrue(avatar.contains("MaterialTheme.typography.labelSmall"))
++        assertTrue(avatar.contains("DISABLED_ALPHA = 0.38f"))
++        assertTrue(avatar.contains("Column("))
++    }
++
++    // ---- PC block -------------------------------------------------------------------------------------------------
++
++    @Test
++    fun theNameButtonCarriesTheChipsAccessibilityContractAndOpensTheSwitchSheet() {
++        assertTrue(nameButton.contains("Surface(\n            onClick = control.onOpen,"))
++        assertTrue(nameButton.contains("clearAndSetSemantics"))
++        assertTrue(nameButton.contains("role = Role.Button"))
++        assertTrue(nameButton.contains("R.string.pc_switch_description, control.label.spoken(), stringResource(control.state.word)"))
++        assertTrue(nameButton.contains("onClick(label = clickLabel) { control.onOpen(); true }"))
++        assertTrue(nameButton.contains("val clickLabel = stringResource(R.string.pc_switch_title)"))
++        assertTrue(nameButton.contains("Modifier.focusRequester(control.focusRequester)"))
++        assertEquals("the caret and the leading icon are decoration", 2, Regex("contentDescription = null").findAll(nameButton).count())
++        assertTrue(nameButton.contains("AristotleTextStyles.pcName"))
++        assertTrue(nameButton.contains("R.drawable.ic_arrow_drop_down"))
++        assertFalse("offline is never red", nameButton.contains("colors.error") || nameButton.contains("MaterialTheme.colorScheme.error"))
++        assertTrue("the icon swap leads the status line only offline", nameButton.contains("if (control.statusLive) {"))
++        assertTrue("the sheet and its focus rule are the chip's", screen.contains("HomePcSwitcher(pcs, state.link, address, timeText) { control ->"))
++    }
++
++    @Test
++    fun newChatIsTheLargePrimaryButtonDisabledNotHiddenOffline() {
++        assertTrue(pcBlock.contains("LargePrimaryButton("))
++        assertTrue(pcBlock.contains("enabled = newChat.enabled"))
++        assertFalse("never hidden by a condition", Regex("if \\(!?newChat\\.enabled").containsMatchIn(pcBlock))
++        assertTrue(screen.contains("enabled = newChatEnabled(state.link, listShown = true, creating = state.creating)"))
++        assertTrue("the same action as the FAB had", screen.contains("onClick = actions::newSession"))
++        assertEquals("one primary button on Home", 1, homeFiles.sumOf { Regex("LargePrimaryButton\\(").findAll(it).count() })
++    }
++
++    @Test
++    fun theMetersSitOnTheOnBlockTrackAndWrapByMeterAtLargeText() {
++        assertTrue(meters.contains("trackColor = AristotleSurfaces.onBlock"))
++        assertTrue(meters.contains("AristotleTextStyles.meterValue"))
++        assertTrue(meters.contains("height(Sizes.progressLine)"))
++        assertTrue(meters.contains("LinkPathRules.stacked("))
++        assertTrue("one sentence for TalkBack", meters.contains("clearAndSetSemantics { contentDescription = sentence }"))
++    }
++
++    @Test
++    fun theLimitsAreOneLabelledTextRowThatWrapsByGroupAndTurnsErrorFromNinetyPercent() {
++        assertTrue(limits.contains("FlowRow("))
++        assertTrue(limits.contains("R.string.plan_title"))
++        assertTrue(limits.contains("if (limitHigh(window)) colors.error else colors.onSurface"))
++        assertTrue(limits.contains("Math.round(window.usedPercent) >= PlanLimitsLogic.RED_AT"))
++        assertFalse("no bars any more", limits.contains("LinearProgressIndicator"))
++    }
++
++    // ---- Live now and History -------------------------------------------------------------------------------------
++
++    @Test
++    fun liveNowIsRowsInABlockWithSeeAllAndNoStepNumber() {
++        assertTrue(blocks.contains("R.string.sessions_section_live_now"))
++        assertTrue(blocks.contains("TextButton(onClick = nav.open"))
++        assertTrue(blocks.contains("R.string.running_see_all"))
++        assertTrue(blocks.contains("heightIn(min = Sizes.listRowHeight)"))
++        assertTrue(blocks.contains("R.drawable.ic_pan_tool") && blocks.contains("R.string.chat_needs_approval"))
++        assertTrue(blocks.contains("liveLead(row, stale = staleAt != null)"))
++        assertTrue(blocks.contains("onLongClick = { actions.showActions(row) }"))
++        assertFalse("the list has no step number", blocks.lowercase().contains("step"))
++    }
++
++    @Test
++    fun historyRowsHaveA52DpTimeColumnAndLongPressActions() {
++        val row = blocks.substringAfter("internal fun HistoryRow(").substringBefore("/** bodyMedium at 13 sp")
++        assertTrue(row.contains("heightIn(min = Sizes.listRowHeight)"))
++        assertTrue(row.contains("widthIn(min = TIME_COLUMN)"))
++        assertTrue(blocks.contains("TIME_COLUMN = 52.dp"))
++        assertTrue(row.contains("onLongClick = { actions.showActions(row) }"))
++        assertTrue(blocks.contains("R.string.sessions_section_pinned") && blocks.contains("R.string.sessions_section_today") && blocks.contains("R.string.sessions_section_yesterday") && blocks.contains("R.string.sessions_section_earlier"))
++        assertTrue("paging, pull to refresh and Retry stay", screen.contains("LoadMoreAtTheEnd(") && screen.contains("PullToRefreshBox(") && screen.contains("actions::retryHistory"))
++    }
++
++    // ---- the bar --------------------------------------------------------------------------------------------------
++
++    @Test
++    fun theBarHasChatsStocksScheduledAndMoreAndSwitchesModeAsTheTitleWordsDid() {
++        assertTrue(bar.contains("FloatingBar("))
++        assertTrue(bar.contains("R.string.home_mode_chats") && bar.contains("R.string.home_mode_stocks"))
++        assertTrue(bar.contains("BarAction(stringResource(R.string.cron_open)") && bar.contains("BarAction(stringResource(R.string.sessions_more)"))
++        assertTrue("a tap on the active mode does nothing", bar.contains("onSelectMode = { if (it != mode) onMode(it) }"))
++        assertTrue(screen.contains("onMode = { stocks?.onMode?.invoke(it) }"))
++        assertTrue("Scheduled opens Cron for the listed profile", screen.contains("onScheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) }"))
++        assertTrue("More keeps today's menu: Running, Terminal when shown, Settings", bar.contains("R.string.running_title") && screen.contains("menuEntries = homeMenuEntries(terminalAvailable)"))
++        assertTrue(squash(screen).contains(".padding(start = Spacing.barInset, end = Spacing.barInset, bottom = Spacing.barBottom)"))
++    }
++
++    @Test
++    fun stocksModeKeepsItsContentAboveTheBarAndTheChipLineUnderTheTitle() {
++        assertTrue(screen.contains("Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }"))
++        assertTrue(screen.contains("HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)"))
++    }
++}
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/sessions/HomeLargeTextTest.kt
+@@ -0,0 +1,62 @@
++package io.github.justcallmesu.aristotle.ui.sessions
++
++import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.unit.Density
++import io.github.justcallmesu.aristotle.ui.components.LinkPathRules
++import io.github.justcallmesu.aristotle.ui.theme.AristotleStyles
++import io.github.justcallmesu.aristotle.ui.theme.aristotleTypography
++import java.awt.Font
++import java.awt.font.FontRenderContext
++import java.io.File
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * design.md §5 Home: at text size 1.15 and phone font scale 1.3 nothing clips. The meters share one row only while the effective
++ * scale is at most 1.15 ([LinkPathRules.stacked]); this measures the real font against the room each meter gets on a 393 dp phone.
++ */
++class HomeLargeTextTest {
++    private val regular: Font by lazy {
++        val path = "src/main/res/font/atkinson_next_regular.ttf"
++        Font.createFont(Font.TRUETYPE_FONT, listOf(File(path), File("app/$path")).first { it.exists() })
++    }
++
++    private fun widthDp(text: String, style: TextStyle, density: Density): Float = with(density) {
++        regular.deriveFont(style.fontSize.toDp().value).getStringBounds(text, FontRenderContext(null, true, true)).width.toFloat()
++    }
++
++    /** The block's inner width on a 393 dp phone: the 8 dp gutters and the 20 dp padding either side. */
++    private val inner = 393f - 2 * 8f - 2 * 20f
++    private val gap = 16f
++
++    @Test
++    fun whileTheMetersShareARowEachValueFitsItsShareAtEveryScaleThatKeepsTheRow() {
++        val rows = StringBuilder()
++        for (appScale in listOf(1f, 1.15f)) {
++            for (fontScale in listOf(1f, 1.15f, 1.3f)) {
++                val effective = LinkPathRules.effectiveScale(fontScale, appScale)
++                if (LinkPathRules.stacked(effective)) continue
++                val density = Density(2.75f, fontScale)
++                val value = AristotleStyles(appScale).meterValue
++                val unit = aristotleTypography(appScale).bodySmall
++                val share = (inner - 2 * gap) / (1f + 1f + RAM_METER_WEIGHT)
++                val ram = widthDp("7.0 / 11.5", value, density) + widthDp(" GB", unit, density)
++                val one = widthDp("100%", value, density)
++                rows.append("app $appScale × font $fontScale: RAM $ram dp of ${share * RAM_METER_WEIGHT}, 100% $one dp of $share\n")
++                assertTrue("RAM value needs $ram dp, has ${share * RAM_METER_WEIGHT} (app $appScale × font $fontScale)", ram <= share * RAM_METER_WEIGHT)
++                assertTrue("a percentage needs $one dp, has $share (app $appScale × font $fontScale)", one <= share)
++            }
++        }
++        println(rows)
++    }
++
++    @Test
++    fun aboveTheLimitTheMetersStackAndEachGetsTheWholeWidth() {
++        for ((appScale, fontScale) in listOf(1.15f to 1.3f, 1f to 1.3f)) {
++            assertTrue(LinkPathRules.stacked(LinkPathRules.effectiveScale(fontScale, appScale)))
++            val density = Density(2.75f, fontScale)
++            val ram = widthDp("7.0 / 11.5", AristotleStyles(appScale).meterValue, density) + widthDp(" GB", aristotleTypography(appScale).bodySmall, density)
++            assertTrue("stacked RAM value needs $ram dp of $inner", ram <= inner)
++        }
++    }
++}

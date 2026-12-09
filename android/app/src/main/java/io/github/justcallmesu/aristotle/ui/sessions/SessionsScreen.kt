@@ -1,10 +1,6 @@
 package io.github.justcallmesu.aristotle.ui.sessions
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,34 +20,22 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,18 +53,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,15 +74,15 @@ import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.OfflineCause
 import io.github.justcallmesu.aristotle.data.ProfileOption
 import io.github.justcallmesu.aristotle.data.ProjectFrames
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
+import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcChip
+import io.github.justcallmesu.aristotle.ui.pcs.HomePcSwitcher
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
 import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedBanner
 import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedRules
-import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
-import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
-import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.FieldShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -150,7 +133,7 @@ fun SessionsScreen(
 }
 
 /**
- * Home's two views (Q89, Q92): [mode] picks Chats or Stocks with the title words in the head, [onMode] remembers the
+ * Home's two views (Q89, Q92): [mode] is the one the floating bar shows as active and the head names, [onMode] remembers the
  * choice; in Stocks mode [body] fills everything under the head (market line, lists, its own bottom bar).
  */
 class HomeStocks(
@@ -218,8 +201,8 @@ private class ViewModelSheetActions(private val vm: SessionsViewModel) : SheetAc
 data class ScheduledRequest(val profile: String?, val label: String?)
 
 /**
- * Home C (Q75, design-notes §5.1 / §5.6): a head row (wordmark, PC line, profile avatar), up to two notices, live
- * sessions as wide cards over a one-line ledger, and a bottom app bar (search, Scheduled, ⋮, New chat).
+ * Home (v3, design.md §5): a head (`displaySmall` mode name, search, profile avatar), up to two notices, then in a scrolling
+ * list three blocks (the PC block with New chat, Live now, History), and the floating bar over it (Chats, Stocks, Scheduled, More).
  */
 @Composable
 fun SessionsContentView(
@@ -246,75 +229,75 @@ fun SessionsContentView(
             actions.messageShown()
         }
     }
-    // Edge-to-edge (D8): the surface runs under both system bars; the bottom bar (or, while searching, the list) takes
-    // the navigation bar inset.
+    // Edge-to-edge (D8): the surface runs under both system bars; the floating bar (or, while searching, the list) takes the
+    // navigation bar inset.
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+    val navBottom = bottom.asPaddingValues().calculateBottomPadding()
+    val barSpace = Sizes.barClearance + navBottom
     val page = pageFor(state)
     val showBar = !state.searching
+    val stocksShown = stocks != null && stocks.mode == HomeMode.Stocks && !state.searching
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-            val pcStatus = state.pcStatus.shown
-            val online = state.link is LinkState.Online
-            val stocksShown = stocks != null && stocks.mode == HomeMode.Stocks && !state.searching
-            if (state.searching) {
-                SearchHead(state.query, actions)
-            } else {
-                HomeHead(state, address, timeText, actions, pcs, switch = stocks)
-                // Q157: under the head and above the status card, on Chats and Stocks alike; a second removal replaces the first.
-                RemovedBanner(pcs)
-            }
-            if (stocksShown) {
-                // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
-                // hides it); the stocks under it still load whenever the server answers.
-                noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
-                stocks.body(this)
-            } else {
-                if (!state.searching && page == null && pcStatus != null) {
-                    var pcExpanded by rememberSaveable { mutableStateOf(false) }
-                    PcStatusCard(
-                        status = pcStatus,
-                        address = if (online) pcLineText(state.link, address) else "",
-                        network = (state.link as? LinkState.Online)?.endpoint?.network,
-                        expanded = pcExpanded,
-                        onToggle = { pcExpanded = !pcExpanded },
-                        asOf = if (online) null else state.pcStatus.fetchedAtMillis?.let(timeText),
-                        modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.s),
-                    )
+        Box(Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                if (state.searching) {
+                    SearchHead(state.query, actions)
+                } else {
+                    // Chats has the PC block's name button; Stocks and the error pages keep the v2 PC chip line under the title.
+                    HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)
+                    // Q157: under the head, on Chats and Stocks alike; a second removal replaces the first.
+                    RemovedBanner(pcs)
                 }
-                // Q83: the Claude limits, only with data (no loading text); the clock is read again whenever the reading changes.
-                val limits = state.limits
-                if (!state.searching && page == null && limits.shown(System.currentTimeMillis())) {
-                    var limitsExpanded by rememberSaveable { mutableStateOf(false) }
-                    PlanLimitsRow(
-                        plan = limits.usage,
-                        expanded = limitsExpanded,
-                        onToggle = { limitsExpanded = !limitsExpanded },
-                        modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.s),
-                    )
-                }
-                if (page == null) {
-                    val offline = state.link as? LinkState.Offline
-                    val compatibility = compatibilityText(pcId)
-                    offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
-                    compatibility?.let { CompatibilityNotice(it) }
-                    if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
-                    if (page != null) ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain) else ListBody(state, pcs.activeLabel ?: address, actions)
-                    SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter))
-                }
-                if (showBar) {
-                    HomeBottomBar(
-                        state = state,
-                        newChat = state.link is LinkState.Online && page == null,
-                        onScheduled = onScheduled,
-                        onSettings = onSettings,
-                        actions = actions,
-                        terminalAvailable = terminalAvailable,
-                        onTerminal = onTerminal,
-                    )
+                if (stocksShown) {
+                    // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
+                    // hides it); the stocks under it still load whenever the server answers.
+                    noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
+                    // The Stocks body keeps its own v2 bottom bar; it sits above the floating bar.
+                    Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }
+                } else {
+                    if (page == null) {
+                        val offline = state.link as? LinkState.Offline
+                        val compatibility = compatibilityText(pcId)
+                        offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
+                        compatibility?.let { CompatibilityNotice(it) }
+                        if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
+                        if (page != null) {
+                            Box(Modifier.fillMaxSize().padding(bottom = if (showBar) barSpace else 0.dp)) {
+                                ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain)
+                            }
+                        } else {
+                            val pcBlock: (@Composable () -> Unit)? = if (state.searching) null else {
+                                { PcBlockHost(state, address, timeText, actions, pcs) }
+                            }
+                            ListBody(state, pcs.activeLabel ?: address, actions, pcBlock, bottomPadding = if (showBar) barSpace else 0.dp)
+                        }
+                    }
                 }
             }
+            if (showBar) {
+                HomeFloatingBar(
+                    mode = stocks?.mode ?: HomeMode.Chats,
+                    withModes = stocks != null,
+                    onMode = { stocks?.onMode?.invoke(it) },
+                    // T18: the listed profile's Hermes cron jobs.
+                    onScheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) },
+                    menuEntries = homeMenuEntries(terminalAvailable),
+                    onEntry = { entry ->
+                        when (entry) {
+                            ListMenuEntry.Scheduled -> onScheduled(ScheduledRequest(state.profile, state.profileName))
+                            ListMenuEntry.Terminal -> onTerminal()
+                            ListMenuEntry.Settings -> onSettings()
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(start = Spacing.barInset, end = Spacing.barInset, bottom = Spacing.barBottom),
+                )
+            }
+            SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (showBar) barSpace else navBottom))
         }
     }
 }
@@ -330,24 +313,108 @@ private fun pageFor(state: SessionsUiState): Page? = when (val link = state.link
     else -> null
 }
 
+/** The PC block with this screen's state: readings, the two chevrons' open state and New chat. */
+@Composable
+private fun PcBlockHost(state: SessionsUiState, address: String, timeText: (Long) -> String, actions: ListActions, pcs: HomePcs) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var limitsExpanded by rememberSaveable { mutableStateOf(false) }
+    val online = state.link is LinkState.Online
+    // Q83: the Claude limits, only with data (no loading text); the clock is read again whenever the reading changes.
+    val limits = state.limits.takeIf { it.shown(System.currentTimeMillis()) }?.usage
+    val readings = PcBlockReadings(
+        status = state.pcStatus.shown,
+        address = if (online) pcLineText(state.link, address) else "",
+        asOf = if (online) null else state.pcStatus.fetchedAtMillis?.let(timeText),
+        limits = limits,
+    )
+    val newChat = NewChat(
+        enabled = newChatEnabled(state.link, listShown = true, creating = state.creating),
+        busy = state.creating,
+        onClick = actions::newSession,
+    )
+    HomePcSwitcher(pcs, state.link, address, timeText) { control ->
+        PcBlock(
+            control = control,
+            readings = readings,
+            expanded = expanded,
+            onToggle = { expanded = !expanded },
+            limitsExpanded = limitsExpanded,
+            onLimitsToggle = { limitsExpanded = !limitsExpanded },
+            newChat = newChat,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListBody(state: SessionsUiState, pcName: String, actions: ListActions) {
+private fun ListBody(state: SessionsUiState, pcName: String, actions: ListActions, pcBlock: (@Composable () -> Unit)?, bottomPadding: Dp) {
     val items = state.items
     // The spinner and the line are live work (§4): only while the link is on its way or the list is being read.
     val loading = state.link.let { it == LinkState.Idle || it == LinkState.Connecting || it is LinkState.Online }
-    when {
-        items == null -> if (state.link !is LinkState.Offline) ConnectingBody(pcName, loading)
-        items.isEmpty() -> EmptyBody()
-        else -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) {
-            HomeListView(items, state.ledger, state.searching, state.staleAt, actions)
+    val column = @Composable { HomeList(state, items, pcName, loading, actions, pcBlock, bottomPadding) }
+    if (items.isNullOrEmpty()) column() else PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) { column() }
+}
+
+/**
+ * The list under the head: the PC block first (not while searching), then Live now and History as blocks 6 dp apart, inset 8 dp.
+ * History is one block drawn in slices ([BlockSlice]), so it can page. The last row scrolls clear of the floating bar.
+ */
+@Composable
+private fun HomeList(
+    state: SessionsUiState,
+    items: List<SessionListItem>?,
+    pcName: String,
+    loading: Boolean,
+    actions: ListActions,
+    pcBlock: (@Composable () -> Unit)?,
+    bottomPadding: Dp,
+) {
+    val list = rememberLazyListState()
+    val home = remember(items, state.ledger) { items?.let { homeList(it).let { home -> if (state.ledger != null) home.copy(ledger = state.ledger) else home } } }
+    LoadMoreAtTheEnd(list, home?.ledger.orEmpty(), state.searching, actions::loadMore)
+    LazyColumn(
+        state = list,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.blockGap, bottom = bottomPadding),
+    ) {
+        if (pcBlock != null) item(key = "pc-block") { Box(Modifier.padding(bottom = Spacing.blockGap)) { pcBlock() } }
+        when {
+            home == null -> if (state.link !is LinkState.Offline) item(key = "connecting") { Block { ConnectingBody(pcName, loading) } }
+            items.isNullOrEmpty() -> item(key = "empty") { Block { EmptyBody() } }
+            else -> {
+                if (home.live.isNotEmpty()) {
+                    item(key = "live-now") { LiveNowBlock(home.live, state.staleAt, actions, Modifier.padding(bottom = Spacing.blockGap)) }
+                }
+                itemsIndexed(home.ledger, key = { _, item -> ledgerKey(item) }) { index, item ->
+                    BlockSlice(first = index == 0, last = index == home.ledger.lastIndex) { LedgerItemContent(item, state.staleAt, actions) }
+                }
+            }
         }
     }
 }
 
+@Composable
+private fun LedgerItemContent(item: LedgerItem, staleAt: String?, actions: ListActions) {
+    val gutter = Spacing.blockPadding
+    when (item) {
+        is LedgerItem.Header -> LedgerHeader(item)
+        is LedgerItem.Row -> HistoryRow(item.row, staleAt, actions)
+        is LedgerItem.Footer -> HistoryFooter(item.end, actions::loadMore, actions::retryHistory)
+        LedgerItem.NoMatch -> QuietLine(stringResource(R.string.sessions_search_none), gutter)
+        is LedgerItem.ViewBar -> ViewBarRow(item, actions::openView)
+        is LedgerItem.StatusHeader -> SectionHeader(statusLabel(item.bucket), gutter = gutter)
+        is LedgerItem.ProjectHeader -> ProjectHeaderRow(item, actions)
+        is LedgerItem.ProjectFooter -> ProjectFooterRow(item, actions)
+        LedgerItem.ProjectsLoading -> QuietLine(stringResource(R.string.sessions_projects_loading), gutter)
+        LedgerItem.ProjectsFailed -> ProjectsFailedRow(actions::retryProjects)
+        LedgerItem.ProjectsEmpty -> QuietLine(stringResource(R.string.sessions_projects_empty), gutter)
+        LedgerItem.ProjectsCapped -> QuietLine(stringResource(R.string.sessions_projects_capped, ProjectFrames.SESSION_LIMIT), gutter)
+    }
+}
+
 /**
- * Home C head (§5.1): not a TopAppBar; wordmark (or the Chats / Stocks title words) + the PC chip, the profile avatar at the
- * end, top-aligned. The chip is under the title words on every Home page (design.md §5 PC chip); [pcs] holds its sheet.
+ * Home's head (design.md §5): the current mode's name in `displaySmall`, a filled search button (Chats only) and the profile
+ * avatar. [chipLine]: the v2 PC chip line under the title, on Stocks and on the error pages (Chats has the PC block's name button).
  */
 @Composable
 private fun HomeHead(
@@ -356,34 +423,37 @@ private fun HomeHead(
     timeText: (Long) -> String,
     actions: ListActions,
     pcs: HomePcs,
-    switch: HomeStocks? = null,
+    stocksMode: Boolean,
+    chipLine: Boolean,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.s, top = Spacing.m, bottom = Spacing.xs),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            // Q92: with Stocks, the title words "Chats  Stocks" take the wordmark's place (the same 36 dp line).
-            if (switch != null) HomeModeSwitch(switch.mode, switch.onMode, selectedStyle = homeWordmark())
-            else Text(text = stringResource(R.string.app_name), style = homeWordmark(), maxLines = 1)
-            HomePcChip(pcs, state.link, address, timeText)
-        }
-        state.profileName?.let {
-            ProfileAvatarButton(
-                name = it,
-                enabled = state.link is LinkState.Online,
-                onClick = actions::openProfiles,
-                modifier = Modifier.padding(start = Spacing.s),
+    val titleStart = Spacing.blockGutter + Spacing.blockPadding
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = titleStart, end = Spacing.blockGutter, top = Spacing.s),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            Text(
+                text = stringResource(if (stocksMode) R.string.home_mode_stocks else R.string.home_mode_chats),
+                style = MaterialTheme.typography.displaySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
+            if (!stocksMode) {
+                SquareIconButton(
+                    icon = painterResource(R.drawable.ic_search),
+                    label = stringResource(R.string.sessions_search),
+                    onClick = actions::openSearch,
+                    enabled = state.items != null,
+                )
+            }
+            state.profileName?.let {
+                ProfileAvatarButton(name = it, enabled = state.link is LinkState.Online, onClick = actions::openProfiles)
+            }
         }
+        if (chipLine) HomePcChip(pcs, state.link, address, timeText, Modifier.padding(start = titleStart, end = Spacing.blockGutter, bottom = Spacing.xs))
     }
-}
-
-/** Literata 600 at 28 / 36 (the wordmark token is 22 / 28), kept at the app's text size. */
-@Composable
-private fun homeWordmark(): TextStyle {
-    val base = AristotleTextStyles.wordmark
-    return base.copy(fontSize = base.fontSize * WORDMARK_SIZE_SCALE, lineHeight = base.lineHeight * WORDMARK_LINE_SCALE)
 }
 
 /**
@@ -407,7 +477,7 @@ private fun RemovedBanner(pcs: HomePcs) {
     }
 }
 
-/** "100.74.61.96 · via Tailscale" and its Wi-Fi twin; the bare address while the link is not online (the status card's line). */
+/** "100.74.61.96 · via Tailscale" and its Wi-Fi twin; the bare address while the link is not online (the detail lines' address). */
 @Composable
 private fun pcLineText(link: LinkState, address: String): String = when {
     link is LinkState.Online && link.endpoint.network == Network.Tailscale -> stringResource(R.string.sessions_via_tailscale, address)
@@ -499,7 +569,7 @@ private fun ConnectingBody(pcName: String, live: Boolean) {
             }
         }
         Row(
-            modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.xxl).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.xxl).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
@@ -515,7 +585,7 @@ private fun ConnectingBody(pcName: String, live: Boolean) {
 
 @Composable
 private fun EmptyBody() {
-    Column(modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.l)) {
+    Column(modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.l)) {
         Text(text = stringResource(R.string.sessions_empty_title), style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(Spacing.xs))
         Text(
@@ -523,36 +593,6 @@ private fun EmptyBody() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-/** [staleAt]: the list is from that time and the link is not up, so nothing reads as live (design.md §5). */
-@Composable
-private fun HomeListView(items: List<SessionListItem>, arranged: List<LedgerItem>?, searching: Boolean, staleAt: String?, actions: ListActions) {
-    val list = rememberLazyListState()
-    val home = remember(items, arranged) { homeList(items).let { if (arranged != null) it.copy(ledger = arranged) else it } }
-    LoadMoreAtTheEnd(list, home.ledger, searching, actions::loadMore)
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.l)) {
-        if (home.live.isNotEmpty()) {
-            item(key = "live-header") { SectionHeader(stringResource(R.string.sessions_section_live_now)) }
-            item(key = "live-cards") { LiveCards(home.live, staleAt, actions) }
-        }
-        items(home.ledger, key = ::ledgerKey) { item ->
-            when (item) {
-                is LedgerItem.Header -> LedgerHeader(item)
-                is LedgerItem.Row -> LedgerRow(item.row, staleAt, actions)
-                is LedgerItem.Footer -> HistoryFooter(item.end, actions::loadMore, actions::retryHistory)
-                LedgerItem.NoMatch -> QuietLine(stringResource(R.string.sessions_search_none))
-                is LedgerItem.ViewBar -> ViewBarRow(item, actions::openView)
-                is LedgerItem.StatusHeader -> SectionHeader(statusLabel(item.bucket))
-                is LedgerItem.ProjectHeader -> ProjectHeaderRow(item, actions)
-                is LedgerItem.ProjectFooter -> ProjectFooterRow(item, actions)
-                LedgerItem.ProjectsLoading -> QuietLine(stringResource(R.string.sessions_projects_loading))
-                LedgerItem.ProjectsFailed -> ProjectsFailedRow(actions::retryProjects)
-                LedgerItem.ProjectsEmpty -> QuietLine(stringResource(R.string.sessions_projects_empty))
-                LedgerItem.ProjectsCapped -> QuietLine(stringResource(R.string.sessions_projects_capped, ProjectFrames.SESSION_LIMIT))
-            }
-        }
     }
 }
 
@@ -570,28 +610,16 @@ private fun LoadMoreAtTheEnd(list: LazyListState, ledger: List<LedgerItem>, sear
     }
 }
 
-private fun ledgerKey(item: LedgerItem): String = when (item) {
-    is LedgerItem.Header -> "header-${item.section}"
-    is LedgerItem.Row -> "row-${item.row.key}"
-    is LedgerItem.Footer -> "footer"
-    LedgerItem.NoMatch -> "no-match"
-    is LedgerItem.ViewBar -> "view-bar"
-    is LedgerItem.StatusHeader -> "status-${item.bucket}"
-    is LedgerItem.ProjectHeader -> "project-${item.id}"
-    is LedgerItem.ProjectFooter -> "project-more-${item.id}"
-    LedgerItem.ProjectsLoading -> "projects-loading"
-    LedgerItem.ProjectsFailed -> "projects-failed"
-    LedgerItem.ProjectsEmpty -> "projects-empty"
-    LedgerItem.ProjectsCapped -> "projects-capped"
-}
-
-/** `labelMedium` `onSurfaceVariant` section header on the 16 dp gutter; Pinned carries a 16 dp pin (board `.sec`). */
+/**
+ * `labelMedium` `onSurfaceVariant` section header on [gutter] (16 dp on the Stocks lists, the block's 20 dp in History);
+ * Pinned carries a 16 dp pin (board `.sec`).
+ */
 @Composable
-internal fun SectionHeader(text: String, pinned: Boolean = false) {
+internal fun SectionHeader(text: String, pinned: Boolean = false, gutter: Dp = Spacing.listGutter) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.l, bottom = Spacing.s)
+            .padding(start = gutter, end = gutter, top = Spacing.l, bottom = Spacing.s)
             .semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -609,293 +637,13 @@ internal fun SectionHeader(text: String, pinned: Boolean = false) {
 }
 
 @Composable
-private fun LedgerHeader(header: LedgerItem.Header) {
-    val date = header.date.orEmpty()
-    when (header.section) {
-        LedgerSection.Pinned -> SectionHeader(stringResource(R.string.sessions_section_pinned), pinned = true)
-        LedgerSection.Today -> SectionHeader(stringResource(R.string.sessions_section_today, date))
-        LedgerSection.Yesterday -> SectionHeader(stringResource(R.string.sessions_section_yesterday, date))
-        LedgerSection.Earlier -> SectionHeader(stringResource(R.string.sessions_section_earlier))
-    }
-}
-
-/** §5.1 live cards: 300 dp wide, snapping to the start, 12 dp apart on the 16 dp gutter. */
-@Composable
-private fun LiveCards(rows: List<SessionRow>, staleAt: String?, actions: ListActions) {
-    val cards = rememberLazyListState()
-    LazyRow(
-        state = cards,
-        flingBehavior = rememberSnapFlingBehavior(cards, SnapPosition.Start),
-        contentPadding = PaddingValues(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.xs, bottom = Spacing.s),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-    ) {
-        items(rows, key = { "card-${it.key}" }) { row -> LiveCard(row, staleAt, actions) }
-    }
-}
-
-/**
- * One live session (`large`, `surfaceContainerLow`): status + time, the title in two lines, and the message count at
- * the foot (the relay lists no step number, approval or last step, so those parts of the board's card are absent).
- * Tap opens; long press opens the row's actions, as on the ledger.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LiveCard(row: SessionRow, staleAt: String?, actions: ListActions) {
-    val more = stringResource(R.string.session_actions)
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.width(CARD_WIDTH).heightIn(min = CARD_MIN_HEIGHT),
-    ) {
-        Column(
-            modifier = Modifier
-                .combinedClickable(onClick = { actions.open(row) }, onLongClick = { actions.showActions(row) }, role = Role.Button)
-                .semantics { onLongClick(label = more) { actions.showActions(row); true } }
-                .padding(horizontal = Spacing.l, vertical = CARD_VERTICAL_PADDING),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
-                    CardStatus(row, staleAt, Modifier.weight(1f))
-                    row.time?.let { RowTimeText(it, staleAt, AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)) }
-                }
-                Text(
-                    text = row.title ?: stringResource(R.string.session_untitled),
-                    style = AristotleTextStyles.chatTitle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = pluralStringResource(R.plurals.session_messages, row.messageCount, row.messageCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.padding(top = CARD_GAP),
-            )
-        }
-    }
-}
-
-/** Running: spinner + "Running" (tertiary); listed while offline: "Was running at HH:MM"; idle: nothing. */
-@Composable
-private fun CardStatus(row: SessionRow, staleAt: String?, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
-        if (row.running && staleAt != null) {
-            Text(
-                text = stringResource(R.string.session_was_running, staleAt),
-                style = AristotleTextStyles.liveStatusSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else if (row.running) {
-            RunningSpinner()
-            Text(
-                text = stringResource(R.string.session_running),
-                style = AristotleTextStyles.liveStatusSmall,
-                color = MaterialTheme.colorScheme.tertiary,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/** §5.1 ledger row: one line, 52 dp; a 56 dp time column (today/yesterday a clock, earlier a date) + the title. No count (Q75). */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LedgerRow(row: SessionRow, staleAt: String?, actions: ListActions) {
-    val more = stringResource(R.string.session_actions)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = { actions.open(row) }, onLongClick = { actions.showActions(row) }, role = Role.Button)
-            .semantics { onLongClick(label = more) { actions.showActions(row); true } }
-            .heightIn(min = LEDGER_ROW_HEIGHT)
-            .padding(horizontal = Spacing.listGutter, vertical = LEDGER_VERTICAL_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.padding(end = Spacing.xs).widthIn(min = TIME_COLUMN)) {
-            row.time?.let { RowTimeText(it, staleAt, ledgerTimeStyle()) }
-        }
-        Text(
-            text = row.title ?: stringResource(R.string.session_untitled),
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-/** bodyMedium at 13 sp (it is 14), tabular, kept at the app's text size. */
-@Composable
-private fun ledgerTimeStyle(): TextStyle {
-    val base = MaterialTheme.typography.bodyMedium
-    return AristotleTextStyles.tabular(base.copy(fontSize = base.fontSize * LEDGER_TIME_SCALE))
-}
-
-@Composable
-private fun RowTimeText(time: RowTime, staleAt: String?, style: TextStyle, modifier: Modifier = Modifier) {
-    Text(
-        text = when (time) {
-            RowTime.Now -> staleAt ?: stringResource(R.string.session_now)
-            is RowTime.At -> time.text
-        },
-        style = style,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        modifier = modifier,
-    )
-}
-
-/** Under the history: "Load more" (the scroll also loads), "Loading…", or where the relay's paging stops. */
-@Composable
-private fun HistoryFooter(end: HistoryEnd, loadMore: () -> Unit, retry: () -> Unit) {
-    when (end) {
-        HistoryEnd.More -> Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s, vertical = Spacing.s)) {
-            TextButton(onClick = loadMore, shape = ButtonShape) {
-                Text(stringResource(R.string.sessions_load_more))
-            }
-        }
-        HistoryEnd.Loading -> QuietLine(stringResource(R.string.sessions_loading_more))
-        HistoryEnd.Capped -> QuietLine(stringResource(R.string.sessions_history_capped))
-        HistoryEnd.Failed -> Row(
-            modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.sessions_history_failed),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).padding(vertical = Spacing.l),
-            )
-            TextButton(onClick = retry, shape = ButtonShape) {
-                Text(stringResource(R.string.sessions_history_retry))
-            }
-        }
-        HistoryEnd.All -> Unit
-    }
-}
-
-@Composable
-internal fun QuietLine(text: String) {
+internal fun QuietLine(text: String, gutter: Dp = Spacing.listGutter) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.l),
+        modifier = Modifier.padding(horizontal = gutter, vertical = Spacing.l),
     )
-}
-
-/**
- * §5.1 bottom app bar (`surfaceContainer`, icons `onSurfaceVariant`): search, Scheduled, ⋮ (Terminal when shown,
- * Settings), and the New chat FAB while online with the list showing. Settings stays reachable on every page.
- */
-@Composable
-private fun HomeBottomBar(
-    state: SessionsUiState,
-    newChat: Boolean,
-    onScheduled: (ScheduledRequest) -> Unit,
-    onSettings: () -> Unit,
-    actions: ListActions,
-    terminalAvailable: Boolean,
-    onTerminal: () -> Unit,
-) {
-    val icons = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-    // T18: the listed profile's Hermes cron jobs.
-    val scheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) }
-    BottomAppBar(
-        actions = {
-            IconButton(onClick = actions::openSearch, enabled = state.items != null, colors = icons) {
-                Icon(painter = painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.sessions_search))
-            }
-            IconButton(onClick = scheduled, colors = icons) {
-                Icon(painter = painterResource(R.drawable.ic_schedule), contentDescription = stringResource(R.string.cron_open))
-            }
-            OverflowMenu(
-                entries = homeMenuEntries(terminalAvailable),
-                colors = icons,
-                onEntry = { entry ->
-                    when (entry) {
-                        ListMenuEntry.Scheduled -> scheduled()
-                        ListMenuEntry.Terminal -> onTerminal()
-                        ListMenuEntry.Settings -> onSettings()
-                    }
-                },
-            )
-        },
-        floatingActionButton = if (newChat) {
-            { NewChatButton(busy = state.creating, onClick = actions::newSession) }
-        } else {
-            null
-        },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
-    )
-}
-
-/** The ⋮ menu (`surfaceContainerHigh`, `medium`, 1 dp `outlineVariant` border; TU1 S6). */
-@Composable
-private fun OverflowMenu(entries: List<ListMenuEntry>, colors: IconButtonColors, onEntry: (ListMenuEntry) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    // TY1: "Running" first, its badge from one read when the menu opens (never a poll from Home).
-    val running = LocalRunningNav.current
-    LaunchedEffect(open) { if (open) running?.countNow() }
-    Box {
-        IconButton(onClick = { open = true }, colors = colors) {
-            Icon(painter = painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.sessions_more))
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = MaterialTheme.shapes.medium,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(Sizes.divider, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            running?.let { nav ->
-                val count = nav.count
-                val badge = if (count > 0) pluralStringResource(R.plurals.running_badge, count, count) else null
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.running_title)) },
-                    leadingIcon = { Icon(painter = painterResource(R.drawable.ic_bolt), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    trailingIcon = if (badge != null) {
-                        { Badge(modifier = Modifier.semantics { contentDescription = badge }) { Text(count.toString()) } }
-                    } else {
-                        null
-                    },
-                    onClick = { open = false; nav.open() },
-                )
-            }
-            entries.forEach { entry ->
-                val (icon, label) = when (entry) {
-                    ListMenuEntry.Scheduled -> R.drawable.ic_schedule to R.string.cron_open
-                    ListMenuEntry.Terminal -> R.drawable.ic_terminal to R.string.terminal_open
-                    ListMenuEntry.Settings -> R.drawable.ic_settings to R.string.settings_title
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(painter = painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    onClick = { open = false; onEntry(entry) },
-                )
-            }
-        }
-    }
-}
-
-/** §5.1 FAB in the bottom bar: `large` shape, `primaryContainer`, no shadow inside the bar. Shown only while online. */
-@Composable
-private fun NewChatButton(busy: Boolean, onClick: () -> Unit) {
-    val label = stringResource(if (busy) R.string.sessions_new_busy else R.string.sessions_new_chat)
-    FloatingActionButton(
-        onClick = { if (!busy) onClick() },
-        shape = MaterialTheme.shapes.large,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
-        modifier = Modifier.semantics { contentDescription = label },
-    ) {
-        if (busy) RunningSpinner() else Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null)
-    }
 }
 
 @Composable
@@ -905,17 +653,6 @@ private fun sessionsMessage(message: SessionsMessage): String = when (message) {
     is SessionsMessage.ProfileFellBack -> stringResource(R.string.sessions_profile_fell_back, message.name)
 }
 
-// Home C tokens (design-notes §5.1 / board `.bighead`, `.lcard`, `.ledger`) not in the theme.
-private const val WORDMARK_SIZE_SCALE = 28f / 22f
-private const val WORDMARK_LINE_SCALE = 36f / 28f
-private const val LEDGER_TIME_SCALE = 13f / 14f
-private val CARD_WIDTH = 300.dp
-private val CARD_MIN_HEIGHT = 132.dp
-private val CARD_VERTICAL_PADDING = 14.dp
-private val CARD_GAP = 6.dp
-private val LEDGER_ROW_HEIGHT = 52.dp
-private val LEDGER_VERTICAL_PADDING = 14.dp
-private val TIME_COLUMN = 56.dp
 private val SECTION_ICON = 16.dp
 private val FOCUS_RING = 2.dp
 private const val STATIC_PROGRESS = 0.4f

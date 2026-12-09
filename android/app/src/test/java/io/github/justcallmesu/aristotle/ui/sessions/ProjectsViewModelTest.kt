@@ -103,6 +103,7 @@ class ProjectsViewModelTest {
 
     private fun viewModel(link: FakeLink) = SessionsViewModel(
         pc, link, selection = selection, pins = SessionPins(store), views = views, locale = { Locale.ENGLISH }, now = { now }, scope = scope,
+        waitingSource = { emptySet() },
     )
 
     private fun waitFor(what: String, condition: () -> Boolean) = runBlocking {

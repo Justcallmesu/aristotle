@@ -51,7 +51,7 @@ internal fun ViewBarRow(bar: LedgerItem.ViewBar, onOpen: () -> Unit) {
     val summary = stringResource(R.string.sessions_view_summary, groupingLabel(bar.grouping), sortLabel(bar.sort))
     val label = stringResource(R.string.sessions_view_open)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.s, top = Spacing.xs),
+        modifier = Modifier.fillMaxWidth().padding(start = Spacing.blockPadding, end = Spacing.s, top = Spacing.xs),
         horizontalArrangement = Arrangement.End,
     ) {
         TextButton(
@@ -101,7 +101,7 @@ internal fun ProjectHeaderRow(header: LedgerItem.ProjectHeader, actions: ListAct
                     onLongClick(label = orderLabel) { menu = true; true }
                 }
                 .heightIn(min = PROJECT_HEADER_HEIGHT)
-                .padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.s),
+                .padding(start = Spacing.blockPadding, end = Spacing.blockPadding, top = Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
@@ -137,7 +137,7 @@ internal fun ProjectFooterRow(footer: LedgerItem.ProjectFooter, actions: ListAct
         ProjectMore.More -> Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s)) {
             TextButton(onClick = { actions.moreInProject(footer.id) }, shape = ButtonShape) { Text(stringResource(R.string.sessions_load_more)) }
         }
-        ProjectMore.Loading -> QuietLine(stringResource(R.string.sessions_loading_more))
+        ProjectMore.Loading -> QuietLine(stringResource(R.string.sessions_loading_more), Spacing.blockPadding)
         ProjectMore.Failed -> RetryLine(stringResource(R.string.sessions_project_failed)) { actions.moreInProject(footer.id) }
     }
 }
@@ -148,7 +148,7 @@ internal fun ProjectsFailedRow(onRetry: () -> Unit) = RetryLine(stringResource(R
 
 @Composable
 private fun RetryLine(text: String, onRetry: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.blockPadding, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,

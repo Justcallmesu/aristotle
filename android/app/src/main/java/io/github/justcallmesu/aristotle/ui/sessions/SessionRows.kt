@@ -2,6 +2,7 @@ package io.github.justcallmesu.aristotle.ui.sessions
 
 import io.github.justcallmesu.aristotle.data.HistoryGrouping
 import io.github.justcallmesu.aristotle.data.HistorySort
+import io.github.justcallmesu.aristotle.data.HomeApproval
 import io.github.justcallmesu.aristotle.data.SessionSummary
 import io.github.justcallmesu.aristotle.data.StatusBucket
 import java.time.Instant
@@ -32,6 +33,8 @@ data class SessionRow(
     val stored: Boolean = false,
     /** The Home C ledger day this row files under (phone's local date of last activity); null = no time known. */
     val day: RowDay? = null,
+    /** `session.active_list` says this chat waits for an approval (Q175); false while that read is missing or failed. */
+    val waiting: Boolean = false,
 )
 
 /** Home C ledger day groups (design-notes §5.1), top to bottom. */
@@ -63,6 +66,8 @@ data class ListInput(
     /** Search text; blank = no search. Matches titles of the loaded rows only (no search over the relay). */
     val query: String = "",
     val end: HistoryEnd = HistoryEnd.All,
+    /** Ids of the sessions that wait for an approval ([io.github.justcallmesu.aristotle.data.HomeApproval.waitingIds]); ids that match no row are ignored. */
+    val waiting: Set<String> = emptySet(),
 )
 
 /**
@@ -78,8 +83,8 @@ fun sessionListItems(input: ListInput, now: ZonedDateTime, locale: Locale): List
     val live = input.live
         .sortedWith(compareByDescending<SessionSummary> { it.running }.thenByDescending { it.lastActivitySeconds ?: Double.NEGATIVE_INFINITY })
         .filter(::matches)
-        .map { sessionRow(it, now, today, locale).copy(pinned = it.key in input.pins) }
-    val stored = input.stored.filter(::matches).map { sessionRow(it, now, today, locale).copy(pinned = it.key in input.pins, stored = true) }
+        .map { sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins) }
+    val stored = input.stored.filter(::matches).map { sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins, stored = true) }
     val pinned = (live + stored).filter { it.pinned }
     val items = mutableListOf<SessionListItem>()
     fun section(section: ListSection, rows: List<SessionRow>) {
@@ -97,13 +102,20 @@ fun sessionListItems(input: ListInput, now: ZonedDateTime, locale: Locale): List
     return items
 }
 
-fun sessionRow(session: SessionSummary, now: ZonedDateTime, today: LocalDate, locale: Locale): SessionRow = SessionRow(
+fun sessionRow(
+    session: SessionSummary,
+    now: ZonedDateTime,
+    today: LocalDate,
+    locale: Locale,
+    waiting: Set<String> = emptySet(),
+): SessionRow = SessionRow(
     key = session.key,
     title = session.title.trim().ifEmpty { null },
     running = session.running,
     messageCount = session.messageCount,
     time = rowTime(session, now, today, locale),
     day = rowDay(session, now, today, locale),
+    waiting = HomeApproval.isWaiting(session, waiting),
 )
 
 private fun rowDay(session: SessionSummary, now: ZonedDateTime, today: LocalDate, locale: Locale): RowDay? {
