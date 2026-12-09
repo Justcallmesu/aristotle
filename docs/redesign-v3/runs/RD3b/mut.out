@@ -1,0 +1,16 @@
+== M6 disabled ghost turns grey again (MAJOR-1)
+V3ComponentsTest > aDisabledGhostStaysTransparentAndTheFilledTonesDimLikeMaterial FAILED
+    java.lang.AssertionError at V3ComponentsTest.kt:55
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 31s
+KILLED: tests failed (exit 1); restored sha256 match
+== M7 Stocks bar loses Holdings (P15)
+HomeBarActionsTest > stocksHasNewsHoldingsMoreAndAddToWatchlist FAILED
+    java.lang.AssertionError at HomeBarActionsTest.kt:22
+HomeBarActionsTest > stocksOffersNoAddToWatchlistWhileTheServerIsUnreachable FAILED
+    java.lang.AssertionError at HomeBarActionsTest.kt:27
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 35s
+KILLED: tests failed (exit 1); restored sha256 match
+app/src/main/java/io/github/justcallmesu/aristotle/ui/components/SquareIconButton.kt:0
+app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HomeBar.kt:0

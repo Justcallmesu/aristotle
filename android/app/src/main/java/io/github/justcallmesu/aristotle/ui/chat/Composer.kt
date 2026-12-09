@@ -27,11 +27,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,12 +61,13 @@ import io.github.justcallmesu.aristotle.data.chat.PickKind
 import io.github.justcallmesu.aristotle.data.chat.SlashCommand
 import io.github.justcallmesu.aristotle.data.chat.SlashMenu
 import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
+import io.github.justcallmesu.aristotle.ui.components.SquareTone
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
 import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
-import io.github.justcallmesu.aristotle.ui.theme.SquareIconButtonShape
 
 /** What the composer's controls do; the ViewModel in the app. */
 interface ComposerActions {
@@ -254,25 +253,19 @@ private fun ComposerWaitingChip(onClick: () -> Unit) {
 
 @Composable
 private fun SendButton(enabled: Boolean, command: Boolean, onClick: () -> Unit) {
-    FilledIconButton(onClick = onClick, enabled = enabled, shape = SquareIconButtonShape) {
-        Icon(painter = painterResource(R.drawable.ic_send), contentDescription = stringResource(if (command) R.string.composer_run else R.string.composer_send), modifier = Modifier.size(Sizes.chipIcon))
-    }
+    SquareIconButton(
+        icon = painterResource(R.drawable.ic_send),
+        label = stringResource(if (command) R.string.composer_run else R.string.composer_send),
+        onClick = onClick,
+        enabled = enabled,
+        tone = SquareTone.Primary,
+    )
 }
 
 /** Stop: a square in `errorContainer`; always there while a turn runs (Q69), never asks to confirm. */
 @Composable
 private fun StopButton(enabled: Boolean, onClick: () -> Unit) {
-    FilledIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = SquareIconButtonShape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Icon(painter = painterResource(R.drawable.ic_stop), contentDescription = stringResource(R.string.composer_stop), modifier = Modifier.size(Sizes.chipIcon))
-    }
+    SquareIconButton(icon = painterResource(R.drawable.ic_stop), label = stringResource(R.string.composer_stop), onClick = onClick, enabled = enabled, tone = SquareTone.Error)
 }
 
 /**

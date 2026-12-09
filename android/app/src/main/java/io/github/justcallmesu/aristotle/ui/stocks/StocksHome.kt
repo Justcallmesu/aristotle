@@ -1,6 +1,5 @@
 package io.github.justcallmesu.aristotle.ui.stocks
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,32 +14,21 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,11 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -85,8 +72,10 @@ import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.data.stocks.StocksError
 import io.github.justcallmesu.aristotle.data.stocks.WatchEntry
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
+import io.github.justcallmesu.aristotle.ui.sessions.LocalStocksBarSink
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
 import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.sessions.StocksBarActions
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
@@ -110,8 +99,8 @@ class StocksNav(
 
 /**
  * Home's Stocks view under the head (stocks-notes §3, board "Home · Stocks"): the market line, the watchlist, the
- * Screener section (TSC3, under the watchlist), the holdings card and the news strip, then the bottom bar (News,
- * Holdings, ⋮, + adds to the watchlist). Prices and the screener are read while this is on screen and resumed
+ * Screener section (TSC3, under the watchlist), the holdings card and the news strip. Its actions (News, Holdings,
+ * More, Add to watchlist) are handed to Home's floating bar (P15). Prices and the screener are read while this is on screen and resumed
  * ([StocksViewModel.homeVisible], [ScreenerViewModel.homeVisible]).
  */
 @Composable
@@ -145,7 +134,12 @@ fun ColumnScope.StocksHomeBody(
         StocksHomeList(state, screen, viewModel, nav, locale, briefState, alertsState)
         SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
-    StocksBottomBar(online = state.reachable, nav = nav, onAdd = viewModel::openWatchSearch)
+    val barSink = LocalStocksBarSink.current
+    val bar = remember(nav, state.reachable, viewModel) { StocksBarActions(state.reachable, nav, viewModel::openWatchSearch) }
+    DisposableEffect(barSink, bar) {
+        barSink?.invoke(bar)
+        onDispose { barSink?.invoke(null) }
+    }
     StocksSheets(state, viewModel)
 }
 
@@ -451,72 +445,6 @@ fun sourceName(source: String): String = when (source) {
     "kontan" -> "Kontan"
     "idxchannel" -> "IDX Channel"
     else -> source
-}
-
-/** The Stocks bottom bar (stocks-notes §3): News, Holdings, ⋮ (Alerts, AI track record, Broker fees, Settings), and + to add to the watchlist. */
-@Composable
-private fun StocksBottomBar(online: Boolean, nav: StocksNav, onAdd: () -> Unit) {
-    val icons = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-    var menu by remember { mutableStateOf(false) }
-    BottomAppBar(
-        actions = {
-            IconButton(onClick = nav.openNews, colors = icons) {
-                Icon(painter = painterResource(R.drawable.ic_newspaper), contentDescription = stringResource(R.string.stocks_news))
-            }
-            IconButton(onClick = nav.openHoldings, colors = icons) {
-                Icon(painter = painterResource(R.drawable.ic_account_balance_wallet), contentDescription = stringResource(R.string.stocks_holdings))
-            }
-            Box {
-                IconButton(onClick = { menu = true }, colors = icons) {
-                    Icon(painter = painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.sessions_more))
-                }
-                DropdownMenu(
-                    expanded = menu,
-                    onDismissRequest = { menu = false },
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(Sizes.divider, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.stocks_alerts)) },
-                        leadingIcon = { Icon(painter = painterResource(R.drawable.ic_notifications), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        onClick = { menu = false; nav.openAlerts() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.stocks_record_title)) },
-                        leadingIcon = { Icon(painter = painterResource(R.drawable.ic_history), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        onClick = { menu = false; nav.openTrackRecord() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.stocks_broker_fees)) },
-                        leadingIcon = { Icon(painter = painterResource(R.drawable.ic_account_balance_wallet), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        onClick = { menu = false; nav.openFees() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_title)) },
-                        leadingIcon = { Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        onClick = { menu = false; nav.openSettings() },
-                    )
-                }
-            }
-        },
-        floatingActionButton = if (online) {
-            {
-                FloatingActionButton(
-                    onClick = onAdd,
-                    shape = MaterialTheme.shapes.large,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
-                ) {
-                    Icon(painter = painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.stocks_add_to_watchlist))
-                }
-            }
-        } else {
-            null
-        },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
-    )
 }
 
 /** Snackbars for failed actions. */

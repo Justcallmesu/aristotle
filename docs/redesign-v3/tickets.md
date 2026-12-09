@@ -9,7 +9,9 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD3 | Foundation: theme tokens (shapes, spacing, type slots), shared block/row/bar components, design.md | RD2 | DONE (commit below; review on the commit runs in parallel with RD4/RD5) |
 | RD4 | Home restyle | RD3 | DONE (commit below; review on commit) |
 | RD5 | Chat restyle (transcript, steps line, composer, top bar, status stack) | RD3 | DONE (commit below; review on commit) |
-| RD3b | Fix round: RD3 review MAJOR-1 + minors, P14 model-line string, P15 Stocks bar, P16 square button colours, remove `ComposerShape` + 2 unused strings, design.md sync | RD4, RD5 | BUILDING |
+| RD3b | Fix round: RD3 review MAJOR-1 + minors, P14 model-line string, P15 Stocks bar, P16 square button colours, remove `ComposerShape` + 2 unused strings, design.md sync | RD4, RD5 | DONE (commit below) |
+| RD5b | RD5 fix round from the RD45 review: BLOCKER-1 approval armed under another window, MAJOR-1 composer dead during an approval, MAJOR-2 model line 48 dp, minors + survivor tests | RD3b | BUILDING (deep) |
+| RD4b | RD4 fix round: MAJOR-3 one Switch PC sheet host, approval read minors 4–6, survivor tests | RD3b | BUILDING (std) |
 | RD6 | On-device screenshots vs board, polish round | RD4, RD5 | TODO |
 | — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
@@ -36,3 +38,9 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   optional). Files inside whitelists. PM gate on the combined tree GREEN. PM mutants M3 (Home approval line off) KILLED by
   HomeStatusTest, M4 (approval not docked) and M5 (withdrawn approval in the sheet) KILLED by ChatDockTest. Open questions decided
   as P11–P16. Committed RD4 and RD5 separately; deep review of both commits + RD3b fix round dispatched in parallel.
+- 2026-12-09 RD45 review: RD4 APPROVE-WITH-FINDINGS (MAJOR-3 two Switch PC sheet hosts), RD5 CHANGES-REQUIRED (BLOCKER-1 the
+  approval dock arms while the model sheet / message sheet / dialogs cover it, so a tap after closing them can land on Allow once —
+  PM re-read `ChatScreen.kt` at 28916a3: dock drawn regardless of covering windows, confirmed; MAJOR-1 composer Stop/Queue dead while
+  docked; MAJOR-2 model line ~18 dp target). RD3b (std, 33 min) GREEN in PM gate; M6 (disabled ghost grey) KILLED, M7 (Stocks bar
+  without Holdings) KILLED. RD3b committed; RD5b (deep) + RD4b (std) dispatched in parallel on disjoint dirs. Ship (install on the
+  phone) waits for RD5b: the blocker is on the approval path.

@@ -19,9 +19,6 @@ val ButtonShape = RoundedCornerShape(12.dp)
 /** Search fields (home, model sheet). */
 val FieldShape = RoundedCornerShape(16.dp)
 
-// Superseded by BlockShape (design.md §3), removed in RD5.
-val ComposerShape = RoundedCornerShape(24.dp)
-
 /** The 40 dp square icon buttons: Back, search, avatar, attach, Send, Stop. */
 val SquareIconButtonShape = RoundedCornerShape(14.dp)
 

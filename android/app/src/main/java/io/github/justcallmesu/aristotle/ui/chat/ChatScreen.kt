@@ -528,15 +528,15 @@ private fun ChatTopBar(
 
 /**
  * "[P] pm · claude-opus-5-5 · Medium ▾" in one text, so every " · " is the same (TU1 C3). Without a model name it
- * reads "Model" (TR MINOR-1: the line is the only way to the model sheet).
+ * reads "Model" (TR MINOR-1: the line is the only way to the model sheet). TalkBack reads profile, model and effort
+ * (P14); with no profile or no effort it reads the shorter `composer_model_chip` text.
  */
 @Composable
 private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> Unit) {
-    val model = ComposerLogic.chipLabel(
-        chat.model,
-        ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) },
-        fallback = stringResource(R.string.composer_model_fallback),
-    ).orEmpty()
+    val effort = ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) }
+    val fallbackModel = stringResource(R.string.composer_model_fallback)
+    val modelName = chat.model?.trim().orEmpty().ifEmpty { fallbackModel }
+    val model = ComposerLogic.chipLabel(chat.model, effort, fallback = fallbackModel).orEmpty()
     val profile = (chat.profileName ?: fallbackProfile)?.takeIf { it.isNotBlank() }
     val text = remember(profile, model) {
         buildAnnotatedString {
@@ -562,7 +562,11 @@ private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> 
             )
         }
     }
-    val description = stringResource(R.string.composer_model_chip, model)
+    val description = if (profile != null && effort != null) {
+        stringResource(R.string.chat_model_line_description, profile, modelName, effort)
+    } else {
+        stringResource(R.string.composer_model_chip, model)
+    }
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)

@@ -46,7 +46,6 @@ fun AristotleTheme(
     val provided = mutableListOf<ProvidedValue<*>>(
         LocalDarkTheme provides darkTheme,
         LocalAristotleStyles provides styles,
-        LocalAristotleSurfaces provides blockSurfaces(darkTheme, colorScheme),
         LocalStockColors provides if (darkTheme) StockColorsDark else StockColorsLight,
         LocalMinimumInteractiveComponentSize provides Sizes.minTouchTarget,
     )

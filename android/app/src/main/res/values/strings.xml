@@ -700,8 +700,8 @@
     <string name="model_count_of">%1$d of %2$d</string>
     <string name="model_group_open">Open</string>
     <string name="model_group_closed">Closed</string>
-    <string name="composer_waiting_chip">Waiting for your approval</string>
     <string name="composer_model_chip">Model and reasoning: %1$s</string>
+    <string name="chat_model_line_description">Profile %1$s, model %2$s, %3$s reasoning. Change model</string>
     <!-- TR3: chat transcript v2 (steps line, delegate card, top bar) -->
     <plurals name="chat_steps">
         <item quantity="one">%1$d step</item>
@@ -736,7 +736,6 @@
     </plurals>
     <string name="composer_model_fallback">Model</string>
     <string name="composer_waiting_answer">Waiting for your answer</string>
-    <string name="chat_needs_answer">Needs your answer</string>
     <plurals name="status_subagents">
         <item quantity="one">%1$d Subagent</item>
         <item quantity="other">%1$d Subagents</item>

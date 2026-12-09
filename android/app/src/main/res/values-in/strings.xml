@@ -689,8 +689,8 @@
     <string name="model_count_of">%1$d dari %2$d</string>
     <string name="model_group_open">Terbuka</string>
     <string name="model_group_closed">Tertutup</string>
-    <string name="composer_waiting_chip">Menunggu persetujuan Anda</string>
     <string name="composer_model_chip">Model dan penalaran: %1$s</string>
+    <string name="chat_model_line_description">Profil %1$s, model %2$s, penalaran %3$s. Ganti model</string>
     <!-- TR3: chat transcript v2 (steps line, delegate card, top bar) -->
     <plurals name="chat_steps">
         <item quantity="other">%1$d langkah</item>
@@ -720,7 +720,6 @@
     </plurals>
     <string name="composer_model_fallback">Model</string>
     <string name="composer_waiting_answer">Menunggu jawaban Anda</string>
-    <string name="chat_needs_answer">Perlu jawaban Anda</string>
     <plurals name="status_subagents">
         <item quantity="other">%1$d Subagen</item>
     </plurals>

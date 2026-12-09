@@ -1,0 +1,8 @@
+28916a3bd620eaa692c4e5891dad25ba4738e734
+?? docs/redesign-v3/runs/RD3b/
+?? docs/redesign-v3/runs/RD45/
+?? docs/redesign-v3/runs/commit-rd45.sh
+907577c71f2bb70759112ecb6f6c76533d2183b46efd6324a117e4940f2ec2f5  docs/redesign-v3/runs/RD3b/pre-tree.txt
+fafdc5b72f0eaaac408c97415e9eb2fc6900479835057f7a189e465a8124545b  docs/redesign-v3/runs/RD3b/build-brief.md
+50c34bd0a92348caa7a4806d046b77eb8522d9a9c670f120061ef229986ebe94  docs/redesign-v3/runs/RD45/review-brief.md
+b7a85b2f88b4938013fa95837b9e1ad377e54d59ec91a9091dd81c00c0bdc0e4  docs/redesign-v3/runs/commit-rd45.sh

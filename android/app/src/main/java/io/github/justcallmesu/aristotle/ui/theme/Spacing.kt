@@ -64,9 +64,14 @@ object Sizes {
     val reasoningRow: Dp = 32.dp
     val barHeight: Dp = 64.dp
     val barItem: Dp = 48.dp
+
+    /** The visible size of a square icon button (the avatar draws it); `SquareIconButton` keeps Material's own 40 dp. */
     val squareButton: Dp = 40.dp
     val largeButton: Dp = 48.dp
 
-    /** Bottom content padding that lets a list scroll clear of the floating bar: bar + barBottom + barInset. */
+    /**
+     * Bottom content padding that clears the floating bar: bar height + [Spacing.barBottom] + a [Spacing.barInset] gap above
+     * it. The navigation-bar inset is not included; add `WindowInsets.navigationBars` on top.
+     */
     val barClearance: Dp = barHeight + Spacing.barBottom + Spacing.barInset
 }

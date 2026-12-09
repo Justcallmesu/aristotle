@@ -1,12 +1,14 @@
 package io.github.justcallmesu.aristotle.ui.theme
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.data.TextSize
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,10 +27,18 @@ class V3ThemeTokensTest {
     }
 
     @Test
-    fun theThemeProvidesTheSurfacesFromItsOwnDarkFlagAndScheme() {
-        assertTrue(themeSource.contains("LocalAristotleSurfaces provides blockSurfaces(darkTheme, colorScheme)"))
+    fun theSurfacesAreDerivedFromTheDarkFlagAndSchemeInForceNotProvidedSeparately() {
+        val surfaces = File("src/main/java/io/github/justcallmesu/aristotle/ui/theme/Surfaces.kt").readText()
+        assertTrue(surfaces.contains("get() = blockSurfaces(LocalDarkTheme.current, MaterialTheme.colorScheme)"))
+        assertFalse("no local that can fall back to light", File("src/main/java").walkTopDown().filter { it.extension == "kt" }.any { it.readText().contains("LocalAristotleSurfaces") })
+        assertTrue(themeSource.contains("LocalDarkTheme provides darkTheme"))
         assertTrue(themeSource.contains("colorScheme = colorScheme,"))
         assertTrue(themeSource.contains("val colorScheme = if (darkTheme) AristotleDarkColors else AristotleLightColors"))
+    }
+
+    @Test
+    fun theComposerShapeIsGone() {
+        assertFalse(File("src/main/java").walkTopDown().filter { it.extension == "kt" }.any { it.readText().contains("ComposerShape") })
     }
 
     @Test
@@ -63,21 +73,23 @@ class V3ThemeTokensTest {
         assertEquals((64 + 8 + 12).dp, Sizes.barClearance)
     }
 
+    private class V3Style(val name: String, val style: TextStyle, val size: Float, val line: Float, val weight: Int)
+
     @Test
     fun v3TypeMatchesDesignSection2AtTextSize1And1_15() {
         for (scale in listOf(1f, 1.15f)) {
             val type = aristotleTypography(scale)
             val styles = AristotleStyles(scale)
             val cases = listOf(
-                Triple("displaySmall", type.displaySmall, listOf(36f, 44f, FontWeight.W400.weight.toFloat())),
-                Triple("pcName", styles.pcName, listOf(28f, 36f, 400f)),
-                Triple("blockTitle", styles.blockTitle, listOf(22f, 28f, 400f)),
-                Triple("meterValue", styles.meterValue, listOf(22f, 28f, 400f)),
+                V3Style("displaySmall", type.displaySmall, 36f, 44f, FontWeight.W400.weight),
+                V3Style("pcName", styles.pcName, 28f, 36f, 400),
+                V3Style("blockTitle", styles.blockTitle, 22f, 28f, 400),
+                V3Style("meterValue", styles.meterValue, 22f, 28f, 400),
             )
-            for ((name, style, expected) in cases) {
-                assertEquals("$name size @$scale", expected[0] * scale, style.fontSize.value, 0.001f)
-                assertEquals("$name line @$scale", expected[1] * scale, style.lineHeight.value, 0.001f)
-                assertEquals("$name weight @$scale", expected[2].toInt(), style.fontWeight?.weight)
+            for (case in cases) {
+                assertEquals("${case.name} size @$scale", case.size * scale, case.style.fontSize.value, 0.001f)
+                assertEquals("${case.name} line @$scale", case.line * scale, case.style.lineHeight.value, 0.001f)
+                assertEquals("${case.name} weight @$scale", case.weight, case.style.fontWeight?.weight)
             }
             assertEquals(-0.25f * scale, type.displaySmall.letterSpacing.value, 0.001f)
             assertEquals(LiterataFamily, type.displaySmall.fontFamily)
@@ -97,6 +109,10 @@ class V3ThemeTokensTest {
         val type = aristotleTypography(1f)
         assertEquals(22f, type.titleLarge.fontSize.value, 0f)
         assertEquals(28f, type.titleLarge.lineHeight.value, 0f)
-        assertEquals(TextSize.Default.scale, 1f, 0f)
+    }
+
+    @Test
+    fun theDefaultTextSizeScalesByOne() {
+        assertEquals(1f, TextSize.Default.scale, 0f)
     }
 }

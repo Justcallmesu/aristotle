@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -134,13 +135,24 @@ fun SessionsScreen(
 
 /**
  * Home's two views (Q89, Q92): [mode] is the one the floating bar shows as active and the head names, [onMode] remembers the
- * choice; in Stocks mode [body] fills everything under the head (market line, lists, its own bottom bar).
+ * choice; in Stocks mode [body] fills everything under the head (market line, lists). The floating bar carries the Stocks
+ * actions: the body hands them over through [LocalStocksBarSink] and Home reads them as [barActions] (P15).
  */
 class HomeStocks(
     val mode: HomeMode,
     val onMode: (HomeMode) -> Unit,
-    val body: @Composable ColumnScope.() -> Unit,
-)
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    /** What the Stocks body asked the bar to offer; null while the body is not shown. */
+    var barActions: StocksBarActions? by mutableStateOf(null)
+        private set
+
+    private val sink: (StocksBarActions?) -> Unit = { barActions = it }
+
+    val body: @Composable ColumnScope.() -> Unit = {
+        CompositionLocalProvider(LocalStocksBarSink provides sink) { content() }
+    }
+}
 
 /** What the list screen can ask of its ViewModel. */
 interface ListActions {
@@ -252,7 +264,7 @@ fun SessionsContentView(
                     // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
                     // hides it); the stocks under it still load whenever the server answers.
                     noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
-                    // The Stocks body keeps its own v2 bottom bar; it sits above the floating bar.
+                    // The Stocks body's own bar is gone (P15): the floating bar carries its actions.
                     Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }
                 } else {
                     if (page == null) {
@@ -291,6 +303,7 @@ fun SessionsContentView(
                             ListMenuEntry.Settings -> onSettings()
                         }
                     },
+                    stocks = stocks?.barActions,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))

@@ -136,7 +136,6 @@ except the avatar-free spinner and the radio/checkbox controls M3 draws itself. 
 | extraLarge | 28 dp | `ModalBottomSheet` top corners, dialogs |
 | `ButtonShape` | 12 dp | Every `Button`/`FilledTonalButton`/`OutlinedButton`/`TextButton`: pass `shape = ButtonShape` explicitly |
 | `FieldShape` | 16 dp | Search fields (home, model sheet) |
-| `ComposerShape` | ~~24 dp~~ (v3, Q173: superseded) | The composer is a `Block` (`BlockShape`) |
 | `SquareIconButtonShape` | 14 dp (v3, Q173; v2 12) | 40 dp square buttons: Back, search, avatar, attach, Send, Stop |
 | `BlockShape` (new, v3, Q174) | 28 dp | Every Home / Chat block: PC block, Live now, History, status stack, composer, approval dock |
 | `LargeButtonShape` (new, v3) | 14 dp | 48 dp buttons: New chat, Deny, Allow once |
@@ -200,18 +199,21 @@ banners and code = `surfaceContainerHighest`. Shadows only on `ModalBottomSheet`
 
 **Shared v3 components** (`ui/components/`, RD3; v3, Q173)
 - `Block(modifier, content)` = `Surface(shape = BlockShape, color = AristotleSurfaces.block)`.
-- `SquareIconButton(icon, label, onClick, filled = true, enabled = true)` = `FilledIconButton(shape = SquareIconButtonShape` (Material's default 40 dp; no `.size`),
-  colors = filledIconButtonColors(containerColor = AristotleSurfaces.block, contentColor = onSurface))`; `filled = false` → transparent
-  container, `onSurfaceVariant` icon (ghost).
+- `SquareIconButton(icon, label, onClick, filled = true, enabled = true, tone)` = `FilledIconButton` with `shape = SquareIconButtonShape`
+  (Material's default 40 dp; no `.size`) and colours from `SquareTone` (P16; default `Block` when `filled`, `Ghost` when not):
+  `Block` = `AristotleSurfaces.block` / `onSurface` (for the page `surface`); `Ghost` = transparent / `onSurfaceVariant`;
+  `Primary` = `primary` / `onPrimary` (Send); `Error` = `errorContainer` / `onErrorContainer` (Stop). Disabled: content
+  `onSurface` at 38 %, container `onSurface` at 12 % except `Ghost`, which stays transparent.
 - `FloatingBar(modes, selectedMode, onSelectMode, actions)` (RD3: `BarMode` / `BarAction`) = `Surface(shape = BarShape, color =
   surfaceContainerHighest, tonalElevation = 0.dp, shadowElevation = 0.dp)`, 64 dp tall; the caller insets it 12 dp and aligns it
-  `BottomCenter` in a `Box` over the list. Two weighted rows (modes, then actions), each `SpaceAround`, of 48 dp `BarItem`s: a clipped
-  `BarItemShape` box carrying `selectable` / `clickable`, with `color = if (selected) primary else Transparent`, `contentColor = if
-  (selected) onPrimary else onSurfaceVariant`, and the filled icon when selected. Semantics (P9): the mode items (Chats,
-  Stocks) are `Role.Tab` inside a `selectableGroup` with the `home_mode_*` labels; action items (Scheduled `cron_open`, More
-  `sessions_more`) are `Role.Button` outside that group. Not M3 `NavigationBar`. No shadow, no divider.
-- `LargePrimaryButton(text, icon, onClick, enabled)` = `Button(Modifier.defaultMinSize(minHeight = 48.dp).fillMaxWidth(), shape =
-  LargeButtonShape)` (`defaultMinSize`, not `height`: Q67 forbids fixed heights on buttons, `TouchTargetTest`).
+  `BottomCenter` in a `Box` over the list. Two weighted rows (modes, then actions), each `SpaceAround`, of 48 dp `BarItem`s: one
+  `BarItemShape` box, clipped and filled `primary` when selected and transparent otherwise, carrying `selectable` / `clickable`; its
+  icon is `onPrimary` when selected and `onSurfaceVariant` otherwise, and filled when selected. Semantics (P9): the mode items (Chats,
+  Stocks) are `Role.Tab` inside a `selectableGroup` with the `home_mode_*` labels; action items are `Role.Button` outside that group.
+  Not M3 `NavigationBar`. No shadow, no divider. Actions by mode (P15): Chats = Scheduled (`cron_open`), More (`sessions_more`);
+  Stocks = News, Holdings, More, Add to watchlist (shown only while the server is reachable).
+- `LargePrimaryButton(text, onClick, icon = null, enabled)` = `Button(Modifier.defaultMinSize(minHeight = 48.dp).fillMaxWidth(), shape =
+  LargeButtonShape)` with an optional leading icon (`defaultMinSize`, not `height`: Q67 forbids fixed heights on buttons, `TouchTargetTest`).
 
 **Home (v3, Q173)** (`SessionsScreen.kt`; replaces the v2 Home C layout: title words, PC chip row, status card + limits row, live cards,
 `BottomAppBar` + FAB). Page `surface`. Head: `displaySmall` title = the current mode's name ("Chats" or "Stocks"), a filled search
@@ -221,7 +223,7 @@ while offline). Search mode replaces the head. Under the head, in a scrolling li
    Switch PC sheet (it takes over the PC chip's job and its accessibility node, below); "via Tailscale" / "via Wi-Fi" under it
    (`bodySmall`, `onSurfaceVariant`); the three meters (battery, CPU, RAM) with values in `meterValue` over 4 dp bars (track `onBlock`); the
    Claude limits as one labelled text row (`Session 34% · Week 61% · Opus 12% · Sonnet 8%`, `bodySmall`; a value ≥ 90 % turns `error`, as
-   the bar did); **New chat** = `LargePrimaryButton`, the screen's one 48 dp `primary` button, disabled at 38 % (not hidden) while
+   the bar did; v2's tap-to-expand "resets in…" lines stay under it, P11); **New chat** = `LargePrimaryButton`, the screen's one 48 dp `primary` button, disabled at 38 % (not hidden) while
    connecting or offline (P7). Offline (P4): the name stays, an 18 dp `ic_cloud_off` (`onSurfaceVariant`) leads the status line
    "Offline since 09:12"; never red. A ghost chevron (top right) opens the detail
    lines (disk, uptime, Hermes, Tailscale, address) inside the block.
@@ -230,8 +232,10 @@ while offline). Search mode replaces the head. Under the head, in a scrolling li
    **"Needs your approval" (`error`, hand icon) replaces Running when the chat waits** (v3, Q175; same priority as v2's session row: approval >
    running). No cards, no horizontal scroll. "Running · step N" is never drawn on Home (the list has no step).
 3. **History**: Pinned / Today / Yesterday / Earlier as `labelMedium` labels inside one block; rows = a 52 dp time column + the title, min 56 dp (P5).
-**Floating bar (on)**: `FloatingBar` with Chats / Stocks / Scheduled / More; Chats and Stocks are the modes (active = filled `primary`
-square), Scheduled opens Cron, More opens the existing menu. The bar replaces the Q92 title words and Q75's bottom app bar (v3, Q173/Q174).
+**Floating bar (on)**: `FloatingBar` with Chats / Stocks as the modes (active = filled `primary` square) and the actions of the active mode
+(P15). Chats: Scheduled opens Cron, More opens the existing menu. Stocks: News, Holdings, More (Alerts, AI track record, Broker fees,
+Settings) and Add to watchlist (only while the server is reachable); Stocks has no bottom bar of its own. The bar replaces the Q92 title
+words and Q75's bottom app bar (v3, Q173/Q174).
 - **Data (v3, Q175)**: "Needs your approval" comes from `session.active_list` (status `waiting`, as the Running page reads it), fetched
   together with the session list. `session.list` carries no approval state. If that read fails (P10): Running only, the list stays,
   retried on the next list refresh, no error UI.
@@ -345,16 +349,19 @@ reference); manual entry below a divider.
 
 **Chat (v3, Q173)** (`ChatScreen.kt`, `ChatItems.kt`, `Composer.kt`, `StatusStack.kt`; replaces the v2 chat layout). Page `surface`.
 - **Top bar**: back as a filled `SquareIconButton`; line 1 = the title (`chatTitle`, Literata 500 18 / 24, unchanged); line 2 = profile mark +
-  "pm · claude-opus-5-5 · Medium ▾" (`bodySmall`), a text-button row that opens today's model sheet (`composer_model_chip` label). **The model chip
+  "pm · claude-opus-5-5 · Medium ▾" (`bodySmall`), a text-button row that opens today's model sheet. TalkBack reads it as "Profile pm,
+  model claude-opus-5-5, Medium reasoning. Change model" (`chat_model_line_description`, P14); with no profile or no effort it falls back to
+  the shorter `composer_model_chip` text. **The model chip
   leaves the composer** (v3). **The status in the old top-bar subtitle moves to the status stack's first line** (v3): the subtitle carries
   the model only.
 - **Transcript**: rhythm unchanged (§4); assistant text without a container; your message is the `secondaryContainer` bubble (`large`); the
   opened step list is a `Block` with `shapes.medium`; code `surfaceContainerHighest` + Copy. The subagent notification is a quiet line
   (icon + one `bodySmall` `onSurfaceVariant` line), ~~the `surfaceContainerLow` notification card~~ (v3).
 - **Dock** (everything that waits for the thumb): blocks 6 dp apart, inset 8 dp, bottom of the screen, in this order top to bottom: the
-  approval block (only while an approval waits), the status stack (only while there is live work), the composer.
+  approval block (only while an approval waits), the status stack (only while there is live work or the link is not online), the composer.
   - **Approval dock** — see below (replaces the v2 approval sheet for approvals).
-  - **Status stack** (v3): one `Block`; first line = the live state ("Running · step 8" in `tertiary` + 14 dp spinner + "See all" in `primary`),
+  - **Status stack** (v3): one `Block`; first line = the live state ("Running · step 8" in `tertiary` + 14 dp spinner + "See all" in `primary`);
+    while the link is not plain online (Offline / Reconnecting…) it names the link first, as v2's subtitle did (P13),
     then "2 Subagents" and "1 Background" with today's rows (subagent goal + current step, background command + uptime + Stop). v2's own
     `medium` surface is gone.
   - **Composer** — rules below.
@@ -373,8 +380,8 @@ lines" text button. Collapsed by default except the last failed card.
 
 **Composer** (v3, Q173: one `Block` at the bottom of the dock; supersedes `surfaceContainer` with `extraLarge` top corners and the model chip)
 - The block holds the field (`onBlock`, `bodyLarge`), an attach ghost `SquareIconButton`, and the action area. The model is not here (top bar).
-- Idle: field + attach + Send (`primary` 40 dp `SquareIconButton`).
-- Busy: field; row below with **Stop** left (`errorContainer` square, stop icon; v2: outlined, `error` content), **Queue** (tonal) and **Steer**
+- Idle: field + attach + Send (`SquareIconButton`, `SquareTone.Primary`, 40 dp).
+- Busy: field; row below with **Stop** left (`SquareTone.Error` square, stop icon; v2: outlined, `error` content), **Queue** (tonal) and **Steer**
   (filled) right; one hint line explaining Steer vs Queue. Queued prompts from `session.info.pending` ("Queued · 1 — text", ✕ cancels)
   are a `shapes.medium` `onBlock` row inside the block. Never touches `busy_input_mode`.
 - Disconnected: field disabled, "You can send once reconnected", Send disabled.

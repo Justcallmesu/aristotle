@@ -1,18 +1,23 @@
 package io.github.justcallmesu.aristotle.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +37,13 @@ class BarMode<T>(val value: T, val label: String, val icon: Painter, val selecte
 /** A one-shot action of the bar (Scheduled, More): never selected. */
 @Immutable
 class BarAction(val label: String, val icon: Painter, val onClick: () -> Unit)
+
+@Immutable
+internal class BarItemColors(val container: Color, val content: Color)
+
+/** The active item is a `primary` square; the others have no container. */
+internal fun barItemColors(selected: Boolean, scheme: ColorScheme): BarItemColors =
+    if (selected) BarItemColors(scheme.primary, scheme.onPrimary) else BarItemColors(Color.Transparent, scheme.onSurfaceVariant)
 
 /**
  * The Home floating bar (design.md §5, P9). Modes are `Role.Tab` items in one `selectableGroup`; actions are
@@ -54,57 +66,53 @@ fun <T> FloatingBar(
         shadowElevation = 0.dp,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (modes.isNotEmpty()) {
-                Row(
-                    Modifier.weight(modes.size.toFloat()).selectableGroup(),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (mode in modes) {
-                        val selected = mode.value == selectedMode
-                        BarItem(
-                            label = mode.label,
-                            icon = if (selected) mode.selectedIcon else mode.icon,
-                            selected = selected,
-                            interaction = Modifier.selectable(selected = selected, role = Role.Tab, onClick = { onSelectMode(mode.value) }),
-                        )
-                    }
+            BarGroup(modes.size, Modifier.selectableGroup()) {
+                for (mode in modes) {
+                    val selected = mode.value == selectedMode
+                    BarItem(
+                        label = mode.label,
+                        icon = if (selected) mode.selectedIcon else mode.icon,
+                        selected = selected,
+                        modifier = Modifier.selectable(selected = selected, role = Role.Tab, onClick = { onSelectMode(mode.value) }),
+                    )
                 }
             }
-            if (actions.isNotEmpty()) {
-                Row(
-                    Modifier.weight(actions.size.toFloat()),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (action in actions) {
-                        BarItem(
-                            label = action.label,
-                            icon = action.icon,
-                            selected = false,
-                            interaction = Modifier.clickable(role = Role.Button, onClick = action.onClick),
-                        )
-                    }
+            BarGroup(actions.size, Modifier) {
+                for (action in actions) {
+                    BarItem(
+                        label = action.label,
+                        icon = action.icon,
+                        selected = false,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = action.onClick),
+                    )
                 }
             }
         }
     }
 }
 
+/** A row weighted by its item count, so the item centres fall where one `SpaceAround` row of all the items would put them. */
 @Composable
-private fun BarItem(label: String, icon: Painter, selected: Boolean, interaction: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(Sizes.barItem).clip(BarItemShape).then(interaction),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = Modifier.size(Sizes.barItem),
-            shape = BarItemShape,
-            color = if (selected) scheme.primary else Color.Transparent,
-            contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+private fun RowScope.BarGroup(count: Int, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    if (count == 0) return
+    Row(
+        modifier.weight(count.toFloat()),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun BarItem(label: String, icon: Painter, selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = barItemColors(selected, MaterialTheme.colorScheme)
+    // The ripple takes its colour from LocalContentColor, so it stays visible on the active square.
+    CompositionLocalProvider(LocalContentColor provides colors.content) {
+        Box(
+            Modifier.size(Sizes.barItem).clip(BarItemShape).background(colors.container).then(modifier),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) { Icon(painter = icon, contentDescription = label) }
+            Icon(painter = icon, contentDescription = label)
         }
     }
 }
