@@ -27,6 +27,22 @@ object Spacing {
 
     /** Above a user bubble: a new turn starts. */
     val chatTurnGap: Dp = xl
+
+    // Block layout (design.md §4, v3). 6 dp is off the 4 dp grid on purpose, like xxs.
+    /** Between two blocks. */
+    val blockGap: Dp = 6.dp
+
+    /** From the screen edge to a block. */
+    val blockGutter: Dp = s
+
+    /** From a block's edge to its text. */
+    val blockPadding: Dp = xl
+
+    /** Floating bar: from the screen's side edges. */
+    val barInset: Dp = m
+
+    /** Floating bar: above the navigation-bar inset. */
+    val barBottom: Dp = s
 }
 
 object Sizes {
@@ -46,4 +62,11 @@ object Sizes {
     val chipIcon: Dp = 18.dp
     val chipHeight: Dp = 36.dp
     val reasoningRow: Dp = 32.dp
+    val barHeight: Dp = 64.dp
+    val barItem: Dp = 48.dp
+    val squareButton: Dp = 40.dp
+    val largeButton: Dp = 48.dp
+
+    /** Bottom content padding that lets a list scroll clear of the floating bar: bar + barBottom + barInset. */
+    val barClearance: Dp = barHeight + Spacing.barBottom + Spacing.barInset
 }

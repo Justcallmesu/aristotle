@@ -75,6 +75,7 @@ private fun style(family: FontFamily, size: Float, line: Float, weight: FontWeig
     )
 
 private val BaseTypography = Typography(
+    displaySmall = style(LiterataFamily, 36f, 44f, FontWeight.W400, -0.25f),
     headlineSmall = style(LiterataFamily, 24f, 32f, FontWeight.W500),
     titleLarge = style(LiterataFamily, 22f, 28f, FontWeight.W500),
     titleMedium = style(AtkinsonFamily, 16f, 24f, FontWeight.W600, 0.1f),
@@ -177,12 +178,21 @@ class AristotleStyles internal constructor(scale: Float) {
     /** A news card headline: Literata 500 16 / 22 (a reading text, as the feed wrote it). */
     val newsHeadline: TextStyle = style(LiterataFamily, 16f, 22f, FontWeight.W500).scaled(scale)
 
+    /** Home PC block: the PC's name (design.md §2, P1). */
+    val pcName: TextStyle = style(LiterataFamily, 28f, 36f, FontWeight.W400).scaled(scale)
+
+    /** Block titles, such as the approval dock's "Run this command?". */
+    val blockTitle: TextStyle = style(LiterataFamily, 22f, 28f, FontWeight.W400).scaled(scale)
+
+    /** Home PC block: battery / CPU / RAM values, tabular. */
+    val meterValue: TextStyle = style(AtkinsonFamily, 22f, 28f, FontWeight.W400).scaled(scale).copy(fontFeatureSettings = "tnum")
+
     internal val all: List<TextStyle>
         get() = listOf(
             wordmark, wordmarkSmall, codeInline, details, fingerprint, pairingCode, fingerprintShort, liveStatus,
             liveStatusSmall, chatTitle, chatText, toolName, toolSummary, toolOutput, quote, quoteGreek, quoteCitation,
             stockCode, stockCodeSmall, stockPrice, stockChange, stockValue, stockValueLarge, newsHeadline,
-            stockCodeTitle, stockPriceDetail, chartAxis,
+            stockCodeTitle, stockPriceDetail, chartAxis, pcName, blockTitle, meterValue,
         )
 
     /** Times and durations use tabular figures. */

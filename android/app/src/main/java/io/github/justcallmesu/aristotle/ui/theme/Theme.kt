@@ -42,16 +42,18 @@ fun AristotleTheme(
     val scale = textSize.scale
     val typography = remember(scale) { aristotleTypography(scale) }
     val styles = remember(scale) { AristotleStyles(scale) }
+    val colorScheme = if (darkTheme) AristotleDarkColors else AristotleLightColors
     val provided = mutableListOf<ProvidedValue<*>>(
         LocalDarkTheme provides darkTheme,
         LocalAristotleStyles provides styles,
+        LocalAristotleSurfaces provides blockSurfaces(darkTheme, colorScheme),
         LocalStockColors provides if (darkTheme) StockColorsDark else StockColorsLight,
         LocalMinimumInteractiveComponentSize provides Sizes.minTouchTarget,
     )
     if (BuildConfig.DEBUG) provided += LocalFontFamilyResolver provides loggingFontResolver()
     CompositionLocalProvider(*provided.toTypedArray()) {
         MaterialTheme(
-            colorScheme = if (darkTheme) AristotleDarkColors else AristotleLightColors,
+            colorScheme = colorScheme,
             typography = typography,
             shapes = AristotleShapes,
             content = content,

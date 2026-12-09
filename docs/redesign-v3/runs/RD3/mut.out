@@ -1,0 +1,14 @@
+== M1 dark block surface -> surfaceContainerLow
+V3ThemeTokensTest > blockSurfacesAreColourSchemeRolesPerMode FAILED
+    java.lang.AssertionError at V3ThemeTokensTest.kt:23
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 37s
+KILLED: tests failed (exit 1); restored sha256 match
+== M2 FloatingBar mode role Tab -> Button
+V3ComponentsTest > floatingBarModesAreTabsInOneSelectableGroupAndActionsAreButtonsOutsideIt FAILED
+    java.lang.AssertionError at V3ComponentsTest.kt:21
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 39s
+KILLED: tests failed (exit 1); restored sha256 match
+app/src/main/java/io/github/justcallmesu/aristotle/ui/theme/Surfaces.kt:0
+app/src/main/java/io/github/justcallmesu/aristotle/ui/components/FloatingBar.kt:0

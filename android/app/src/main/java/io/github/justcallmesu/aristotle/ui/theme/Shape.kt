@@ -19,8 +19,20 @@ val ButtonShape = RoundedCornerShape(12.dp)
 /** Search fields (home, model sheet). */
 val FieldShape = RoundedCornerShape(16.dp)
 
-/** The floating composer field: all four corners. */
+// Superseded by BlockShape (design.md §3), removed in RD5.
 val ComposerShape = RoundedCornerShape(24.dp)
 
-/** The 40 dp Send / Stop square icon buttons. */
-val SquareIconButtonShape = RoundedCornerShape(12.dp)
+/** The 40 dp square icon buttons: Back, search, avatar, attach, Send, Stop. */
+val SquareIconButtonShape = RoundedCornerShape(14.dp)
+
+/** Every Home / Chat block (design.md §3, Q174). */
+val BlockShape = RoundedCornerShape(28.dp)
+
+/** The 48 dp buttons: New chat, Deny, Allow once. */
+val LargeButtonShape = RoundedCornerShape(14.dp)
+
+/** The floating bar, 64 dp tall. */
+val BarShape = RoundedCornerShape(24.dp)
+
+/** The active floating-bar item, a 48 dp square. */
+val BarItemShape = RoundedCornerShape(16.dp)

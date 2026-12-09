@@ -200,16 +200,18 @@ banners and code = `surfaceContainerHighest`. Shadows only on `ModalBottomSheet`
 
 **Shared v3 components** (`ui/components/`, RD3; v3, Q173)
 - `Block(modifier, content)` = `Surface(shape = BlockShape, color = AristotleSurfaces.block)`.
-- `SquareIconButton(icon, label, onClick, filled = true)` = `FilledIconButton(Modifier.size(40.dp), shape = SquareIconButtonShape,
+- `SquareIconButton(icon, label, onClick, filled = true, enabled = true)` = `FilledIconButton(shape = SquareIconButtonShape` (Material's default 40 dp; no `.size`),
   colors = filledIconButtonColors(containerColor = AristotleSurfaces.block, contentColor = onSurface))`; `filled = false` → transparent
   container, `onSurfaceVariant` icon (ghost).
-- `FloatingBar(items, selected, trailing)` = `Surface(shape = BarShape, color = surfaceContainerHighest, tonalElevation = 0.dp,
-  shadowElevation = 0.dp)`, 64 dp tall, inset 12 dp, aligned `BottomCenter` in a `Box` over the list; `Row(SpaceAround)` of `BarItem` =
-  `Surface(selected, onClick, shape = BarItemShape, color = if (selected) primary else Transparent, contentColor = if (selected)
-  onPrimary else onSurfaceVariant, modifier = size(48.dp))` with the filled icon when selected. Semantics (P9): the mode items (Chats,
+- `FloatingBar(modes, selectedMode, onSelectMode, actions)` (RD3: `BarMode` / `BarAction`) = `Surface(shape = BarShape, color =
+  surfaceContainerHighest, tonalElevation = 0.dp, shadowElevation = 0.dp)`, 64 dp tall; the caller insets it 12 dp and aligns it
+  `BottomCenter` in a `Box` over the list. Two weighted rows (modes, then actions), each `SpaceAround`, of 48 dp `BarItem`s: a clipped
+  `BarItemShape` box carrying `selectable` / `clickable`, with `color = if (selected) primary else Transparent`, `contentColor = if
+  (selected) onPrimary else onSurfaceVariant`, and the filled icon when selected. Semantics (P9): the mode items (Chats,
   Stocks) are `Role.Tab` inside a `selectableGroup` with the `home_mode_*` labels; action items (Scheduled `cron_open`, More
   `sessions_more`) are `Role.Button` outside that group. Not M3 `NavigationBar`. No shadow, no divider.
-- `LargePrimaryButton(text, icon, onClick)` = `Button(Modifier.height(48.dp).fillMaxWidth(), shape = LargeButtonShape)`.
+- `LargePrimaryButton(text, icon, onClick, enabled)` = `Button(Modifier.defaultMinSize(minHeight = 48.dp).fillMaxWidth(), shape =
+  LargeButtonShape)` (`defaultMinSize`, not `height`: Q67 forbids fixed heights on buttons, `TouchTargetTest`).
 
 **Home (v3, Q173)** (`SessionsScreen.kt`; replaces the v2 Home C layout: title words, PC chip row, status card + limits row, live cards,
 `BottomAppBar` + FAB). Page `surface`. Head: `displaySmall` title = the current mode's name ("Chats" or "Stocks"), a filled search
