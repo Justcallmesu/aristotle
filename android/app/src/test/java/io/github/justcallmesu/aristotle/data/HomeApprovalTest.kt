@@ -2,7 +2,9 @@ package io.github.justcallmesu.aristotle.data
 
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -81,5 +83,16 @@ class HomeApprovalTest {
         assertTrue(runBlocking { HomeApproval.read(closed, null) }.isEmpty())
         val garbage = FakeLink { json("""{"sessions":"nope"}""") }
         assertTrue(runBlocking { HomeApproval.read(garbage, null) }.isEmpty())
+    }
+
+    @Test
+    fun aReadThatNeverAnswersEndsAtTheTimeoutAsNobodyWaiting() {
+        val silent = FakeLink { throw AssertionError("not used") }
+        val hanging = object : RelayLink by silent {
+            override suspend fun call(method: String, params: JsonObject): JsonElement = awaitCancellation()
+        }
+        assertEquals(5_000L, HomeApproval.READ_TIMEOUT_MS)
+        val ids = runBlocking { withTimeout(HomeApproval.READ_TIMEOUT_MS + 3_000) { HomeApproval.read(hanging, null) } }
+        assertTrue(ids.isEmpty())
     }
 }

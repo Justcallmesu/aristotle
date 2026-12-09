@@ -10,8 +10,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD4 | Home restyle | RD3 | DONE (commit below; review on commit) |
 | RD5 | Chat restyle (transcript, steps line, composer, top bar, status stack) | RD3 | DONE (commit below; review on commit) |
 | RD3b | Fix round: RD3 review MAJOR-1 + minors, P14 model-line string, P15 Stocks bar, P16 square button colours, remove `ComposerShape` + 2 unused strings, design.md sync | RD4, RD5 | DONE (commit below) |
-| RD5b | RD5 fix round from the RD45 review: BLOCKER-1 approval armed under another window, MAJOR-1 composer dead during an approval, MAJOR-2 model line 48 dp, minors + survivor tests | RD3b | BUILDING (deep) |
-| RD4b | RD4 fix round: MAJOR-3 one Switch PC sheet host, approval read minors 4–6, survivor tests | RD3b | BUILDING (std) |
+| RD5b | RD5 fix round from the RD45 review: BLOCKER-1 approval armed under another window, MAJOR-1 composer dead during an approval, MAJOR-2 model line 48 dp, minors + survivor tests | RD3b | DONE (commit below; focused re-review on the commit) |
+| RD4b | RD4 fix round: MAJOR-3 one Switch PC sheet host, approval read minors 4–6, survivor tests | RD3b | DONE (commit below; same re-review) |
 | RD6 | On-device screenshots vs board, polish round | RD4, RD5 | TODO |
 | — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
@@ -44,3 +44,15 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   docked; MAJOR-2 model line ~18 dp target). RD3b (std, 33 min) GREEN in PM gate; M6 (disabled ghost grey) KILLED, M7 (Stocks bar
   without Holdings) KILLED. RD3b committed; RD5b (deep) + RD4b (std) dispatched in parallel on disjoint dirs. Ship (install on the
   phone) waits for RD5b: the blocker is on the approval path.
+- 2026-12-10 RD5b (deep, 36 min) + RD4b (std, 16 min). PM gate run 1 RED: only `HomeLimitsTest."nothing is read while offline or
+  hidden"` (file untouched by this wave, last changed 2119b86; `settle()` timing); alone 10/10 PASS → load flake, deferred row F1.
+  Gate run 2 GREEN. PM mutants M8 (model sheet not covering) + M9 (covered approval not hidden) KILLED by ChatDockRd5bTest, M10
+  (waiting set kept after link loss) KILLED by HomeApprovalViewModelTest. design.md §5 Approval dock + spec P12 amended (covered =
+  disarmed, window list). Committed RD5b and RD4b; focused deep re-review on the commits (last allowed fix round).
+
+## Deferred
+| Id | Item | Target | Status |
+|---|---|---|---|
+| F1 | `HomeLimitsTest` "nothing is read while offline or hidden" fails under full-suite load (`settle()` sleep-based), passes 10/10 alone | flaky-test-triage ticket before wave 2 | OPEN |
+| F2 | String key `composer_model_chip` now describes the top-bar model line: rename (EN + ID) | wave 2 sweep | OPEN |
+| F3 | Home "See all" duplicates `SeeAllButton` in `ui/chat/StatusStack.kt`: move to `ui/components/` | wave 2 sweep | OPEN |

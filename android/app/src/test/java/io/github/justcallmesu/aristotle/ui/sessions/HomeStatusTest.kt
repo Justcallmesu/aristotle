@@ -73,12 +73,11 @@ class HomeStatusTest {
     @Test
     fun newChatIsEnabledOnlyOnALiveLinkWithTheListShownAndNothingBeingCreated() {
         val online = LinkState.Online("pc", endpoint, 1)
-        assertTrue(newChatEnabled(online, listShown = true, creating = false))
-        assertFalse("connecting", newChatEnabled(LinkState.Connecting, listShown = true, creating = false))
-        assertFalse("idle", newChatEnabled(LinkState.Idle, listShown = true, creating = false))
-        assertFalse("offline", newChatEnabled(LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", endpoint, 1, null), listShown = true, creating = false))
-        assertFalse("an error page", newChatEnabled(online, listShown = false, creating = false))
-        assertFalse("create under way", newChatEnabled(online, listShown = true, creating = true))
+        assertTrue(newChatEnabled(online, creating = false))
+        assertFalse("connecting", newChatEnabled(LinkState.Connecting, creating = false))
+        assertFalse("idle", newChatEnabled(LinkState.Idle, creating = false))
+        assertFalse("offline", newChatEnabled(LinkState.Offline("pc", 0, OfflineCause.ConnectionLost, "", endpoint, 1, null), creating = false))
+        assertFalse("create under way", newChatEnabled(online, creating = true))
     }
 
     @Test

@@ -11,12 +11,14 @@ import io.github.justcallmesu.aristotle.data.RelayLink
 import io.github.justcallmesu.aristotle.data.ServerEndpoint
 import io.github.justcallmesu.aristotle.data.SessionPins
 import io.github.justcallmesu.aristotle.data.MemoryStore
+import io.github.justcallmesu.aristotle.data.OfflineCause
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -24,6 +26,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -68,7 +73,7 @@ class HomeApprovalViewModelTest {
     }
 
     private val reads = CopyOnWriteArrayList<String?>()
-    private var answer: () -> Set<String> = { emptySet() }
+    private var answer: suspend () -> Set<String> = { emptySet() }
 
     private fun viewModel(link: FakeLink) = SessionsViewModel(
         pc, link, selection = selection, pins = pins, locale = { Locale.ENGLISH }, now = { now }, scope = scope,
@@ -89,7 +94,7 @@ class HomeApprovalViewModelTest {
     private fun SessionsViewModel.liveRow(): SessionRow = uiState.value.items.orEmpty().rows().single()
 
     @Test
-    fun aListedChatThatWaitsIsMarkedAfterTheListingAndTheListIsNotHeldBackByTheRead() {
+    fun aListedChatThatWaitsIsMarkedAfterTheListing() {
         answer = { setOf("default-live-0") }
         val link = FakeLink()
         val vm = viewModel(link)
@@ -126,5 +131,104 @@ class HomeApprovalViewModelTest {
         waitFor("read") { reads.isNotEmpty() }
         assertEquals("pm", reads.last())
         assertFalse(link.methods.contains("session.active_list"))
+    }
+
+    private fun online(link: FakeLink) {
+        link.state.value = LinkState.Online("pc-1", lan, 1)
+    }
+
+    private fun waitingNow(vm: SessionsViewModel): Boolean? = vm.uiState.value.items.orEmpty().rows().singleOrNull()?.waiting
+
+    @Test
+    fun theListShowsWhileTheReadIsStillWaitingForItsAnswer() {
+        val gate = CompletableDeferred<Set<String>>()
+        answer = { gate.await() }
+        val link = FakeLink()
+        val vm = viewModel(link)
+        online(link)
+        waitFor("read asked") { reads.size == 1 }
+        waitFor("listed") { vm.uiState.value.items != null }
+        assertEquals("the row is there, unmarked, while the read has not answered", false, waitingNow(vm))
+        gate.complete(setOf("default-live-0"))
+        waitFor("marked") { waitingNow(vm) == true }
+    }
+
+    @Test
+    fun anApprovalReadBeforeADisconnectIsNotShownAfterReconnectingUntilAFreshReadAnswers() {
+        answer = { setOf("default-live-0") }
+        val link = FakeLink()
+        val vm = viewModel(link)
+        online(link)
+        waitFor("marked") { waitingNow(vm) == true }
+        val fresh = CompletableDeferred<Set<String>>()
+        answer = { fresh.await() }
+        link.state.value = LinkState.Offline("pc-1", 1, OfflineCause.ConnectionLost, "", lan, 1, null)
+        online(link)
+        waitFor("fresh read asked") { reads.size >= 2 }
+        assertEquals("the old reading is gone", false, waitingNow(vm))
+        fresh.complete(setOf("default-live-0"))
+        waitFor("marked again") { waitingNow(vm) == true }
+    }
+
+    @Test
+    fun aReadInFlightIsNotCancelledByAnotherListingAndTheLastListingStillGetsAReadThatCompletes() {
+        val gates = List(4) { CompletableDeferred<Set<String>>() }
+        answer = { gates[reads.size - 1].await() }
+        val link = FakeLink()
+        val vm = viewModel(link)
+        online(link)
+        waitFor("first read asked") { reads.size == 1 }
+        waitFor("listed") { vm.uiState.value.items != null }
+        vm.refresh()
+        gates[0].complete(setOf("default-live-0"))
+        waitFor("the first read landed although a listing came in") { waitingNow(vm) == true }
+        gates.drop(1).forEach { it.complete(emptySet()) }
+        waitFor("the last listing's read landed too") { waitingNow(vm) == false }
+    }
+
+    @Test
+    fun aReadAnsweringAfterTheLinkWentOfflineIsDropped() {
+        val gate = CompletableDeferred<Set<String>>()
+        answer = { gate.await() }
+        val link = FakeLink()
+        val vm = viewModel(link)
+        online(link)
+        waitFor("read asked") { reads.size == 1 }
+        waitFor("listed") { vm.uiState.value.items != null }
+        link.state.value = LinkState.Offline("pc-1", 1, OfflineCause.ConnectionLost, "", lan, 1, null)
+        gate.complete(setOf("default-live-0"))
+        assertEquals(false, waitingNow(vm))
+    }
+
+    @Test
+    fun aReadForTheOldProfileThatAnswersAfterTheSwitchIsDropped() {
+        // suspendCoroutine ignores cancellation, so only the ViewModel's own profile check can drop this answer.
+        var stuck: Continuation<Set<String>>? = null
+        answer = { suspendCoroutine { stuck = it } }
+        val link = FakeLink()
+        val vm = viewModel(link)
+        online(link)
+        waitFor("read asked") { reads.size == 1 && stuck != null }
+        answer = { emptySet() }
+        selection.select("pm")
+        waitFor("pm listed and read") { vm.uiState.value.profile == "pm" && reads.contains("pm") && vm.uiState.value.items != null }
+        stuck!!.resume(setOf("pm-live-0"))
+        assertEquals("the old profile's answer must not mark the new profile's rows", false, waitingNow(vm))
+    }
+
+    @Test
+    fun switchingProfileClearsTheWaitingSetBeforeTheNewProfilesReadAnswers() {
+        answer = { setOf("pm-live-0") }
+        val link = FakeLink()
+        val vm = viewModel(link)
+        online(link)
+        waitFor("read landed") { reads.size == 1 }
+        val gate = CompletableDeferred<Set<String>>()
+        answer = { gate.await() }
+        selection.select("pm")
+        waitFor("pm listed") { vm.uiState.value.profile == "pm" && vm.uiState.value.items != null && reads.contains("pm") }
+        assertEquals("an id read for the old profile is not carried over", false, waitingNow(vm))
+        gate.complete(setOf("pm-live-0"))
+        waitFor("pm marked by its own read") { waitingNow(vm) == true }
     }
 }

@@ -57,8 +57,8 @@ internal enum class StocksMenuEntry { Alerts, TrackRecord, Fees, Settings }
 
 /**
  * Home's floating bar (design.md §5): Chats and Stocks are the modes (a tap switches the mode as the title words did; the mode
- * is remembered per PC by [onMode]'s owner). The actions follow the mode ([homeBarSlots]); More opens the mode's menu. The
- * bar has no modes when Home has no Stocks. [stocks] is what the Stocks body has registered, null before it has.
+ * is remembered per PC by [onMode]'s owner). The actions follow the mode ([homeBarSlots]); More opens the mode's menu. Without
+ * Stocks the bar has no modes. [stocks] is what the Stocks body has registered, null before it has.
  */
 @Composable
 internal fun HomeFloatingBar(

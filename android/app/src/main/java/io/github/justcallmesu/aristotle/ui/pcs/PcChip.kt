@@ -46,28 +46,20 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
 /**
  * Home's PC chip row (design.md §5 PC chip), under the `displaySmall` title on Stocks and on the error pages (Chats has the PC
  * block's name button instead): the chip (computer or cloud-off icon, name, caret) opens the switch sheet, then the status
- * text. Shown with one PC too (Q164). [address]: the link's host for the status text.
+ * text. Shown with one PC too (Q164). The sheet itself belongs to [HomePcSwitcher], which Home hosts once.
  */
 @Composable
-fun HomePcChip(
-    pcs: HomePcs,
-    link: LinkState,
-    address: String,
-    timeText: (Long) -> String,
-    modifier: Modifier = Modifier,
-) {
-    HomePcSwitcher(pcs, link, address, timeText) { control ->
-        PcChip(
-            label = control.label,
-            state = control.state,
-            icon = control.icon,
-            status = control.status,
-            statusLive = control.statusLive,
-            onOpen = control.onOpen,
-            focusRequester = control.focusRequester,
-            modifier = modifier,
-        )
-    }
+fun HomePcChip(control: PcControl, modifier: Modifier = Modifier) {
+    PcChip(
+        label = control.label,
+        state = control.state,
+        icon = control.icon,
+        status = control.status,
+        statusLive = control.statusLive,
+        onOpen = control.onOpen,
+        focusRequester = control.focusRequester,
+        modifier = modifier,
+    )
 }
 
 /** What a PC switch control shows and does: the chip, and the PC block's name button on Home. */
@@ -83,7 +75,8 @@ class PcControl(
 
 /**
  * The switch sheet and its focus rule (§5: closing it returns focus to the control that opened it), shared by every control
- * that opens it. [content] draws the control from [PcControl].
+ * that opens it. Home hosts exactly one, above the head and the list, so an open sheet survives a list <-> error-page flip.
+ * [content] draws the control from [PcControl].
  */
 @Composable
 fun HomePcSwitcher(

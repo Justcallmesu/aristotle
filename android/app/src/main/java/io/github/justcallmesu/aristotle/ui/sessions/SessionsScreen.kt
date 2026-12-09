@@ -81,6 +81,7 @@ import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcChip
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcSwitcher
+import io.github.justcallmesu.aristotle.ui.pcs.PcControl
 import io.github.justcallmesu.aristotle.ui.pcs.HomePcs
 import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedBanner
 import io.github.justcallmesu.aristotle.ui.pcs.PcRemovedRules
@@ -249,68 +250,72 @@ fun SessionsContentView(
     val page = pageFor(state)
     val showBar = !state.searching
     val stocksShown = stocks != null && stocks.mode == HomeMode.Stocks && !state.searching
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Box(Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                if (state.searching) {
-                    SearchHead(state.query, actions)
-                } else {
-                    // Chats has the PC block's name button; Stocks and the error pages keep the v2 PC chip line under the title.
-                    HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)
-                    // Q157: under the head, on Chats and Stocks alike; a second removal replaces the first.
-                    RemovedBanner(pcs)
-                }
-                if (stocksShown) {
-                    // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
-                    // hides it); the stocks under it still load whenever the server answers.
-                    noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
-                    // The Stocks body's own bar is gone (P15): the floating bar carries its actions.
-                    Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }
-                } else {
-                    if (page == null) {
-                        val offline = state.link as? LinkState.Offline
-                        val compatibility = compatibilityText(pcId)
-                        offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
-                        compatibility?.let { CompatibilityNotice(it) }
-                        if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
+    // One host for the Switch PC sheet (design.md §5): the name button, the chip line and the error pages' chip all open it, so an
+    // open sheet survives the list <-> error-page flips.
+    HomePcSwitcher(pcs, state.link, address, timeText) { control ->
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Box(Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                    if (state.searching) {
+                        SearchHead(state.query, actions)
+                    } else {
+                        // Chats has the PC block's name button; Stocks and the error pages keep the v2 PC chip line under the title.
+                        HomeHead(state, actions, control, stocksMode = stocksShown, chipLine = stocksShown || page != null)
+                        // Q157: under the head, on Chats and Stocks alike; a second removal replaces the first.
+                        RemovedBanner(pcs)
                     }
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
-                        if (page != null) {
-                            Box(Modifier.fillMaxSize().padding(bottom = if (showBar) barSpace else 0.dp)) {
-                                ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain)
+                    if (stocksShown) {
+                        // A link that waits for the user keeps its notice and action in Stocks mode too (a saved mode never
+                        // hides it); the stocks under it still load whenever the server answers.
+                        noticeFor(state.link)?.let { ConnectionNotice(it, onRetry, onPairAgain) }
+                        // The Stocks body's own bar is gone (P15): the floating bar carries its actions.
+                        Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }
+                    } else {
+                        if (page == null) {
+                            val offline = state.link as? LinkState.Offline
+                            val compatibility = compatibilityText(pcId)
+                            offline?.let { OfflineNotice(it, address, state.listedAt, onRetry) }
+                            compatibility?.let { CompatibilityNotice(it) }
+                            if (showWhatsNewNotice(offline = offline != null, incompatible = compatibility != null)) whatsNew?.invoke()
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().then(if (showBar) Modifier else Modifier.windowInsetsPadding(bottom))) {
+                            if (page != null) {
+                                Box(Modifier.fillMaxSize().padding(bottom = if (showBar) barSpace else 0.dp)) {
+                                    ConnectionPage(page.kind, page.details, address, onRetry, onPairAgain)
+                                }
+                            } else {
+                                val pcBlock: (@Composable () -> Unit)? = if (state.searching) null else {
+                                    { PcBlockHost(state, address, timeText, actions, control) }
+                                }
+                                ListBody(state, pcs.activeLabel ?: address, actions, pcBlock, bottomPadding = if (showBar) barSpace else 0.dp)
                             }
-                        } else {
-                            val pcBlock: (@Composable () -> Unit)? = if (state.searching) null else {
-                                { PcBlockHost(state, address, timeText, actions, pcs) }
-                            }
-                            ListBody(state, pcs.activeLabel ?: address, actions, pcBlock, bottomPadding = if (showBar) barSpace else 0.dp)
                         }
                     }
                 }
+                if (showBar) {
+                    HomeFloatingBar(
+                        mode = stocks?.mode ?: HomeMode.Chats,
+                        withModes = stocks != null,
+                        onMode = { stocks?.onMode?.invoke(it) },
+                        // T18: the listed profile's Hermes cron jobs.
+                        onScheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) },
+                        menuEntries = homeMenuEntries(terminalAvailable),
+                        onEntry = { entry ->
+                            when (entry) {
+                                ListMenuEntry.Scheduled -> onScheduled(ScheduledRequest(state.profile, state.profileName))
+                                ListMenuEntry.Terminal -> onTerminal()
+                                ListMenuEntry.Settings -> onSettings()
+                            }
+                        },
+                        stocks = stocks?.barActions,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                            .padding(start = Spacing.barInset, end = Spacing.barInset, bottom = Spacing.barBottom),
+                    )
+                }
+                SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (showBar) barSpace else navBottom))
             }
-            if (showBar) {
-                HomeFloatingBar(
-                    mode = stocks?.mode ?: HomeMode.Chats,
-                    withModes = stocks != null,
-                    onMode = { stocks?.onMode?.invoke(it) },
-                    // T18: the listed profile's Hermes cron jobs.
-                    onScheduled = { onScheduled(ScheduledRequest(state.profile, state.profileName)) },
-                    menuEntries = homeMenuEntries(terminalAvailable),
-                    onEntry = { entry ->
-                        when (entry) {
-                            ListMenuEntry.Scheduled -> onScheduled(ScheduledRequest(state.profile, state.profileName))
-                            ListMenuEntry.Terminal -> onTerminal()
-                            ListMenuEntry.Settings -> onSettings()
-                        }
-                    },
-                    stocks = stocks?.barActions,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .padding(start = Spacing.barInset, end = Spacing.barInset, bottom = Spacing.barBottom),
-                )
-            }
-            SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (showBar) barSpace else navBottom))
         }
     }
 }
@@ -328,7 +333,7 @@ private fun pageFor(state: SessionsUiState): Page? = when (val link = state.link
 
 /** The PC block with this screen's state: readings, the two chevrons' open state and New chat. */
 @Composable
-private fun PcBlockHost(state: SessionsUiState, address: String, timeText: (Long) -> String, actions: ListActions, pcs: HomePcs) {
+private fun PcBlockHost(state: SessionsUiState, address: String, timeText: (Long) -> String, actions: ListActions, control: PcControl) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var limitsExpanded by rememberSaveable { mutableStateOf(false) }
     val online = state.link is LinkState.Online
@@ -341,21 +346,19 @@ private fun PcBlockHost(state: SessionsUiState, address: String, timeText: (Long
         limits = limits,
     )
     val newChat = NewChat(
-        enabled = newChatEnabled(state.link, listShown = true, creating = state.creating),
+        enabled = newChatEnabled(state.link, creating = state.creating),
         busy = state.creating,
         onClick = actions::newSession,
     )
-    HomePcSwitcher(pcs, state.link, address, timeText) { control ->
-        PcBlock(
-            control = control,
-            readings = readings,
-            expanded = expanded,
-            onToggle = { expanded = !expanded },
-            limitsExpanded = limitsExpanded,
-            onLimitsToggle = { limitsExpanded = !limitsExpanded },
-            newChat = newChat,
-        )
-    }
+    PcBlock(
+        control = control,
+        readings = readings,
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
+        limitsExpanded = limitsExpanded,
+        onLimitsToggle = { limitsExpanded = !limitsExpanded },
+        newChat = newChat,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -432,10 +435,8 @@ private fun LedgerItemContent(item: LedgerItem, staleAt: String?, actions: ListA
 @Composable
 private fun HomeHead(
     state: SessionsUiState,
-    address: String,
-    timeText: (Long) -> String,
     actions: ListActions,
-    pcs: HomePcs,
+    control: PcControl,
     stocksMode: Boolean,
     chipLine: Boolean,
 ) {
@@ -465,7 +466,7 @@ private fun HomeHead(
                 ProfileAvatarButton(name = it, enabled = state.link is LinkState.Online, onClick = actions::openProfiles)
             }
         }
-        if (chipLine) HomePcChip(pcs, state.link, address, timeText, Modifier.padding(start = titleStart, end = Spacing.blockGutter, bottom = Spacing.xs))
+        if (chipLine) HomePcChip(control, Modifier.padding(start = titleStart, end = Spacing.blockGutter, bottom = Spacing.xs))
     }
 }
 

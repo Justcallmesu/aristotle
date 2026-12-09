@@ -73,7 +73,7 @@ class HomeV3SourceTest {
         assertTrue(head.contains("SquareIconButton("))
         assertTrue("search only in Chats, only with a list", head.contains("if (!stocksMode)") && head.contains("enabled = state.items != null"))
         assertTrue("avatar is disabled offline", head.contains("enabled = state.link is LinkState.Online"))
-        assertTrue(screen.contains("if (state.searching) {\n                    SearchHead(state.query, actions)"))
+        assertTrue(squash(screen).contains("if (state.searching) { SearchHead(state.query, actions)"))
         assertTrue("no bar while searching", screen.contains("val showBar = !state.searching"))
     }
 
@@ -101,7 +101,7 @@ class HomeV3SourceTest {
         assertTrue(nameButton.contains("R.drawable.ic_arrow_drop_down"))
         assertFalse("offline is never red", nameButton.contains("colors.error") || nameButton.contains("MaterialTheme.colorScheme.error"))
         assertTrue("the icon swap leads the status line only offline", nameButton.contains("if (control.statusLive) {"))
-        assertTrue("the sheet and its focus rule are the chip's", screen.contains("HomePcSwitcher(pcs, state.link, address, timeText) { control ->"))
+        assertTrue("the sheet and its focus rule are the chip's", screen.contains("HomePcSwitcher(pcs, state.link, address, timeText) { control ->") && screen.contains("PcBlockHost(state, address, timeText, actions, control)"))
     }
 
     @Test
@@ -109,7 +109,7 @@ class HomeV3SourceTest {
         assertTrue(pcBlock.contains("LargePrimaryButton("))
         assertTrue(pcBlock.contains("enabled = newChat.enabled"))
         assertFalse("never hidden by a condition", Regex("if \\(!?newChat\\.enabled").containsMatchIn(pcBlock))
-        assertTrue(screen.contains("enabled = newChatEnabled(state.link, listShown = true, creating = state.creating)"))
+        assertTrue(screen.contains("enabled = newChatEnabled(state.link, creating = state.creating)"))
         assertTrue("the same action as the FAB had", screen.contains("onClick = actions::newSession"))
         assertEquals("one primary button on Home", 1, homeFiles.sumOf { Regex("LargePrimaryButton\\(").findAll(it).count() })
     }
@@ -174,6 +174,26 @@ class HomeV3SourceTest {
     @Test
     fun stocksModeKeepsItsContentAboveTheBarAndTheChipLineUnderTheTitle() {
         assertTrue(screen.contains("Column(Modifier.weight(1f).padding(bottom = barSpace).consumeWindowInsets(bottom)) { stocks.body(this) }"))
-        assertTrue(screen.contains("HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)"))
+        assertTrue(screen.contains("HomeHead(state, actions, control, stocksMode = stocksShown, chipLine = stocksShown || page != null)"))
+    }
+
+    // ---- one Switch PC sheet host (RD4b MAJOR-3) -------------------------------------------------------------------
+
+    @Test
+    fun oneSwitchPcSheetHostServesTheNameButtonAndTheChipLineAndSitsAboveTheHead() {
+        val uiDir = file("$pkg/ui")
+        val callers = uiDir.walkTopDown().filter { it.extension == "kt" }
+            .filter { Regex("(?<!fun )HomePcSwitcher\\(").containsMatchIn(it.readText()) }
+            .map { it.name }.toList()
+        assertEquals("only Home's content view hosts the sheet", listOf("SessionsScreen.kt"), callers)
+        assertEquals(1, Regex("(?<!fun )HomePcSwitcher\\(").findAll(screen).count())
+        assertEquals("one open state for the sheet", 1, uiDir.walkTopDown().filter { it.extension == "kt" }.sumOf { Regex("var sheetOpen").findAll(it.readText()).count() })
+        val content = screen.substringAfter("fun SessionsContentView(").substringBefore("private class Page(")
+        val host = content.indexOf("HomePcSwitcher(")
+        val head = content.indexOf("HomeHead(")
+        val block = content.indexOf("PcBlockHost(")
+        assertTrue("the host wraps the head and the list: it opens before both", host in 0 until head && head < block)
+        assertFalse("the PC block draws the control it is handed", screen.substringAfter("private fun PcBlockHost(").substringBefore("@OptIn").contains("HomePcSwitcher("))
+        assertFalse("the chip line draws the control it is handed", source("ui/pcs/PcChip.kt").substringAfter("fun HomePcChip(").substringBefore("/** What a PC switch control").contains("HomePcSwitcher("))
     }
 }

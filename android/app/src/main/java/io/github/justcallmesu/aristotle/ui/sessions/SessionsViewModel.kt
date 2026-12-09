@@ -157,6 +157,8 @@ class SessionsViewModel(
     private var listing: SessionFeedEvent.Sessions? = null
     private var waiting: Set<String> = emptySet()
     private var waitingRead: Job? = null
+    private var waitingReadProfile: String? = null
+    private var waitingReadAgain = false
     private var pinned: Set<String> = pins.of(pc.pcId, state.value.profile)
     private var loadingMore = false
     private var feed: Job? = null
@@ -427,6 +429,7 @@ class SessionsViewModel(
         listing = null
         waiting = emptySet()
         waitingRead?.cancel()
+        waitingReadAgain = false
         loadingMore = false
         pinned = pins.of(pc.pcId, profile)
         tree?.cancel()
@@ -511,7 +514,15 @@ class SessionsViewModel(
         // MP4 (MPD5): another PC's state (its session still ending after a switch) reads as connecting here.
         val link = raw.forPc(pc.pcId)
         val wasOnline = state.value.link is LinkState.Online
-        if (link !is LinkState.Online) waitingRead?.cancel()
+        if (link !is LinkState.Online) {
+            waitingRead?.cancel()
+            waitingReadAgain = false
+            // What was read before the drop must not show again on reconnecting before a fresh read answers.
+            if (waiting.isNotEmpty()) {
+                waiting = emptySet()
+                rebuild()
+            }
+        }
         state.update {
             val address = when (link) {
                 is LinkState.Online -> link.endpoint
@@ -573,14 +584,28 @@ class SessionsViewModel(
 
     private fun reason(e: RpcException): String = e.error?.let { error -> error.reason ?: error.message.ifBlank { null } } ?: e.message.orEmpty()
 
-    /** Q175: `session.active_list` after each listing; the rows are built again only when the waiting set changed. */
+    /**
+     * Q175: `session.active_list` after each listing; the rows are built again only when the waiting set changed. A read in
+     * flight for this profile is not cancelled by a newer listing (a burst of listings would starve it): the newer listing
+     * is coalesced into one more read that starts when the running one has applied its answer.
+     */
     private fun readWaiting(profile: String?) {
+        if (waitingRead?.isActive == true && waitingReadProfile == profile) {
+            waitingReadAgain = true
+            return
+        }
         waitingRead?.cancel()
+        waitingReadProfile = profile
         waitingRead = work.launch {
-            val ids = waitingSource(profile)
-            if (profile != state.value.profile || ids == waiting) return@launch
-            waiting = ids
-            rebuild()
+            do {
+                waitingReadAgain = false
+                val ids = waitingSource(profile)
+                if (profile != state.value.profile) return@launch
+                if (ids != waiting) {
+                    waiting = ids
+                    rebuild()
+                }
+            } while (waitingReadAgain)
         }
     }
 

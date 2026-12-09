@@ -1,0 +1,24 @@
+== M8 model sheet no longer covers the dock (BLOCKER-1)
+ChatDockRd5bTest > theModelSheetCoversTheChat FAILED
+    java.lang.AssertionError at ChatDockRd5bTest.kt:59
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 39s
+KILLED: tests failed (exit 1); restored sha256 match
+== M9 a covered open approval is not hidden (BLOCKER-1)
+ChatDockRd5bTest > anApprovalUnderAWindowCannotBeAnsweredAndArmsAfreshWhenTheWindowCloses FAILED
+    java.lang.AssertionError at ChatDockRd5bTest.kt:331
+ChatDockRd5bTest > aCoveredApprovalIsHiddenAndRaisedOnlyOnceNothingCoversIt FAILED
+    java.lang.AssertionError at ChatDockRd5bTest.kt:88
+ChatDockRd5bTest > aCoveredToUncoveredTransitionRestartsTheArmTime FAILED
+    java.lang.AssertionError at ChatDockRd5bTest.kt:116
+ChatDockRd5bTest > anApprovalArrivingUnderAWindowIsHiddenAtOnce FAILED
+    java.lang.AssertionError at ChatDockRd5bTest.kt:100
+KILLED: tests failed (exit 1); restored sha256 match
+== M10 waiting set kept after the link drops (MINOR-4)
+HomeApprovalViewModelTest > anApprovalReadBeforeADisconnectIsNotShownAfterReconnectingUntilAFreshReadAnswers FAILED
+    java.lang.AssertionError at HomeApprovalViewModelTest.kt:168
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 36s
+KILLED: tests failed (exit 1); restored sha256 match
+app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatDock.kt:0
+app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsViewModel.kt:0

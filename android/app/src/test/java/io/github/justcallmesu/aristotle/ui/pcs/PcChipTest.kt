@@ -134,12 +134,12 @@ class PcChipTest {
     @Test
     fun theChipIsUnderTheTitleOnStocksAndTheErrorPagesOnlyAndNoPcLineIsLeft() {
         val content = home.substringAfter("fun SessionsContentView(")
-        val headCall = "HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)"
+        val headCall = "HomeHead(state, actions, control, stocksMode = stocksShown, chipLine = stocksShown || page != null)"
         val head = content.indexOf(headCall)
         val stocksBranch = content.indexOf("if (stocksShown) {")
         val search = content.indexOf("if (state.searching) {")
         assertTrue("the head is drawn before the Stocks / list branches, so Chats, Stocks, offline and error pages all have it", head in (search + 1) until stocksBranch)
-        assertTrue(home.contains("HomePcChip(pcs, state.link, address, timeText, Modifier.padding("))
+        assertTrue(home.contains("HomePcChip(control, Modifier.padding("))
         assertTrue("the chip line is drawn only when asked for", home.contains("if (chipLine) HomePcChip("))
         assertEquals("one chip composable serves the head", 1, Regex("HomePcChip\\(").findAll(home).count())
         assertFalse("the old PC line is gone", home.contains("PcLine(") || home.contains("showPcLine"))

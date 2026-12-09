@@ -16,6 +16,6 @@ fun liveLead(row: SessionRow, stale: Boolean): LiveLead = when {
     else -> LiveLead.None
 }
 
-/** New chat (design.md §5, P7): drawn whenever the PC block is, but enabled only on a live link with the list showing and no create under way. */
-fun newChatEnabled(link: LinkState, listShown: Boolean, creating: Boolean): Boolean =
-    link is LinkState.Online && listShown && !creating
+/** New chat (design.md §5, P7): drawn whenever the PC block is (the list is showing), but enabled only on a live link with no create under way. */
+fun newChatEnabled(link: LinkState, creating: Boolean): Boolean =
+    link is LinkState.Online && !creating

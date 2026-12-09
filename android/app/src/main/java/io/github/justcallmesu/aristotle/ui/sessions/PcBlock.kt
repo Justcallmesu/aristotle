@@ -14,7 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.justcallmesu.aristotle.R
@@ -55,7 +55,7 @@ fun PcBlock(
     newChat: NewChat,
     modifier: Modifier = Modifier,
 ) {
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalConfiguration.current.locales[0]
     val status = readings.status
     Block(modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.blockPadding).animateContentSize()) {

@@ -234,7 +234,7 @@ class PcSettingsUiTest {
     fun theBannerSitsUnderTheHeadOnChatsAndStocksAndClearsItselfWhenItIsNotNews() {
         val home = PcUi.source("ui/sessions/SessionsScreen.kt")
         val content = home.substringAfter("fun SessionsContentView(")
-        val head = content.indexOf("HomeHead(state, address, timeText, actions, pcs, stocksMode = stocksShown, chipLine = stocksShown || page != null)")
+        val head = content.indexOf("HomeHead(state, actions, control, stocksMode = stocksShown, chipLine = stocksShown || page != null)")
         val banner = content.indexOf("RemovedBanner(pcs)")
         val stocks = content.indexOf("if (stocksShown) {")
         val list = content.indexOf("ListBody(state")
