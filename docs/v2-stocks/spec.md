@@ -20,7 +20,7 @@ Each slice is usable on its own and gets its own ticket set after the previous o
 | Q89 | Stocks live behind a switch at the top of Home: Chats \| Stocks. | User. |
 | Q90 | A mockup board for the stock screens first (TD4); Android build after the user picks. | User. |
 | Q91 | Price/P&L colours: green/red as a separate stock palette (stocks-notes contrast table, ≥ 5.4:1 both themes), always with an arrow and a +/- sign; red keeps meaning "error" everywhere else. Amends `docs/design.md` (no-green rule) for stock values only. | User 2026-11-05. |
-| Q92 | Home switch = **title words**: "Chats  Stocks" replace the Aristotle wordmark in Home C's head (no extra height). | User ("Title Words" Tweak), not the board's recommendation. |
+| Q92 | ~~superseded by Q174 (redesign-v3: Chats / Stocks are tabs of the floating bar)~~ Home switch = **title words**: "Chats  Stocks" replace the Aristotle wordmark in Home C's head (no extra height). | User ("Title Words" Tweak), not the board's recommendation. |
 | Q93 | Two-line watchlist rows; ink chart (hollow up candles, filled down). | User. |
 | Q94 | "Open in broker app" opens **Ajaib** (package `ajaib.co.id`, VERIFIED installed on the phone 2026-11-05); a stock-specific deep link is ASSUMED unavailable, so it launches the app. Hidden when Ajaib is not installed. | User. |
 | Q95 | The real aristotle-server runs as a systemd user service on the laptop (installed 2026-11-05 by the PM: `scripts/build-server.sh ~/.local/bin/aristotle-server`, `install --start`). | User. |

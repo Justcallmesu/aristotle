@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aristotle — redesign v3 board (RD1): Home + Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500;600&family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
+<style>
+/*@CSS@*/
+</style>
+</head>
+<body>
+
+<div class="tweaks" role="toolbar" aria-label="Tweaks">
+  <b>Tweaks</b>
+  <div class="seg"><span>View</span><div class="opts" data-tweak="view">
+    <button data-v="board">Board</button><button data-v="proto">Clickable path</button></div></div>
+  <div class="seg"><span>Theme</span><div class="opts" data-tweak="theme">
+    <button data-v="both">Light + dark</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  <div class="seg"><span>Home (path)</span><div class="opts" data-tweak="home">
+    <button data-v="t">Today</button><button data-v="a">A</button><button data-v="b">B (rec.)</button><button data-v="c">C</button></div></div>
+  <div class="seg"><span>Chat (path)</span><div class="opts" data-tweak="chat">
+    <button data-v="t">Today</button><button data-v="a">A</button><button data-v="b">B (rec.)</button><button data-v="c">C</button></div></div>
+  <div class="seg"><span>Language</span><div class="opts" data-tweak="lang">
+    <button data-v="en">EN</button><button data-v="id">ID</button></div></div>
+  <div class="seg"><span>(a) Corners</span><div class="opts" data-tweak="corners">
+    <button data-v="soft">Soft (rec.)</button><button data-v="pill">Pill</button></div></div>
+  <div class="seg"><span>(b) Block radius</span><div class="opts" data-tweak="radius">
+    <button data-v="20">20</button><button data-v="28">28 (rec.)</button></div></div>
+  <div class="seg"><span>(c) Home bottom bar</span><div class="opts" data-tweak="homebar">
+    <button data-v="on">On (rec.)</button><button data-v="off">Off</button></div></div>
+  <div class="seg"><span>Approval on Home</span><div class="opts" data-tweak="waiting">
+    <button data-v="on">Shown (rec., needs data)</button><button data-v="off">As the list gives</button></div></div>
+  <button class="hidebtn" id="hideBar">Hide tweaks</button>
+</div>
+<button class="showbtn" id="showBar">Tweaks</button>
+
+<section class="intro">
+  <h1>Aristotle v3 — Home and Chat options</h1>
+  <p>Spec Q165–Q172. Palette A and the three fonts are unchanged; what changes is composition: fewer boxes, no lines, larger
+  type, tight 6 dp gaps between a few filled blocks, one high-contrast filled button, a floating bar. Every phone is 393 × 873 dp,
+  built only from Compose-buildable parts (tonal Surfaces, no gradient, blur, glow or decorative shadow).
+  Notes and the Compose mapping: <code>docs/design/v3-redesign/design-notes.md</code>.</p>
+  <p>Content is real: session titles from the <code>pm</code> profile, this project's tool calls, the PC values from the v2 card
+  board, strings from <code>strings.xml</code> (EN / ID). Sample values: the four Claude limit percentages. “Approval on Home” draws a state the
+  Home list does not carry yet (the Running page reads it from <code>session.active_list</code>); switch it off to see what the list gives today.
+  Corners, block radius and the bottom bar are the Q172 conflicts; each tweak defaults to the recommendation.</p>
+</section>
+
+<main id="board"></main>
+<div id="proto"><div id="protoPhone"></div><aside class="side">
+  <h2>Clickable path</h2>
+  <ol>
+    <li>Home (option from “Home (path)”): tap a session, the live block or New chat.</li>
+    <li>Chat (option from “Chat (path)”): tap the “5 steps” line to open it, again to close.</li>
+    <li>Back (top left) returns to Home.</li>
+  </ol>
+  <p style="opacity:.75">Theme “Light + dark” shows light here. Every tweak applies.</p>
+  <button class="hidebtn" id="toHome" style="margin:0">Restart at Home</button>
+</aside></div>
+
+<script>
+/*@JS@*/
+</script>
+</body>
+</html>

@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aristotle — redesign v3 board (RD1): Home + Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500;600&family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
+<style>
+/* ===== Fonts (design.md §2, unchanged) ===== */
+body{
+  --f-display:"Literata",Georgia,serif;
+  --f-ui:"Atkinson Hyperlegible Next",system-ui,sans-serif;
+  --f-mono:"Atkinson Hyperlegible Mono",ui-monospace,monospace;
+}
+
+/* ===== Q172 tweaks: control corners (a) and block radius (b). Today (v2) ignores both. ===== */
+body[data-corners="soft"]{--r-btn:14px;--r-btn40:12px;--r-chip:10px;--r-sq:14px;--r-bar:24px;--r-baritem:16px;--r-bubble:20px;--r-tag:8px;--r-inner:16px}
+body[data-corners="pill"]{--r-btn:24px;--r-btn40:20px;--r-chip:16px;--r-sq:20px;--r-bar:32px;--r-baritem:24px;--r-bubble:24px;--r-tag:14px;--r-inner:16px}
+body[data-radius="20"]{--r-block:20px}
+body[data-radius="28"]{--r-block:28px}
+
+/* ===== Palette A (binding, docs/design.md §1) as M3 ColorScheme roles. No other colour exists on a phone. ===== */
+.phone[data-mode="light"]{
+  --surface:#F5EEDF;--surface-lowest:#FFFBF3;--surface-low:#F0E7D5;--surface-c:#EBE1CD;--surface-high:#E5DAC4;--surface-highest:#DFD3BB;
+  --on-surface:#2B2119;--on-surface-variant:#5C4B3C;--outline:#8A7763;--outline-variant:#D3C4AA;
+  --primary:#3B2E23;--on-primary:#F8F0E1;--primary-container:#E7D7BC;--on-primary-container:#2B2119;
+  --secondary-container:#EADCC6;--on-secondary-container:#2B2119;
+  --tertiary:#2C6A5C;--error:#B3261E;--on-error:#FFFFFF;--error-container:#F7D9D2;--on-error-container:#5A110A;
+  --state:rgb(43 33 25 / .08);
+  /* v3 "raised block": surfaceContainerLowest in light, surfaceContainerHigh in dark (design-notes §2) */
+  --raised:var(--surface-lowest);--raised-2:var(--surface-c);--bar:var(--surface-highest);
+}
+.phone[data-mode="dark"]{
+  --surface:#17130F;--surface-lowest:#110E0B;--surface-low:#1F1A15;--surface-c:#231E19;--surface-high:#2D2721;--surface-highest:#38312A;
+  --on-surface:#EDE3D1;--on-surface-variant:#CBBBA4;--outline:#96846F;--outline-variant:#4B4035;
+  --primary:#E8D6B8;--on-primary:#2F241A;--primary-container:#4B3D30;--on-primary-container:#F3E4CA;
+  --secondary-container:#4A3C2E;--on-secondary-container:#F0E0C8;
+  --tertiary:#8BD0BC;--error:#FFB4A9;--on-error:#690003;--error-container:#8C1D13;--on-error-container:#FFDAD4;
+  --state:rgb(237 227 209 / .08);
+  --raised:var(--surface-high);--raised-2:var(--surface-highest);--bar:var(--surface-highest);
+}
+
+/* ===== Board chrome (not part of the app) ===== */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 var(--f-ui);background:#E6E2DA;color:#26221D;-webkit-font-smoothing:antialiased}
+.tweaks{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 24px;
+  background:#E6E2DA;border-bottom:1px solid rgb(0 0 0 / .12)}
+.tweaks b{font:600 14px/1 var(--f-ui)}
+.seg{display:inline-flex;align-items:center;gap:6px}
+.seg>span{font-size:12px;opacity:.72}
+.seg .opts{display:inline-flex;border:1px solid rgb(0 0 0 / .3);border-radius:8px;overflow:hidden}
+.seg button{font:500 13px/1 var(--f-ui);color:inherit;background:transparent;border:0;padding:0 11px;min-height:34px;cursor:pointer}
+.seg button+button{border-left:1px solid rgb(0 0 0 / .3)}
+.seg button[aria-pressed="true"]{background:#26221D;color:#F4F1EA}
+.seg button:focus-visible,.hidebtn:focus-visible{outline:2px solid #26221D;outline-offset:2px}
+.hidebtn{margin-left:auto;font:500 13px/1 var(--f-ui);background:transparent;border:1px solid rgb(0 0 0 / .3);border-radius:8px;min-height:34px;padding:0 12px;cursor:pointer;color:inherit}
+body[data-bar="hidden"] .tweaks{display:none}
+.showbtn{display:none;position:fixed;right:16px;bottom:16px;z-index:60;font:500 13px/1 var(--f-ui);background:#26221D;color:#F4F1EA;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+body[data-bar="hidden"] .showbtn{display:block}
+.intro{max-width:1800px;margin:0 auto;padding:28px 24px 0}
+.intro h1{font:600 30px/1.15 var(--f-display);margin:0 0 8px}
+.intro p{margin:0 0 6px;max-width:100ch;opacity:.84;text-wrap:pretty}
+.intro code,.group code,figcaption code{font-family:var(--f-mono);font-size:.9em}
+#board{max-width:1800px;margin:0 auto;padding:4px 24px 96px}
+.group{padding:28px 0 8px;border-top:1px solid rgb(0 0 0 / .12);margin-top:24px}
+.group>h2{font:600 24px/1.2 var(--f-display);margin:0 0 4px}
+.group>p{margin:0 0 10px;max-width:110ch;opacity:.8;font-size:14px;text-wrap:pretty}
+.opt{margin:18px 0 8px}
+.opt>h3{font:600 18px/1.25 var(--f-display);margin:0 0 4px}
+.opt>h3 .rec{font:600 12px/1 var(--f-ui);letter-spacing:.3px;background:#26221D;color:#F4F1EA;border-radius:6px;padding:4px 7px;margin-left:8px;vertical-align:3px}
+.opt>ul{margin:0 0 14px;padding-left:18px;max-width:110ch;font-size:14px;opacity:.82}
+.opt>ul li{margin:1px 0}
+.row{display:flex;flex-wrap:wrap;gap:24px 20px;align-items:flex-start}
+.shot{margin:0;display:flex;flex-direction:column;gap:8px;width:413px}
+.shot figcaption{font-size:13px;line-height:1.45}
+.shot figcaption b{font-size:13px}
+body[data-theme="light"] .shot[data-mode="dark"],body[data-theme="dark"] .shot[data-mode="light"]{display:none}
+#proto{display:none;padding:24px 16px 96px;justify-content:center;gap:32px;align-items:flex-start}
+#proto .side{max-width:340px;font-size:14px}
+#proto .side h2{font:600 20px/1.2 var(--f-display);margin:0 0 8px}
+#proto .side ol{padding-left:18px;margin:0 0 12px}
+body[data-view="proto"] #board,body[data-view="proto"] .intro{display:none}
+body[data-view="proto"] #proto{display:flex}
+
+/* ===== Phone frame: 393 x 873 dp (CSS px = dp) ===== */
+.phone{width:413px;height:893px;padding:10px;border-radius:46px;background:#1A1918;flex:none;box-shadow:0 1px 2px rgb(0 0 0 / .2),0 12px 32px rgb(0 0 0 / .16)}
+.screen{position:relative;width:393px;height:873px;border-radius:36px;overflow:hidden;background:var(--surface);color:var(--on-surface);
+  font:400 14px/20px var(--f-ui);display:flex;flex-direction:column}
+.statusbar{height:32px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 22px 0 26px;font:500 13px/1 var(--f-ui);font-variant-numeric:tabular-nums}
+.statusbar .si{display:flex;gap:4px;align-items:center}.statusbar .ms{font-size:16px}
+.navbar{height:24px;flex:none;display:grid;place-items:center}
+.navbar i{display:block;width:108px;height:4px;border-radius:2px;background:var(--on-surface);opacity:.4}
+.app{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ===== Shared type + atoms ===== */
+.ms{font-family:"Material Symbols Outlined";font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;
+  text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 24;flex:none}
+.ms.fill{font-variation-settings:"FILL" 1,"wght" 400,"GRAD" 0,"opsz" 24}
+.s14{font-size:14px}.s16{font-size:16px}.s18{font-size:18px}.s20{font-size:20px}
+.muted{color:var(--on-surface-variant)}
+.live{color:var(--tertiary)}.err{color:var(--error)}
+.mono{font-family:var(--f-mono)}
+.num{font-variant-numeric:tabular-nums}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+[data-go],[data-toggle]{cursor:pointer}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--tertiary);border-right-color:transparent;flex:none;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none;transform:rotate(45deg)}}
+.cursor{display:inline-block;width:8px;height:17px;background:var(--tertiary);vertical-align:-3px;margin-left:2px;border-radius:1px}
+.pmark{display:inline-grid;place-items:center;width:16px;height:16px;flex:none;border-radius:4px;background:var(--secondary-container);
+  color:var(--on-secondary-container);font:600 11px/1 var(--f-display)}
+
+/* ============================================================================================
+   TODAY (v2 as built): Soft v2 radii, fixed; redrawn from docs/design/v2/mockups.html + the app
+   ============================================================================================ */
+.o-t{--v-sm:12px;--v-md:16px;--v-lg:20px;--v-comp:24px}
+.o-t .icbtn{width:48px;height:48px;display:grid;place-items:center;color:var(--on-surface-variant);border-radius:50%;flex:none}
+.o-t .bighead{display:flex;align-items:flex-start;gap:8px;padding:12px 8px 4px 16px}
+.o-t .bighead .tt{flex:1;min-width:0}
+.words{display:flex;align-items:baseline;gap:16px}
+.words .on{font:600 28px/36px var(--f-display);color:var(--on-surface)}
+.words .off{font:500 22px/28px var(--f-display);color:var(--on-surface-variant)}
+.o-t .pcrow{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:36px}
+.o-t .pcchip{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 6px 0 10px;border-radius:var(--v-sm);border:1px solid var(--outline);
+  font:600 14px/20px var(--f-ui);color:var(--on-surface)}
+.o-t .pcchip .ms{font-size:18px;color:var(--on-surface-variant)}
+.avbtn{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:48px;max-width:80px;padding:4px 4px 2px;color:var(--on-surface-variant)}
+.avatar{width:40px;height:40px;flex:none;border-radius:16px;display:grid;place-items:center;background:var(--secondary-container);color:var(--on-secondary-container);font:600 19px/1 var(--f-display)}
+.avbtn .pl{font:600 11px/14px var(--f-ui);letter-spacing:.3px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o-t .card{background:var(--surface-low);border-radius:var(--v-lg);margin:0 16px 8px}
+.meters{display:grid;grid-template-columns:1fr 1fr 1.55fr;gap:16px}
+.m-l{font:600 12px/16px var(--f-ui);letter-spacing:.3px;color:var(--on-surface-variant);white-space:nowrap}
+.m-v{font:600 16px/24px var(--f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.m-v .u{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant)}
+.lin{display:flex;gap:4px;height:4px;width:100%;margin-top:6px}
+.lin i,.lin b{display:block;height:4px;border-radius:2px;flex-basis:0}
+.lin i{background:var(--primary)}
+.lin b{background:var(--surface-highest)}
+.o-t .pchead{display:flex;gap:8px;padding:12px 8px 14px 16px}
+.o-t .pchead .meters{flex:1}
+.o-t .chev{width:24px;color:var(--on-surface-variant)}
+.o-t .limits{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:10px 16px}
+.o-t .limits .m-l{font:500 11px/16px var(--f-ui)}
+.o-t .sec{display:flex;align-items:center;gap:8px;padding:16px 16px 8px;font:600 12px/16px var(--f-ui);letter-spacing:.3px;color:var(--on-surface-variant)}
+.o-t .cards{display:flex;gap:12px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}
+.o-t .lcard{flex:none;width:300px;min-height:132px;padding:14px 16px;border-radius:var(--v-lg);background:var(--surface-low);display:flex;flex-direction:column;gap:6px}
+.o-t .lcard .top{display:flex;align-items:center;gap:6px;font:600 12px/16px var(--f-ui)}
+.o-t .lcard .top .tm{margin-left:auto;font-weight:400;color:var(--on-surface-variant)}
+.o-t .lcard .t{font:500 18px/24px var(--f-display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.o-t .lcard .foot{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);margin-top:auto}
+.o-t .ledger{display:grid;grid-template-columns:56px 1fr;column-gap:4px;padding:14px 16px;min-height:52px;align-items:center}
+.o-t .ledger .tm{font:400 13px/24px var(--f-ui);font-variant-numeric:tabular-nums;color:var(--on-surface-variant)}
+.o-t .ledger .t{font:400 16px/24px var(--f-ui)}
+.o-t .bab{flex:none;height:80px;display:flex;align-items:center;gap:4px;padding:0 16px 0 4px;background:var(--surface-c)}
+.o-t .bab .fab{margin-left:auto;width:56px;height:56px;border-radius:var(--v-lg);display:grid;place-items:center;background:var(--primary-container);color:var(--on-primary-container)}
+/* Today chat */
+.o-t .topbar{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px}
+.o-t .topbar .tt{flex:1;min-width:0;padding:0 4px}
+.ctitle{font:500 18px/24px var(--f-display)}
+.subline{display:flex;align-items:center;gap:4px;font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);white-space:nowrap;min-width:0}
+.subline .ms{font-size:14px}
+.subline b{font-weight:600}
+.transcript{display:flex;flex-direction:column;padding:4px 16px 16px}
+.msg{font:400 15px/23px var(--f-ui);color:var(--on-surface)}
+.msg p{margin:0 0 12px}.msg p:last-child{margin-bottom:0}
+.msg ul{margin:0 0 12px;padding-left:20px}.msg li{margin:2px 0}
+.msg code{font:400 13px/18px var(--f-mono);background:var(--surface-high);border-radius:4px;padding:1px 4px}
+.g4{margin-top:4px}.g12{margin-top:12px}.g20{margin-top:20px}.g28{margin-top:28px}
+.o-t .bubble{align-self:flex-end;max-width:82%;background:var(--secondary-container);color:var(--on-secondary-container);border-radius:var(--v-lg);padding:10px 14px;font:400 15px/23px var(--f-ui)}
+.o-t .qline{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;border-radius:var(--v-md);background:var(--surface-low);color:var(--on-surface-variant);font:400 13px/18px var(--f-ui)}
+.o-t .qline .ms{font-size:18px}
+.steps{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--on-surface-variant);font:600 14px/20px var(--f-ui);align-self:flex-start;max-width:100%;padding-right:4px}
+.steps .chev{font-size:20px;transition:transform .3s cubic-bezier(.05,.7,.1,1)}
+.steps .lbl,.steps .fl{white-space:nowrap;flex:none}
+.steps .last{font:400 13px/18px var(--f-mono);flex:0 1 auto}
+.steps .lbl.live{color:var(--tertiary)}
+.steps .fl{color:var(--error);font-weight:600}
+.stepwrap.open .steps .chev{transform:rotate(180deg)}
+.steplist{display:none;margin-top:4px;padding:4px 0}
+.stepwrap.open .steplist{display:block}
+.step{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px}
+.step .ms{font-size:18px;color:var(--on-surface-variant)}
+.step .nm{font:600 13px/18px var(--f-mono);flex:none}
+.step .ar{font:400 13px/18px var(--f-mono);color:var(--on-surface-variant);flex:1}
+.step .dur{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums;flex:none}
+.step .dur.err{color:var(--error);font-weight:600}
+.step.think .nm{font:italic 400 13px/18px var(--f-ui);color:var(--on-surface-variant)}
+.out{margin:0 12px 8px 40px;padding:8px 12px;border-radius:12px;background:var(--surface-highest);font:400 11.5px/17px var(--f-mono);white-space:pre;overflow-x:auto;color:var(--on-surface);scrollbar-width:none}
+.o-t .steplist{border-radius:var(--v-md);background:var(--surface-low)}
+.code{position:relative;margin:4px 0 12px;padding:10px 44px 10px 12px;border-radius:12px;background:var(--surface-highest);font:400 11.5px/17px var(--f-mono);white-space:pre;overflow-x:auto;color:var(--on-surface);scrollbar-width:none}
+.code .cp{position:absolute;top:2px;right:2px;width:40px;height:40px;display:grid;place-items:center;color:var(--on-surface-variant)}
+.code .ms{font-size:18px}
+.o-t .stack{margin:4px 12px 0;border-radius:var(--v-md);background:var(--surface-low);padding:4px 0}
+.shead{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 4px 0 12px;font:600 14px/20px var(--f-ui);color:var(--on-surface-variant)}
+.shead .ms{font-size:20px}
+.shead .lbl{flex:1}
+.shead.live .lbl{color:var(--tertiary)}
+.shead .see{font:600 14px/20px var(--f-ui);color:var(--primary);padding:0 12px;min-height:40px;display:grid;place-items:center}
+.srow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 4px 8px 12px}
+.srow .tx{flex:1;min-width:0}
+.srow .g{font:400 14px/20px var(--f-ui)}
+.srow .st{font:400 13px/18px var(--f-mono);color:var(--on-surface-variant)}
+.srow .tm{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.srow .meta{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.srow .meta b{color:var(--tertiary);font-weight:600}
+.srow .stopi{width:40px;height:40px;display:grid;place-items:center;color:var(--error)}
+.o-t .czone{flex:none;padding:6px 12px 8px}
+.o-t .above{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px 8px}
+.o-t .wait{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 8px;border-radius:var(--v-sm);background:var(--error-container);color:var(--on-error-container);font:600 14px/20px var(--f-ui)}
+.o-t .wait .ms{font-size:18px}
+.queued{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 4px 0 12px;font:400 13px/18px var(--f-ui)}
+.queued .k{font:600 12px/16px var(--f-ui);color:var(--on-surface-variant);flex:none}
+.queued .x{width:40px;height:40px;display:grid;place-items:center;color:var(--on-surface-variant)}
+.o-t .queued{border-radius:var(--v-md);background:var(--surface-low)}
+.o-t .composer{border-radius:var(--v-comp);background:var(--surface-high);padding:4px}
+.ta{padding:10px 12px 6px;font:400 16px/24px var(--f-ui);color:var(--on-surface-variant);min-height:40px}
+.ta.has{color:var(--on-surface)}
+.ta .caret{display:inline-block;width:2px;height:20px;background:var(--primary);vertical-align:-4px;margin-left:1px}
+.acts{display:flex;align-items:center;gap:8px}
+.acts .sp{flex:1}
+.o-t .acts .icbtn{width:40px;height:40px;border-radius:12px}
+.o-t .mchip{height:32px;display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 10px;border-radius:var(--v-sm);background:var(--surface-highest);font:500 13px/18px var(--f-mono);max-width:250px}
+.o-t .mchip .ms{font-size:18px;color:var(--on-surface-variant)}
+.sqb{width:40px;height:40px;display:grid;place-items:center;flex:none}
+.sqb .ms{font-size:20px}
+.o-t .sqb{border-radius:12px}
+.sqb.send{background:var(--primary);color:var(--on-primary)}
+.sqb.send.off{background:color-mix(in srgb,var(--on-surface) 12%,transparent);color:color-mix(in srgb,var(--on-surface) 38%,transparent)}
+.sqb.stop{background:var(--error-container);color:var(--on-error-container)}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;font:600 14px/20px var(--f-ui);white-space:nowrap;flex:none}
+.o-t .btn{border-radius:12px}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
+.btn.outl-err{border:1px solid var(--outline);color:var(--error)}
+.btn.text{color:var(--primary);padding:0 12px}
+.hint{padding:6px 12px 0;font:400 12px/16px var(--f-ui);color:var(--on-surface-variant)}
+
+/* ============================================================================================
+   v3 shared (A, B, C): blocks, square buttons, floating bar
+   ============================================================================================ */
+.v3 .blk{background:var(--raised);border-radius:var(--r-block)}
+.v3 .sq{width:40px;height:40px;margin:4px;border-radius:var(--r-sq);display:grid;place-items:center;flex:none;background:var(--raised);color:var(--on-surface)}
+.v3 .sq .ms{font-size:22px}
+.v3 .sq.ghost{background:transparent;color:var(--on-surface-variant)}
+.v3 .btn{border-radius:var(--r-btn40)}
+.v3 .btn.big{height:48px;border-radius:var(--r-btn);font:600 16px/24px var(--f-ui);gap:10px}
+.v3 .btn.big .ms{font-size:20px}
+.v3 .btn.w{width:100%}
+.v3 .btn.grow{flex:1}
+.v3 .sqb{border-radius:var(--r-sq)}
+.v3 .hdtitle{font:400 36px/44px var(--f-display);letter-spacing:-.25px}
+.v3 .words .on{font:400 36px/44px var(--f-display);letter-spacing:-.25px}
+.v3 .words .off{font:400 22px/28px var(--f-display)}
+.v3 .avatar{border-radius:var(--r-sq)}
+.lbl-m{font:600 12px/16px var(--f-ui);letter-spacing:.3px;color:var(--on-surface-variant)}
+.linkbtn{font:600 14px/20px var(--f-ui);color:var(--primary);min-height:40px;padding:0 8px;display:inline-grid;place-items:center}
+/* floating bottom bar: one opaque Surface, no shadow (Q168); active item = filled square */
+.fbar{position:absolute;left:12px;right:12px;bottom:8px;height:64px;border-radius:var(--r-bar);background:var(--bar);display:flex;align-items:center;
+  justify-content:space-around;padding:0 8px;z-index:4}
+.fbar .it{width:48px;height:48px;border-radius:var(--r-baritem);display:grid;place-items:center;color:var(--on-surface-variant)}
+.fbar .it.on{background:var(--primary);color:var(--on-primary)}
+.fbar .it.on .ms{font-variation-settings:"FILL" 1,"wght" 400,"GRAD" 0,"opsz" 24}
+.fbar-wrap{position:absolute;left:12px;right:12px;bottom:8px;display:flex;gap:6px;z-index:4}
+.fbar-wrap .fbar{position:static;flex:1}
+.fbar-wrap .newsq{width:64px;height:64px;border-radius:var(--r-bar);background:var(--primary);color:var(--on-primary);display:grid;place-items:center;flex:none}
+.newfab{position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:var(--r-baritem);background:var(--primary);color:var(--on-primary);display:grid;place-items:center;z-index:4}
+.bigzone{flex:none;padding:8px 12px 8px}
+.pcline{display:flex;align-items:center;gap:6px;min-height:36px;font:400 14px/20px var(--f-ui);color:var(--on-surface-variant);white-space:nowrap}
+.pcline .nm{display:inline-flex;align-items:center;gap:2px;font:600 14px/20px var(--f-ui);color:var(--on-surface)}
+.pcline .nm .ms{font-size:20px;color:var(--on-surface-variant)}
+
+/* ---------- Home A (conservative) ---------- */
+.o-a .bighead{display:flex;align-items:flex-start;gap:8px;padding:12px 8px 4px 16px}
+.o-a .bighead .tt{flex:1;min-width:0}
+.o-a .words .on{font:400 32px/40px var(--f-display)}
+.o-a .hdtitle{font:400 32px/40px var(--f-display)}
+.o-a .pcblk{margin:4px 12px 0;padding:14px 16px 14px;display:flex;flex-direction:column;gap:14px;background:var(--surface-low)}
+.o-a .pcblk .meters{flex:1}
+.o-a .limrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.o-a .limrow .m-l{font:500 11px/16px var(--f-ui)}
+.o-a .sec{display:flex;align-items:center;gap:8px;padding:20px 16px 8px;font:600 12px/16px var(--f-ui);letter-spacing:.3px;color:var(--on-surface-variant)}
+.o-a .cards{display:flex;gap:6px;overflow-x:auto;padding:0 12px 4px;scrollbar-width:none}
+.o-a .lcard{flex:none;width:300px;min-height:128px;padding:16px 18px;border-radius:var(--r-block);background:var(--surface-low);display:flex;flex-direction:column;gap:6px}
+.o-a .lcard .top{display:flex;align-items:center;gap:6px;font:600 12px/16px var(--f-ui)}
+.o-a .lcard .top .tm{margin-left:auto;font-weight:400;color:var(--on-surface-variant)}
+.o-a .lcard .t{font:400 20px/26px var(--f-display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.o-a .lcard .foot{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);margin-top:auto}
+.o-a .ledger{display:grid;grid-template-columns:56px 1fr;column-gap:4px;padding:14px 16px;min-height:52px;align-items:center}
+.o-a .ledger .tm{font:400 13px/24px var(--f-ui);font-variant-numeric:tabular-nums;color:var(--on-surface-variant)}
+.o-a .ledger .t{font:400 16px/24px var(--f-ui)}
+.o-a .fbar{justify-content:flex-start;gap:4px;padding:0 8px 0 4px;background:var(--surface-c)}
+.o-a .fbar .it.new{margin-left:auto;background:var(--primary);color:var(--on-primary)}
+/* Chat A */
+.o-a .topbar{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px}
+.o-a .topbar .tt{flex:1;min-width:0;padding:0 4px}
+.o-a .icbtn{width:48px;height:48px;display:grid;place-items:center;color:var(--on-surface);border-radius:50%;flex:none}
+.o-a .bubble{align-self:flex-end;max-width:82%;background:var(--secondary-container);color:var(--on-secondary-container);border-radius:var(--r-bubble);padding:10px 14px;font:400 15px/23px var(--f-ui)}
+.o-a .qline{display:flex;align-items:center;gap:10px;min-height:36px;color:var(--on-surface-variant);font:400 13px/18px var(--f-ui)}
+.o-a .qline .ms{font-size:18px}
+.o-a .steplist{border-radius:var(--r-inner);background:var(--surface-low)}
+.o-a .stack{margin:4px 12px 0;border-radius:var(--r-block);background:var(--surface-low);padding:6px 0}
+.o-a .czone{flex:none;padding:6px 12px 8px}
+.o-a .above{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px 8px}
+.o-a .wait{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 8px;border-radius:var(--r-chip);background:var(--error-container);color:var(--on-error-container);font:600 14px/20px var(--f-ui)}
+.o-a .wait .ms{font-size:18px}
+.o-a .queued{border-radius:var(--r-inner);background:var(--surface-low)}
+.o-a .composer{border-radius:var(--r-block);background:var(--surface-high);padding:4px}
+.o-a .acts .icbtn{width:40px;height:40px;border-radius:var(--r-sq);color:var(--on-surface-variant)}
+.o-a .mchip{height:32px;display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 10px;border-radius:var(--r-chip);background:var(--surface-highest);font:500 13px/18px var(--f-mono);max-width:250px}
+.o-a .mchip .ms{font-size:18px;color:var(--on-surface-variant)}
+
+/* ---------- Home B (strong fit: few large blocks) ---------- */
+.o-b .head{display:flex;align-items:flex-start;gap:4px;padding:8px 8px 12px 20px}
+.o-b .head .tt{flex:1;min-width:0;padding-top:4px}
+.o-b .head .avbtn{padding-top:0}
+.o-b .stack6{display:flex;flex-direction:column;gap:6px;padding:0 8px}
+.o-b .pc{padding:18px 20px 20px}
+.o-b .pc .r1{display:flex;align-items:flex-start;gap:8px}
+.o-b .pc .r1 .tt{flex:1;min-width:0}
+.o-b .pc .name{display:inline-flex;align-items:center;gap:2px;font:400 28px/36px var(--f-display);min-height:48px}
+.o-b .pc .name .ms{font-size:24px;color:var(--on-surface-variant)}
+.o-b .pc .via{font:400 14px/20px var(--f-ui);color:var(--on-surface-variant)}
+.o-b .meters{margin-top:18px}
+.o-b .m-v,.o-c .m-v{font:400 22px/28px var(--f-ui)}
+.o-b .lin b{background:var(--raised-2)}
+.o-b .lim{margin-top:16px;display:flex;flex-direction:column;gap:4px;font:400 13px/18px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.o-b .lim .lv{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px}
+.o-b .lim b{font-weight:600;color:var(--on-surface)}
+.o-b .pc .btn.big{margin-top:18px}
+.o-b .bh{display:flex;align-items:center;gap:8px;padding:12px 8px 4px 20px;min-height:48px}
+.o-b .bh .lbl-m{flex:1}
+.o-b .lrow{display:flex;gap:12px;padding:10px 20px 12px;min-height:64px;align-items:flex-start}
+.o-b .lrow .tx{flex:1;min-width:0}
+.o-b .lrow .s{display:flex;align-items:center;gap:6px;font:600 12px/16px var(--f-ui)}
+.o-b .lrow .s .n{font-weight:400;color:var(--on-surface-variant)}
+.o-b .lrow .t{font:400 16px/24px var(--f-ui);margin-top:4px}
+.o-b .lrow .tm{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.o-b .hist{padding:4px 0 8px}
+.o-b .dl{display:flex;align-items:center;gap:6px;padding:16px 20px 4px}
+.o-b .dl:first-child{padding-top:14px}
+.o-b .hr{display:grid;grid-template-columns:52px 1fr;gap:4px;padding:12px 20px;min-height:48px;align-items:center}
+.o-b .hr .tm{font:400 13px/20px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.o-b .hr .t{font:400 16px/24px var(--f-ui)}
+.o-b .endpad{height:96px}
+/* Chat B */
+.o-b .ctop{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px 0 4px}
+.o-b .ctop .tt{flex:1;min-width:0;padding:0 6px}
+.o-b .model{display:inline-flex;align-items:center;gap:4px;font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);min-height:20px;max-width:100%}
+.o-b .model .mono{font-size:12px}
+.o-b .model .ms{font-size:16px}
+.o-b .transcript{padding:4px 16px 16px}
+.o-b .bubble,.o-c .bubble{align-self:flex-end;max-width:82%;background:var(--secondary-container);color:var(--on-secondary-container);border-radius:var(--r-bubble);padding:12px 16px;font:400 15px/23px var(--f-ui)}
+.o-b .qline,.o-c .qline{display:flex;align-items:center;gap:10px;min-height:36px;color:var(--on-surface-variant);font:400 13px/18px var(--f-ui)}
+.o-b .qline .ms,.o-c .qline .ms{font-size:18px}
+.o-b .steplist,.o-c .steplist{border-radius:var(--r-inner);background:var(--raised)}
+.o-b .dock{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px}
+.o-b .appr{padding:16px 20px 12px}
+.apr-h{display:flex;align-items:center;gap:6px;font:600 14px/20px var(--f-ui)}
+.apr-h .ms{font-size:18px}
+.apr-h .w{margin-left:auto;font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.apr-t{font:400 22px/28px var(--f-display);margin-top:8px}
+.cmd{margin-top:10px;border-radius:12px;background:var(--surface-highest);padding:10px 12px;font:400 13px/19px var(--f-mono);white-space:pre;overflow-x:auto;scrollbar-width:none}
+.apr-r{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);margin-top:8px}
+.apr-b{display:flex;gap:8px;margin-top:14px}
+.apr-b .btn.outl-err{border-color:var(--outline)}
+.apr-m{display:flex;justify-content:space-between;margin:4px -8px 0}
+.o-b .stk{padding:6px 0}
+.v3 .shead{padding:0 4px 0 16px;min-height:40px}
+.v3 .srow{padding:8px 4px 8px 16px}
+.v3 .srow .stopi{border-radius:var(--r-sq)}
+.o-b .comp{padding:4px}
+.o-b .comp .acts,.o-c .comp .acts{padding:0 0 0 0}
+.v3 .acts .ghost{width:40px;height:40px;border-radius:var(--r-sq);display:grid;place-items:center;color:var(--on-surface-variant)}
+.o-b .queued,.o-c .queued{border-radius:var(--r-inner);background:var(--raised-2)}
+
+/* ---------- Home C (divergent: editorial, one hero) ---------- */
+.o-c .head{display:flex;align-items:flex-start;gap:4px;padding:8px 8px 4px 20px}
+.o-c .head .tt{flex:1;min-width:0;padding-top:4px}
+.o-c .pcl{padding:0 12px 0 20px}
+.o-c .pcm{display:flex;align-items:center;gap:12px;font:400 13px/18px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums;min-height:40px;white-space:nowrap}
+.o-c .pcm b{font-weight:600;color:var(--on-surface)}
+.o-c .pcm .ms{margin-left:auto;font-size:20px}
+.o-c .pcm.lim{min-height:36px;margin-top:-6px}
+.o-c .hero{margin:8px 8px 0;padding:16px 20px 8px}
+.o-c .hero .hh{display:flex;align-items:center;margin:0 -8px 0 0}
+.o-c .hero .hh .lbl-m{flex:1}
+.o-c .hero .st{display:flex;align-items:center;gap:6px;font:600 12px/16px var(--f-ui);margin-top:6px}
+.o-c .hero .big{font:400 26px/34px var(--f-display);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.o-c .hero .meta{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);margin-top:6px}
+.o-c .hero .second{display:flex;gap:12px;align-items:flex-start;padding:14px 0 8px;margin-top:10px}
+.o-c .hero .second .tx{flex:1;min-width:0}
+.o-c .hero .second .s{display:flex;align-items:center;gap:6px;font:600 12px/16px var(--f-ui)}
+.o-c .hero .second .t{font:400 16px/24px var(--f-ui);margin-top:2px}
+.o-c .hero .second .tm{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant)}
+.o-c .day{display:flex;align-items:baseline;gap:10px;padding:28px 20px 6px}
+.o-c .day .d{font:400 22px/28px var(--f-display)}
+.o-c .day .dt{font:400 13px/18px var(--f-ui);color:var(--on-surface-variant)}
+.o-c .day .ms{font-size:18px;color:var(--on-surface-variant);align-self:center}
+.o-c .er{padding:8px 20px;min-height:56px}
+.o-c .er .tm{font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.o-c .er .t{font:400 16px/24px var(--f-ui)}
+.o-c .endpad{height:96px}
+/* Chat C */
+.o-c .ctop{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px 0 4px}
+.o-c .ctop .tt{flex:1;min-width:0;padding:0 6px}
+.o-c .model{display:inline-flex;align-items:center;gap:4px;font:400 12px/16px var(--f-ui);color:var(--on-surface-variant);min-height:20px;max-width:100%}
+.o-c .model .ms{font-size:16px}
+.o-c .transcript{padding:8px 20px 16px}
+.o-c .prompt{font:400 20px/28px var(--f-display);color:var(--on-surface);text-wrap:pretty}
+.o-c .prompt .who{display:block;font:600 12px/16px var(--f-ui);letter-spacing:.3px;color:var(--on-surface-variant);margin-bottom:4px}
+.o-c .dock{flex:none;margin:6px 8px 8px;padding:4px 4px 4px;background:var(--raised);border-radius:var(--r-block);display:flex;flex-direction:column}
+.o-c .dock .dh{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px 0 14px;font:600 13px/18px var(--f-ui)}
+.o-c .dock .dh .r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font:600 13px/18px var(--f-ui);color:var(--on-surface-variant);min-height:40px;padding:0 6px 0 10px}
+.o-c .dock .dh .r .ms{font-size:20px}
+.o-c .dock .appr{padding:6px 14px 6px}
+.o-c .dock .srow{padding:6px 4px 6px 14px;min-height:52px}
+.o-c .dock .shead{padding:0 4px 0 14px}
+.o-c .field{border-radius:calc(var(--r-block) - 4px);background:var(--raised-2);padding:4px;margin-top:2px}
+
+</style>
+</head>
+<body>
+
+<div class="tweaks" role="toolbar" aria-label="Tweaks">
+  <b>Tweaks</b>
+  <div class="seg"><span>View</span><div class="opts" data-tweak="view">
+    <button data-v="board">Board</button><button data-v="proto">Clickable path</button></div></div>
+  <div class="seg"><span>Theme</span><div class="opts" data-tweak="theme">
+    <button data-v="both">Light + dark</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  <div class="seg"><span>Home (path)</span><div class="opts" data-tweak="home">
+    <button data-v="t">Today</button><button data-v="a">A</button><button data-v="b">B (rec.)</button><button data-v="c">C</button></div></div>
+  <div class="seg"><span>Chat (path)</span><div class="opts" data-tweak="chat">
+    <button data-v="t">Today</button><button data-v="a">A</button><button data-v="b">B (rec.)</button><button data-v="c">C</button></div></div>
+  <div class="seg"><span>Language</span><div class="opts" data-tweak="lang">
+    <button data-v="en">EN</button><button data-v="id">ID</button></div></div>
+  <div class="seg"><span>(a) Corners</span><div class="opts" data-tweak="corners">
+    <button data-v="soft">Soft (rec.)</button><button data-v="pill">Pill</button></div></div>
+  <div class="seg"><span>(b) Block radius</span><div class="opts" data-tweak="radius">
+    <button data-v="20">20</button><button data-v="28">28 (rec.)</button></div></div>
+  <div class="seg"><span>(c) Home bottom bar</span><div class="opts" data-tweak="homebar">
+    <button data-v="on">On (rec.)</button><button data-v="off">Off</button></div></div>
+  <div class="seg"><span>Approval on Home</span><div class="opts" data-tweak="waiting">
+    <button data-v="on">Shown (rec., needs data)</button><button data-v="off">As the list gives</button></div></div>
+  <button class="hidebtn" id="hideBar">Hide tweaks</button>
+</div>
+<button class="showbtn" id="showBar">Tweaks</button>
+
+<section class="intro">
+  <h1>Aristotle v3 — Home and Chat options</h1>
+  <p>Spec Q165–Q172. Palette A and the three fonts are unchanged; what changes is composition: fewer boxes, no lines, larger
+  type, tight 6 dp gaps between a few filled blocks, one high-contrast filled button, a floating bar. Every phone is 393 × 873 dp,
+  built only from Compose-buildable parts (tonal Surfaces, no gradient, blur, glow or decorative shadow).
+  Notes and the Compose mapping: <code>docs/design/v3-redesign/design-notes.md</code>.</p>
+  <p>Content is real: session titles from the <code>pm</code> profile, this project's tool calls, the PC values from the v2 card
+  board, strings from <code>strings.xml</code> (EN / ID). Sample values: the four Claude limit percentages. “Approval on Home” draws a state the
+  Home list does not carry yet (the Running page reads it from <code>session.active_list</code>); switch it off to see what the list gives today.
+  Corners, block radius and the bottom bar are the Q172 conflicts; each tweak defaults to the recommendation.</p>
+</section>
+
+<main id="board"></main>
+<div id="proto"><div id="protoPhone"></div><aside class="side">
+  <h2>Clickable path</h2>
+  <ol>
+    <li>Home (option from “Home (path)”): tap a session, the live block or New chat.</li>
+    <li>Chat (option from “Chat (path)”): tap the “5 steps” line to open it, again to close.</li>
+    <li>Back (top left) returns to Home.</li>
+  </ol>
+  <p style="opacity:.75">Theme “Light + dark” shows light here. Every tweak applies.</p>
+  <button class="hidebtn" id="toHome" style="margin:0">Restart at Home</button>
+</aside></div>
+
+<script>
+/* ---------------- visible UI copy: EN / ID from android/app/src/main/res/values(-in)/strings.xml ----------------
+   Keys marked NEW are copy this board proposes (not in strings.xml yet); design-notes §7 lists them. */
+const STR = {
+  en: {
+    chats:"Chats", stocks:"Stocks", live_now:"Live now", running:"Running", now:"now", pinned:"Pinned on this phone", pinned_short:"Pinned",
+    today:"Today", yesterday:"Yesterday", earlier:"Earlier", today_d:"Today · Tue 8 Dec", yday_d:"Yesterday · Mon 7 Dec",
+    tue8:"Tue 8 Dec", mon7:"Mon 7 Dec",
+    new_chat:"New chat", via_ts:"via Tailscale", battery:"Battery", cpu:"CPU", ram:"RAM", msgs:n=>`${n} messages`,
+    search:"Search sessions", scheduled:"Scheduled jobs", more:"More actions", see_all:"See all",
+    needs_approval:"Needs your approval", running_step:n=>`Running · step ${n}`, steps:n=>`${n} steps`, steps_running:n=>`Running · ${n} steps`,
+    failed:n=>`${n} failed`, thought:n=>`Thought for ${n} s`, placeholder:"Message Hermes", send:"Send", stop:"Stop", queue:"Queue", steer:"Steer",
+    steer_hint:"Steer joins the running turn. Queue sends after it.", queued:n=>`Queued · ${n}`, subagents:n=>`${n} Subagents`, background:n=>`${n} Background`,
+    waiting_chip:"Waiting for your approval", run_this:"Run this command?", deny:"Deny", allow_once:"Allow once", for_session:"For this session",
+    always:"Always allow", reason:"Reason Hermes gave", waits:t=>`Waits ${t} more`, limits:"Claude limits", l_session:"Session", l_week:"Week",
+    l_opus:"Opus", l_sonnet:"Sonnet", sub_running:"Running", back:"Back", model_fb:"Model", you:"You",
+    pc_switch:"Switch PC", profile:"Hermes profile", failed_word:"Failed",
+  },
+  id: {
+    chats:"Chat", stocks:"Saham", live_now:"Aktif sekarang", running:"Berjalan", now:"baru saja", pinned:"Disematkan di ponsel ini", pinned_short:"Disematkan",
+    today:"Hari ini", yesterday:"Kemarin", earlier:"Sebelumnya", today_d:"Hari ini · Sel 8 Des", yday_d:"Kemarin · Sen 7 Des",
+    tue8:"Sel 8 Des", mon7:"Sen 7 Des",
+    new_chat:"Chat baru", via_ts:"lewat Tailscale", battery:"Baterai", cpu:"CPU", ram:"RAM", msgs:n=>`${n} pesan`,
+    search:"Cari sesi", scheduled:"Tugas terjadwal", more:"Tindakan lainnya", see_all:"Lihat semua",
+    needs_approval:"Perlu persetujuan Anda", running_step:n=>`Berjalan · langkah ${n}`, steps:n=>`${n} langkah`, steps_running:n=>`Berjalan · ${n} langkah`,
+    failed:n=>`${n} gagal`, thought:n=>`Berpikir ${n} dtk`, placeholder:"Kirim pesan ke Hermes", send:"Kirim", stop:"Hentikan", queue:"Antrekan", steer:"Arahkan",
+    steer_hint:"Arahkan: masuk ke giliran yang sedang berjalan. Antrekan: dikirim setelahnya.", queued:n=>`Antrean · ${n}`, subagents:n=>`${n} Subagen`, background:n=>`${n} Latar belakang`,
+    waiting_chip:"Menunggu persetujuan Anda", run_this:"Jalankan perintah ini?", deny:"Tolak", allow_once:"Izinkan sekali", for_session:"Untuk sesi ini",
+    always:"Selalu izinkan", reason:"Alasan dari Hermes", waits:t=>`Menunggu ${t} lagi`, limits:"Batas Claude", l_session:"Sesi", l_week:"Minggu",
+    l_opus:"Opus", l_sonnet:"Sonnet", sub_running:"Berjalan", back:"Kembali", model_fb:"Model", you:"Anda" /* NEW */,
+    pc_switch:"Ganti PC", profile:"Profil Hermes", failed_word:"Gagal",
+  },
+};
+const T = (k, ...a) => { const v = (STR[document.body.dataset.lang] || STR.en)[k]; return typeof v === "function" ? v(...a) : v; };
+
+/* ---------------- data: real titles from the pm profile, this project's chats, the PC card values (design-notes v2 §5.7) ----------------
+   Sample values (not live readings): the Claude limits percentages. */
+const SESS = {
+  aristotle:{t:"Aristotles Android app for Hermes sessions",n:443},
+  s10:{t:"Dry-run delegation plan for S10",n:6},
+  bkm:{t:"Resume BKM FIFO costing ticket orchestration",date:"14 Oct"},
+  hrd:{t:"Employee blacklist feature for HRD",time:"08:59"},
+  fuelx:{t:"Fuel filling for contract vehicles exam",time:"08:50"},
+  fuel3:{t:"Fuel filling for contract vehicles #3",time:"18:27"},
+  fuel2:{t:"Fuel filling for contract vehicles #2",time:"18:19"},
+  diesel:{t:"Move diesel between fuel tanks feature",time:"18:19"},
+  fuel1:{t:"Fuel filling for contract vehicles",time:"18:12"},
+  recv:{t:"Receive purchased diesel into fuel tanks",time:"18:05"},
+  s09:{t:"Dry-run delegation plan for S09",time:"17:57"},
+  commit:{t:"Commit R1, t4A and dispatch ticket 5",date:"12 Oct"},
+};
+const TODAY = ["hrd","fuelx"], YDAY = ["fuel3","fuel2","diesel","fuel1","recv","s09"], EARLIER = ["commit"];
+const PC = {name:"little-boy", battery:58, cpu:27, ramUsed:"7.0", ramTotal:"11.5"};
+const LIMITS = [["l_session",34],["l_week",61],["l_opus",12],["l_sonnet",8]];
+const MODEL = "claude-opus-5-5", EFFORT = "Medium", PROFILE = "pm";
+
+const I = (n, c = "") => `<span class="ms ${c}" aria-hidden="true">${n}</span>`;
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const bar = p => `<span class="lin" aria-hidden="true"><i style="flex-grow:${p}"></i><b style="flex-grow:${100 - p}"></b></span>`;
+const statusbar = () => `<div class="statusbar"><span>14:44</span><span class="si">${I("signal_cellular_alt")}${I("wifi")}${I("battery_5_bar")}</span></div>`;
+const shell = (opt, inner) => `<div class="screen ${opt === "t" ? "" : "v3 "}o-${opt}">${statusbar()}<div class="app">${inner}</div><div class="navbar"><i></i></div></div>`;
+const approvalOnHome = () => document.body.dataset.waiting === "on";
+
+/* ============================ shared pieces ============================ */
+const barOn = () => document.body.dataset.homebar === "on";
+const avatarBtn = () => `<button class="avbtn" aria-label="${T("profile")}: ${PROFILE}"><span class="avatar" aria-hidden="true">P</span><span class="pl" aria-hidden="true">${PROFILE}</span></button>`;
+const words = () => `<div class="words" role="tablist"><span class="on" role="tab" aria-selected="true">${T("chats")}</span><span class="off" role="tab" aria-selected="false">${T("stocks")}</span></div>`;
+const meters = () => `<div class="meters">
+  <div><div class="m-l">${T("battery")}</div><div class="m-v">${PC.battery}%</div>${bar(PC.battery)}</div>
+  <div><div class="m-l">${T("cpu")}</div><div class="m-v">${PC.cpu}%</div>${bar(PC.cpu)}</div>
+  <div><div class="m-l">${T("ram")}</div><div class="m-v">${PC.ramUsed} / ${PC.ramTotal}<span class="u"> GB</span></div>${bar(61)}</div></div>`;
+const limitBars = () => LIMITS.map(([k, p]) => `<div><div class="m-l">${T(k)}</div>${bar(p)}</div>`).join("");
+const sessTime = k => SESS[k].time || SESS[k].date;
+const waitingLead = () => `<span class="err" style="display:inline-flex;align-items:center;gap:4px">${I("front_hand", "s16")}<span>${T("needs_approval")}</span></span>`;
+
+/* steps: the "N steps" line and its opened rows (Q68 v2 behaviour, every option keeps it) */
+const stepRow = (icon, nm, ar, dur, cls = "") => `<div class="step ${cls}">${I(icon)}<span class="nm">${nm}</span>${ar ? `<span class="ar ell">${esc(ar)}</span>` : ""}${dur}</div>`;
+const d = s => `<span class="dur">${s}</span>`;
+const failedDur = () => `<span class="dur err">${T("failed_word")}</span>`;
+const OUT = `<div class="out">mOwnerUid=10208
+package=io.github.justcallmesu.aristotle
+exit_code: 1</div>`;
+function stepsDone(open) {
+  return `<div class="stepwrap${open ? " open" : ""}"${open ? " data-anchor" : ""}><button class="steps" data-toggle aria-expanded="${open}">${I("expand_more", "chev")}<span class="lbl">${T("steps", 5)}</span><span class="last ell">· execute_code</span><span class="fl">· ${T("failed", 1)}</span></button>
+  <div class="steplist">
+    ${stepRow("psychology", T("thought", 2), "", "", "think")}
+    ${stepRow("terminal", "terminal", "bash $S tap 300 376 61-live 14", d("0.9 s"))}
+    ${stepRow("description", "patch", "ChatItems.kt · ~/…/chat", d("0.2 s"))}
+    ${stepRow("terminal", "terminal", "$A shell dumpsys window | grep -m1 -o 'i…", failedDur())}${OUT}
+    ${stepRow("code", "execute_code", "r='~/…/Aristotle/docs/v1-tickets/runs/TU4b'", d("1.4 s"))}
+  </div></div>`;
+}
+function stepsFolded() {   // an earlier turn's 5 steps, closed
+  return `<div class="stepwrap"><button class="steps" data-toggle aria-expanded="false">${I("expand_more", "chev")}<span class="lbl">${T("steps", 5)}</span><span class="last ell">· execute_code</span></button>
+  <div class="steplist">
+    ${stepRow("psychology", T("thought", 2), "", "", "think")}
+    ${stepRow("terminal", "terminal", "bash $S tap 300 376 61-live 14", d("0.9 s"))}
+    ${stepRow("description", "patch", "ChatText.kt · ~/…/chat", d("0.2 s"))}
+    ${stepRow("search", "search_files", "foldSteps · android/app", d("0.3 s"))}
+    ${stepRow("code", "execute_code", "r='~/…/Aristotle/docs/v1-tickets/runs/TU4b'", d("1.4 s"))}
+  </div></div>`;
+}
+function stepsLiveApproval() {
+  return `<div class="stepwrap"><button class="steps" data-toggle aria-expanded="false"><span class="spin"></span><span class="lbl live">${T("steps_running", 3)}</span><span class="last ell">· terminal</span>${I("expand_more", "chev")}</button>
+  <div class="steplist">
+    ${stepRow("psychology", T("thought", 1), "", "", "think")}
+    ${stepRow("terminal", "terminal", "adb install -r app-debug.apk", d("6.1 s"))}
+    ${stepRow("terminal", "terminal", "rm -rf android/app/build", `<span class="err">${I("front_hand", "s18")}</span>`)}
+  </div></div>`;
+}
+function stepsLiveSteer(open) {
+  return `<div class="stepwrap${open ? " open" : ""}"><button class="steps" data-toggle aria-expanded="${open}"><span class="spin"></span><span class="lbl live">${T("steps_running", 4)}</span><span class="last ell">· vision_analyze</span><span class="fl">· ${T("failed", 1)}</span>${I("expand_more", "chev")}</button>
+  <div class="steplist">
+    ${stepRow("psychology", T("thought", 1), "", "", "think")}
+    ${stepRow("terminal", "terminal", "adb install -r app-debug.apk", d("6.1 s"))}
+    ${stepRow("terminal", "terminal", "$A shell dumpsys window | grep -m1 -o 'i…", failedDur())}${OUT}
+    ${stepRow("image", "vision_analyze", "~/…/scratch/ui/61-live.png", `<span class="spin"></span>`)}
+  </div></div>`;
+}
+
+/* assistant / user content (real chat of this project; never translated, Q28) */
+const MSG_FINDINGS = `<div class="msg"><p><b>I was wrong earlier: tool-call folding does work on stored chats.</b> One of my own screenshots shows “4 tool calls · last: execute_code” in the older session.</p>
+  <ul><li><b>History:</b> across 113 sessions, 5,649 of 6,098 tool calls fold.</li>
+  <li><b>Live chat is still unexplained.</b> The folded card was likely scrolled off the top.</li></ul>
+  <p><b>Your phone is locked, so I've stopped there.</b> Unlock it and leave it on the session list.</p></div>`;
+const MSG_STREAM = `<div class="msg">Installed the latest build. Checking the folded card in this live chat now<span class="cursor" aria-hidden="true"></span></div>`;
+const CODE = `val gap = when {
+    prev.isWork &amp;&amp; item.isWork -&gt; Spacing.chatWorkGap
+    item is UserMessage -&gt; Spacing.chatTurnGap
+    else -&gt; Spacing.chatMessageGap
+}`;
+const MSG_DONE = `<div class="msg"><p><b>The steps line fits on one row now.</b> At 393 dp the label, the last tool's name and the chevron share 345 dp; the tool name ellipsizes first.</p>
+  <p>The gap above each item comes from one rule in <code>ChatItems.kt</code>:</p>
+  <div class="code"><button class="cp" aria-label="Copy code">${I("content_copy")}</button>${CODE}</div>
+  <p>Re-shot 19-live-chat with the keyboard down; it matches the board.</p></div>`;
+const U_UNLOCK = "unlocked it", U_DONE = "look at the 61-live screenshot and tell me if the steps line fits";
+const NOTIF = () => `<div class="qline">${I("task_alt")}<span class="ell">Subagent Task Completed: Fix ticket TU4b: find with real data why tool-call folding…</span></div>`;
+const TYPED = "check the folded card header stays on screen";
+const QUEUED_TEXT = "then re-shoot 19-live-chat with the keyboard down";
+
+/* ============================ TODAY (v2 as built) ============================ */
+function homeT() {
+  const card = (k, running) => `<div class="lcard" data-go="chat" role="button" tabindex="0">
+      <div class="top">${running ? `<span class="spin"></span><span class="live">${T("running")}</span>` : ""}<span class="tm num">${running ? T("now") : "14:31"}</span></div>
+      <div class="t">${esc(SESS[k].t)}</div><div class="foot">${T("msgs", SESS[k].n)}</div></div>`;
+  const led = k => `<div class="ledger" data-go="chat" role="button" tabindex="0"><div class="tm">${sessTime(k)}</div><div class="t ell">${esc(SESS[k].t)}</div></div>`;
+  return shell("t", `
+  <header class="bighead"><div class="tt">${words()}
+    <div class="pcrow"><button class="pcchip" aria-label="${T("pc_switch")}">${I("desktop_windows")}${PC.name}${I("arrow_drop_down")}</button><span class="muted" style="font-size:12px">${T("via_ts")}</span></div></div>
+    ${avatarBtn()}</header>
+  <div class="card"><div class="pchead">${meters()}<span class="ms chev" aria-hidden="true">expand_more</span></div></div>
+  <div class="card"><div class="limits">${limitBars()}</div></div>
+  <div class="scroll">
+    <div class="sec">${T("live_now")}</div>
+    <div class="cards">${card("aristotle", true)}${card("s10", false)}</div>
+    <div class="sec">${I("push_pin", "s16")}${T("pinned")}</div>${led("bkm")}
+    <div class="sec">${T("today_d")}</div>${TODAY.map(led).join("")}
+    <div class="sec">${T("yday_d")}</div>${YDAY.map(led).join("")}
+    <div class="sec">${T("earlier")}</div>${EARLIER.map(led).join("")}
+  </div>
+  <nav class="bab"><button class="icbtn" aria-label="${T("search")}">${I("search")}</button><button class="icbtn" aria-label="${T("scheduled")}">${I("schedule")}</button>
+    <button class="icbtn" aria-label="${T("more")}">${I("more_vert")}</button><button class="fab" data-go="chat" aria-label="${T("new_chat")}">${I("add")}</button></nav>`);
+}
+
+function subline(lead) {
+  const p = `<span class="pmark" aria-hidden="true">P</span><span>${PROFILE}</span>`;
+  if (lead === "run") return `<div class="subline"><span class="spin"></span><b class="live">${T("running_step", 8)}</b><span>·</span>${p}</div>`;
+  if (lead === "wait") return `<div class="subline">${waitingLead()}<span>·</span>${p}</div>`;
+  return `<div class="subline">${p}</div>`;
+}
+function topT(lead) {
+  return `<header class="topbar"><button class="icbtn" style="color:var(--on-surface)" data-go="home" aria-label="${T("back")}">${I("arrow_back")}</button>
+    <div class="tt"><div class="ctitle ell">${esc(SESS.aristotle.t)}</div>${subline(lead)}</div></header>`;
+}
+function statusStackRows() {
+  return `<div class="shead live">${I("expand_more", "chev")}<span class="lbl">${T("subagents", 2)}</span><span class="spin"></span><button class="see">${T("see_all")}</button></div>
+    <div class="srow" role="button"><div class="tx"><div class="g ell">Fix ticket TU4b: find with real data why tool-call folding…</div><div class="st ell">[set 1 · 2/3] terminal adb shell input tap 300 376</div></div><span class="tm">2 m 41 s</span>${I("chevron_right", "s20 muted")}</div>
+    <div class="srow" role="button"><div class="tx"><div class="g ell">TV1b: app version, the version-mismatch banner and the About screen</div><div class="st ell">[set 1 · 1/3] read_file AboutScreen.kt</div></div><span class="tm">1 m 05 s</span>${I("chevron_right", "s20 muted")}</div>
+    <div class="shead">${I("expand_more", "chev")}<span class="lbl">${T("background", 1)}</span></div>
+    <div class="srow">${I("terminal", "s18 muted")}<div class="tx"><div class="st ell" style="color:var(--on-surface)">./gradlew --no-daemon assembleDebug</div><div class="meta"><b>${T("sub_running")}</b> · 3 m 05 s</div></div><button class="stopi" aria-label="Stop process">${I("stop", "s18")}</button></div>`;
+}
+function composerT(o, { busy, text = "", waiting = false, queued = false }) {
+  const chip = `<button class="mchip" aria-label="Model"><span class="ell">${MODEL} · ${EFFORT}</span>${I("expand_more")}</button>`;
+  const add = `<button class="icbtn" aria-label="Attach">${I("add")}</button>`;
+  const acts = busy && text ? `${add}<span class="sp"></span><button class="sqb stop" aria-label="${T("stop")}">${I("stop", "fill")}</button><button class="btn tonal">${T("queue")}</button><button class="btn filled">${T("steer")}</button>`
+    : `${add}${chip}<span class="sp"></span>${busy ? `<button class="sqb stop" aria-label="${T("stop")}">${I("stop", "fill")}</button>` : `<button class="sqb send off" aria-label="${T("send")}">${I("arrow_upward")}</button>`}`;
+  return `<div class="czone">${waiting || queued ? `<div class="above">${waiting ? `<button class="wait">${I("front_hand")}${T("waiting_chip")}</button>` : ""}
+      ${queued ? `<div class="queued"><span class="k">${T("queued", 1)}</span><span class="ell" style="flex:1">${QUEUED_TEXT}</span><button class="x" aria-label="Remove">${I("close", "s20")}</button></div>` : ""}</div>` : ""}
+    <div class="composer"><div class="ta${text ? " has" : ""}">${text ? esc(text) + '<span class="caret"></span>' : T("placeholder")}</div><div class="acts">${acts}</div></div>
+    ${busy && text ? `<div class="hint">${T("steer_hint")}</div>` : ""}</div>`;
+}
+/* Today and A share the v2 transcript structure; A only changes shapes and drops the notice box */
+function chatV2(o, state, open) {
+  if (state === "approval") return shell(o, `${topT("wait")}<div class="scroll" data-end><div class="transcript">
+      ${NOTIF()}<div class="g4">${stepsFolded()}</div><div class="g12">${MSG_FINDINGS}</div>
+      <div class="bubble g20">${U_UNLOCK}</div><div class="g12">${stepsLiveApproval()}</div></div></div>
+      ${composerT(o, { busy: true, waiting: true })}`);
+  if (state === "steer") return shell(o, `${topT("run")}<div class="scroll" data-end><div class="transcript">
+      <div class="g4">${MSG_FINDINGS}</div><div class="bubble g20">${U_UNLOCK}</div><div class="g12">${stepsLiveSteer(false)}</div><div class="g12">${MSG_STREAM}</div></div></div>
+      <div class="stack">${statusStackRows()}</div>${composerT(o, { busy: true, text: TYPED, queued: true })}`);
+  return shell(o, `${topT("idle")}<div class="scroll" data-end><div class="transcript">
+      ${MSG_FINDINGS}<div class="bubble g20">${esc(U_DONE)}</div><div class="g12">${stepsDone(open)}</div><div class="g12">${MSG_DONE}</div></div></div>
+      ${composerT(o, { busy: false })}`);
+}
+
+/* ============================ A — conservative: v2 Home C, de-boxed ============================ */
+function homeA() {
+  const on = barOn();
+  const card = (k, kind) => {
+    const top = kind === "run" ? `<span class="spin"></span><span class="live">${T("running")}</span>`
+      : kind === "wait" ? `<span class="err" style="display:inline-flex;gap:4px;align-items:center">${I("front_hand", "s16")}${T("needs_approval")}</span>` : "";
+    return `<div class="lcard" data-go="chat" role="button" tabindex="0"><div class="top">${top}<span class="tm num">${kind === "idle" ? "14:31" : T("now")}</span></div>
+      <div class="t">${esc(SESS[k].t)}</div><div class="foot">${T("msgs", SESS[k].n)}</div></div>`;
+  };
+  const led = k => `<div class="ledger" data-go="chat" role="button" tabindex="0"><div class="tm">${sessTime(k)}</div><div class="t ell">${esc(SESS[k].t)}</div></div>`;
+  const icons = on ? "" : `<button class="sq ghost" aria-label="${T("search")}">${I("search")}</button><button class="sq ghost" aria-label="${T("more")}">${I("more_vert")}</button>`;
+  return shell("a", `
+  <header class="bighead"><div class="tt">${words()}
+    <div class="pcline"><button class="nm" aria-label="${T("pc_switch")}">${PC.name}${I("arrow_drop_down")}</button><span>· ${T("via_ts")}</span></div></div>
+    ${icons}${avatarBtn()}</header>
+  <div class="scroll">
+    <div class="blk pcblk"><div style="display:flex;gap:8px;align-items:flex-start">${meters()}${I("expand_more", "muted")}</div><div class="limrow">${limitBars()}</div></div>
+    <div class="sec">${T("live_now")}</div>
+    <div class="cards">${card("aristotle", "run")}${card("s10", approvalOnHome() ? "wait" : "idle")}</div>
+    <div class="sec">${I("push_pin", "s16")}${T("pinned")}</div>${led("bkm")}
+    <div class="sec">${T("today_d")}</div>${TODAY.map(led).join("")}
+    <div class="sec">${T("yday_d")}</div>${YDAY.map(led).join("")}
+    <div class="sec">${T("earlier")}</div>${EARLIER.map(led).join("")}
+    <div style="height:${on ? 88 : 80}px"></div>
+  </div>
+  ${on ? `<nav class="fbar" aria-label="Session list actions"><button class="it" aria-label="${T("search")}">${I("search")}</button><button class="it" aria-label="${T("scheduled")}">${I("schedule")}</button>
+    <button class="it" aria-label="${T("more")}">${I("more_vert")}</button><button class="it new" data-go="chat" aria-label="${T("new_chat")}">${I("add")}</button></nav>`
+    : `<button class="newfab" data-go="chat" aria-label="${T("new_chat")}">${I("add")}</button>`}`);
+}
+
+/* ============================ B — strong fit: a few large blocks ============================ */
+const tabsBar = () => `<nav class="fbar" aria-label="Home"><button class="it on" aria-label="${T("chats")}" aria-current="page">${I("forum")}</button>
+  <button class="it" aria-label="${T("stocks")}">${I("candlestick_chart")}</button><button class="it" aria-label="${T("scheduled")}">${I("schedule")}</button>
+  <button class="it" aria-label="${T("more")}">${I("more_horiz")}</button></nav>`;
+function headBC() {
+  const on = barOn();
+  return `<header class="head"><div class="tt">${on ? `<div class="hdtitle">${T("chats")}</div>` : words()}</div>
+    <button class="sq" aria-label="${T("search")}">${I("search")}</button>${on ? "" : `<button class="sq" aria-label="${T("more")}">${I("more_horiz")}</button>`}${avatarBtn()}</header>`;
+}
+function liveRowB(k, kind) {
+  const s = kind === "run" ? `<span class="spin"></span><span class="live">${T("running")}</span><span class="n">· ${T("msgs", SESS[k].n)}</span>`
+    : kind === "wait" ? `${I("front_hand", "s16 err")}<span class="err">${T("needs_approval")}</span><span class="n">· ${T("msgs", SESS[k].n)}</span>`
+    : `<span class="n">${T("msgs", SESS[k].n)}</span>`;
+  return `<div class="lrow" data-go="chat" role="button" tabindex="0"><div class="tx"><div class="s">${s}</div><div class="t ell">${esc(SESS[k].t)}</div></div><span class="tm">${kind === "idle" ? "14:31" : T("now")}</span></div>`;
+}
+function homeB() {
+  const hr = k => `<div class="hr" data-go="chat" role="button" tabindex="0"><span class="tm">${sessTime(k)}</span><span class="t ell">${esc(SESS[k].t)}</span></div>`;
+  const dl = (t, pin) => `<div class="dl lbl-m">${pin ? I("push_pin", "s14") : ""}${t}</div>`;
+  return shell("b", `${headBC()}
+  <div class="scroll"><div class="stack6">
+    <section class="blk pc" aria-label="PC">
+      <div class="r1"><div class="tt"><button class="name" aria-label="${T("pc_switch")}">${PC.name}${I("arrow_drop_down")}</button><div class="via">${T("via_ts")}</div></div>
+        <button class="sq ghost" style="margin:0 -8px 0 0" aria-label="PC details">${I("expand_more")}</button></div>
+      ${meters()}
+      <div class="lim"><span class="lbl-m">${T("limits")}</span><div class="lv">${LIMITS.map(([k, p]) => `<span>${T(k)} <b>${p}%</b></span>`).join("")}</div></div>
+      <button class="btn filled big w" data-go="chat">${I("edit_square")}${T("new_chat")}</button>
+    </section>
+    <section class="blk"><div class="bh"><span class="lbl-m">${T("live_now")}</span><button class="linkbtn">${T("see_all")}</button></div>
+      ${liveRowB("aristotle", "run")}${liveRowB("s10", approvalOnHome() ? "wait" : "idle")}</section>
+    <section class="blk hist">
+      ${dl(T("pinned"), true)}${hr("bkm")}
+      ${dl(T("today_d"))}${TODAY.map(hr).join("")}
+      ${dl(T("yday_d"))}${YDAY.map(hr).join("")}
+      ${dl(T("earlier"))}${EARLIER.map(hr).join("")}
+    </section>
+    <div class="endpad" style="height:${barOn() ? 84 : 12}px"></div>
+  </div></div>
+  ${barOn() ? tabsBar() : ""}`);
+}
+
+/* ============================ C — divergent: editorial, one hero block ============================ */
+function homeC() {
+  const on = barOn();
+  const er = k => `<div class="er" data-go="chat" role="button" tabindex="0"><div class="tm">${sessTime(k)}</div><div class="t ell">${esc(SESS[k].t)}</div></div>`;
+  const day = (t, dt, pin) => `<div class="day">${pin ? I("push_pin") : ""}<span class="d">${t}</span>${dt ? `<span class="dt">${dt}</span>` : ""}</div>`;
+  const wait = approvalOnHome();
+  return shell("c", `${headBC()}
+  <div class="pcl"><div class="pcline"><button class="nm" aria-label="${T("pc_switch")}">${PC.name}${I("arrow_drop_down")}</button><span>· ${T("via_ts")}</span></div>
+    <button class="pcm" style="width:100%" aria-label="PC status"><span>${T("battery")} <b>${PC.battery}%</b></span><span>${T("cpu")} <b>${PC.cpu}%</b></span><span>${T("ram")} <b>${PC.ramUsed} / ${PC.ramTotal}</b> GB</span>${I("expand_more")}</button>
+    <button class="pcm lim" style="width:100%" aria-label="${T("limits")}">${LIMITS.map(([k, p]) => `<span>${T(k)} <b>${p}%</b></span>`).join("")}${I("expand_more")}</button></div>
+  <div class="scroll">
+    <section class="blk hero" data-go="chat" role="button" tabindex="0">
+      <div class="hh"><span class="lbl-m">${T("live_now")} · 2</span><button class="linkbtn">${T("see_all")}</button></div>
+      <div class="st"><span class="spin"></span><span class="live">${T("running")}</span></div>
+      <div class="big">${esc(SESS.aristotle.t)}</div>
+      <div class="meta">${T("msgs", SESS.aristotle.n)} · ${T("now")}</div>
+      <div class="second"><div class="tx"><div class="s">${wait ? `${I("front_hand", "s16 err")}<span class="err">${T("needs_approval")}</span>` : `<span class="muted" style="font-weight:400">${T("msgs", SESS.s10.n)}</span>`}</div>
+        <div class="t ell">${esc(SESS.s10.t)}</div></div><span class="tm">${wait ? T("now") : "14:31"}</span></div>
+    </section>
+    ${day(T("pinned_short"), "", true)}${er("bkm")}
+    ${day(T("today"), T("tue8"))}${TODAY.map(er).join("")}
+    ${day(T("yesterday"), T("mon7"))}${YDAY.map(er).join("")}
+    ${day(T("earlier"))}${EARLIER.map(er).join("")}
+    <div class="endpad" style="height:${on ? 84 : 12}px"></div>
+  </div>
+  ${on ? `<div class="fbar-wrap">${tabsBar()}<button class="newsq" data-go="chat" aria-label="${T("new_chat")}">${I("edit_square")}</button></div>`
+    : `<div class="bigzone"><button class="btn filled big w" data-go="chat">${I("edit_square")}${T("new_chat")}</button></div>`}`);
+}
+
+/* ============================ Chat B / C (v3) ============================ */
+function topV3() {
+  return `<header class="ctop"><button class="sq" data-go="home" aria-label="${T("back")}">${I("arrow_back")}</button>
+    <div class="tt"><div class="ctitle ell">${esc(SESS.aristotle.t)}</div>
+      <button class="model" aria-label="Model and reasoning: ${MODEL} · ${EFFORT}"><span class="pmark" aria-hidden="true">P</span><span>${PROFILE} ·</span><span class="mono ell">${MODEL} · ${EFFORT}</span>${I("expand_more")}</button></div></header>`;
+}
+function v3Field({ busy, text = "" }) {
+  const add = `<button class="ghost" aria-label="Attach">${I("add")}</button>`;
+  const trail = busy && text ? `<button class="sqb stop" aria-label="${T("stop")}">${I("stop", "fill")}</button><button class="btn tonal">${T("queue")}</button><button class="btn filled">${T("steer")}</button>`
+    : busy ? `<button class="sqb stop" aria-label="${T("stop")}">${I("stop", "fill")}</button>` : `<button class="sqb send off" aria-label="${T("send")}">${I("arrow_upward")}</button>`;
+  return `<div class="ta${text ? " has" : ""}">${text ? esc(text) + '<span class="caret"></span>' : T("placeholder")}</div><div class="acts">${add}<span class="sp"></span>${trail}</div>`;
+}
+const queuedRow = () => `<div class="queued"><span class="k">${T("queued", 1)}</span><span class="ell" style="flex:1">${QUEUED_TEXT}</span><button class="x" aria-label="Remove">${I("close", "s20")}</button></div>`;
+function approvalBody(withHead) {
+  return `${withHead ? `<div class="apr-h err">${I("front_hand")}<span>${T("needs_approval")}</span><span class="w">${T("waits", "4:32")}</span></div>` : ""}
+    <div class="apr-t">${T("run_this")}</div><div class="cmd">rm -rf android/app/build</div>
+    <div class="apr-r">${T("reason")}: recursive delete</div>
+    <div class="apr-b"><button class="btn outl-err big grow">${T("deny")}</button><button class="btn filled big grow">${T("allow_once")}</button></div>
+    <div class="apr-m"><button class="btn text">${T("for_session")}</button><button class="btn text">${T("always")}</button></div>`;
+}
+function transcriptV3(o, state, open) {
+  const user = t => o === "c" ? `<div class="prompt g28"><span class="who">${T("you")}</span>${esc(t)}</div>` : `<div class="bubble g20">${esc(t)}</div>`;
+  if (state === "approval") return `${NOTIF()}<div class="g4">${stepsFolded()}</div><div class="g12">${MSG_FINDINGS}</div>${user(U_UNLOCK)}<div class="g12">${stepsLiveApproval()}</div>`;
+  if (state === "steer") return `<div class="g4">${MSG_FINDINGS}</div>${user(U_UNLOCK)}<div class="g12">${stepsLiveSteer(false)}</div><div class="g12">${MSG_STREAM}</div>`;
+  return `${MSG_FINDINGS}${user(U_DONE)}<div class="g12">${stepsDone(open)}</div><div class="g12">${MSG_DONE}</div>`;
+}
+function chatB(state, open) {
+  let dock;
+  if (state === "approval") dock = `<section class="blk appr">${approvalBody(true)}</section><div class="blk comp">${v3Field({ busy: true })}</div>`;
+  else if (state === "steer") dock = `<section class="blk stk"><div class="shead live">${I("expand_more", "chev")}<span class="lbl">${T("running_step", 8)}</span><span class="spin"></span><button class="see">${T("see_all")}</button></div>
+      ${statusStackRows().replace(/<div class="shead live">.*?<\/div>/s, `<div class="shead">${I("expand_more", "chev")}<span class="lbl">${T("subagents", 2)}</span></div>`)}</section>
+    <div class="blk comp">${queuedRow()}${v3Field({ busy: true, text: TYPED })}<div class="hint" style="padding:6px 12px 8px">${T("steer_hint")}</div></div>`;
+  else dock = `<div class="blk comp">${v3Field({ busy: false })}</div>`;
+  return shell("b", `${topV3()}<div class="scroll" data-end><div class="transcript">${transcriptV3("b", state, open)}</div></div><div class="dock">${dock}</div>`);
+}
+function chatC(state, open) {
+  let inner;
+  if (state === "approval") inner = `<div class="dh err">${I("front_hand", "s18")}<span>${T("needs_approval")}</span><span class="r num" style="font-weight:400">${T("waits", "4:32")}</span></div>
+      <div class="appr">${approvalBody(false)}</div><div class="field">${v3Field({ busy: true })}</div>`;
+  else if (state === "steer") inner = `<div class="dh"><span class="spin"></span><span class="live">${T("running_step", 8)}</span><button class="r">${T("subagents", 2)} · ${T("background", 1)}${I("expand_less")}</button></div>
+      ${statusStackRows().replace(/<div class="shead live">.*?<\/div>/s, "").replace(/<div class="shead">.*?<\/div>/s, "")}
+      ${queuedRow()}<div class="field">${v3Field({ busy: true, text: TYPED })}</div><div class="hint" style="padding:6px 12px 6px">${T("steer_hint")}</div>`;
+  else inner = `<div class="field" style="background:transparent;margin:0">${v3Field({ busy: false })}</div>`;
+  return shell("c", `${topV3()}<div class="scroll" data-end><div class="transcript">${transcriptV3("c", state, open)}</div></div><div class="dock">${inner}</div>`);
+}
+
+/* ============================ registry ============================ */
+const HOMES = { t: homeT, a: homeA, b: homeB, c: homeC };
+function chat(o, state, open) {
+  if (o === "b") return chatB(state, open);
+  if (o === "c") return chatC(state, open);
+  return chatV2(o, state, open);
+}
+
+/* ============================ board: groups, phones, tweaks, the clickable path ============================ */
+const OPTS = {
+  home: [
+    { o: "t", h: "Today — v2 Home C as built", rec: false, li: [
+      "Q75 Home C + Q92 title words + Q161 PC chip + Q79 status card + Q83 limits row, drawn from the app's code (<code>SessionsScreen.kt</code>).",
+      "Above the first history row sit six separate surfaces: words, outlined chip, PC card, limits card, live cards, and a full-width bottom app bar with a FAB.",
+      "Live cards show what the relay lists: Running and the message count (no step number, no approval state)."] },
+    { o: "a", h: "A — Conservative: Tidy v2", rec: false, li: [
+      "Same order as today. PC card and limits merge into one block; the PC chip loses its outline; live cards sit 6 dp apart with Literata 400 titles.",
+      "The bottom app bar becomes a floating opaque bar (no shadow); New chat is its filled square.",
+      "Removes: the chip outline, one card, the full-width bar slab, the tonal FAB. Low build cost, smallest visual change."] },
+    { o: "b", h: "B — Strong fit: a few large blocks", rec: true, li: [
+      "Three blocks 6 dp apart on the near-black (dark) / parchment (light) base: PC (its name is the headline, meters, limits, New chat), Live now, History.",
+      "One big Literata 400 title; quiet 12 sp secondary text; New chat is the one high-contrast filled button. Floating bar: Chats / Stocks / Scheduled / More, active item a filled square.",
+      "Removes: PC chip, separate limits card, the live-cards row, FAB, section headers floating on the page, the bar slab."] },
+    { o: "c", h: "C — Divergent: editorial, one hero", rec: false, li: [
+      "No list containers. The PC is two lines of text under the title; one hero block holds the live work with the running chat's title at 26 sp Literata.",
+      "History reads like a journal: Literata day headings, time above each title, no rows, no lines. New chat is a filled square beside the floating bar.",
+      "Removes: every card but one (PC card, limits card, live cards, history surface). Risk: the PC meters become text only (TD3 option C, which you did not pick in v2)."] },
+  ],
+  chat: [
+    { o: "t", h: "Today — v2 chat as built", rec: false, li: [
+      "Top bar (back, title, status · profile), notice card, “N steps” lines, bubbles, status stack block, floating composer with the model chip (<code>ChatScreen.kt</code>, <code>Composer.kt</code>, <code>StatusStack.kt</code>).",
+      "An approval shows as a red chip above the composer; the sheet (Q41) opens from it.",
+      "Three states per option: waiting for approval · busy while typing (Stop / Queue / Steer) · done with steps opened and a code block."] },
+    { o: "a", h: "A — Conservative: Tidy v2", rec: false, li: [
+      "Same structure and controls as today; radii follow the Corners and Block tweaks.",
+      "The subagent notice loses its box (one quiet line); status stack and composer take the block radius.",
+      "Removes: one container per notice. Everything else stays where the user knows it."] },
+    { o: "b", h: "B — Strong fit: blocks at the bottom", rec: true, li: [
+      "Square back button; title + profile + model in the top bar (the model chip leaves the composer).",
+      "The approval docks above the composer as a block: big question, command, Deny / Allow once in thumb reach; For this session / Always allow below. The live line and the status stack share one block.",
+      "Removes: the waiting chip, the model chip, the notice box; the composer is one block. The transcript itself has no container except steps, code and your bubble."] },
+    { o: "c", h: "C — Divergent: document + one dock", rec: false, li: [
+      "Your prompts become Literata headlines (no bubbles), Hermes answers below in Atkinson: a chat that reads like a document.",
+      "Every control lives in one dock block: live line, subagents and background, the approval, the field.",
+      "Removes: bubbles, the waiting chip, the model chip, the separate status stack. Risk: long prompts as 20 sp serif headlines (cap at 6 lines + “Show more”)."] },
+  ],
+};
+const CHAT_STATES = [["approval", "Waiting for approval"], ["steer", "Busy, typing: Stop · Queue · Steer"], ["done", "Done: steps opened, code block"]];
+
+function screenFor(p) {
+  if (p.kind === "home") return HOMES[p.o]();
+  return chat(p.o, p.state, p.open === "1");
+}
+function phoneHtml(p, mode) {
+  return `<div class="phone" data-mode="${mode}" data-o="${p.o}" data-kind="${p.kind}" data-state="${p.state || ""}" data-open="${p.open || ""}" data-board-o="${p.o}">${screenFor(p)}</div>`;
+}
+function figure(p, mode, cap) {
+  return `<figure class="shot" data-mode="${mode}" data-shot="${p.kind}-${p.o}${p.state ? "-" + p.state : ""}-${mode}">${phoneHtml(p, mode)}<figcaption><b>${mode === "light" ? "Light" : "Dark"}</b> · ${cap}</figcaption></figure>`;
+}
+function optHead(x) {
+  return `<h3>${x.h}${x.rec ? '<span class="rec">RECOMMENDED</span>' : ""}</h3><ul>${x.li.map(l => `<li>${l}</li>`).join("")}</ul>`;
+}
+function renderBoard() {
+  const modes = ["light", "dark"];
+  const home = OPTS.home.map(x => `<div class="opt" id="home-${x.o}">${optHead(x)}<div class="row">
+      ${modes.map(m => figure({ kind: "home", o: x.o }, m, "Home")).join("")}</div></div>`).join("");
+  const chats = OPTS.chat.map(x => `<div class="opt" id="chat-${x.o}">${optHead(x)}<div class="row">
+      ${modes.map(m => CHAT_STATES.map(([s, cap]) => figure({ kind: "chat", o: x.o, state: s, open: s === "done" ? "1" : "" }, m, cap)).join("")).join("")}</div></div>`).join("");
+  document.getElementById("board").innerHTML =
+    `<section class="group"><h2>1 · Home</h2><p>Same content in every column: the Chats / Stocks title words (Q92), the PC chip and status (Q161),
+      the profile avatar (Q76), live sessions, history by day, New chat, the PC status card (Q78/Q79) and the Claude limits (Q83).
+      Options differ in composition, not colour. Tap a session or New chat to open a chat; Back returns.</p>${home}</section>
+     <section class="group"><h2>2 · Chat</h2><p>Real states: your message, Hermes' Markdown with a code block, the “N steps” line and its opened rows,
+      a running turn (verdigris), an approval, the composer idle and busy (Stop / Queue / Steer), the status stack (N Subagents / N Background),
+      top bar with title and model. Tap a steps line to open or close it; Back returns to that column's Home.</p>${chats}</section>`;
+}
+function protoMode() { return document.body.dataset.theme === "dark" ? "dark" : "light"; }
+function renderProto(kind = "home") {
+  const b = document.body.dataset;
+  const p = kind === "home" ? { kind: "home", o: b.home } : { kind: "chat", o: b.chat, state: "done", open: "" };
+  document.getElementById("protoPhone").innerHTML = phoneHtml(p, protoMode());
+  document.querySelector("#protoPhone .phone").dataset.proto = "1";
+  settle(document.getElementById("protoPhone"));
+}
+function settle(root) {
+  // A transcript opens at its end, as the app does; a board phone that shows opened steps scrolls them into view instead.
+  root.querySelectorAll("[data-end]").forEach(s => {
+    s.scrollTop = s.scrollHeight;
+    const a = s.querySelector("[data-anchor]");
+    if (a) s.scrollTop += a.getBoundingClientRect().top - s.getBoundingClientRect().top - 8;
+  });
+}
+function render() {
+  renderBoard();
+  renderProto();
+  settle(document);
+  syncTweaks();
+}
+
+/* phone-level navigation: Home → chat (done, steps closed) → expand steps → back */
+document.addEventListener("click", e => {
+  const tog = e.target.closest("[data-toggle]");
+  if (tog) {
+    const w = tog.closest(".stepwrap");
+    w.classList.toggle("open");
+    tog.setAttribute("aria-expanded", w.classList.contains("open"));
+    return;
+  }
+  const go = e.target.closest("[data-go]");
+  if (!go) return;
+  const phone = go.closest(".phone");
+  if (!phone) return;
+  const b = document.body.dataset;
+  const proto = phone.dataset.proto === "1";
+  let p;
+  if (go.dataset.go === "chat") p = { kind: "chat", o: proto ? b.chat : phone.dataset.boardO, state: "done", open: "" };
+  else p = { kind: "home", o: proto ? b.home : phone.dataset.boardO };
+  phone.dataset.kind = p.kind; phone.dataset.o = p.o; phone.dataset.state = p.state || ""; phone.dataset.open = "";
+  phone.innerHTML = screenFor(p);
+  settle(phone);
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[role=button][data-go]")) { e.preventDefault(); e.target.click(); }
+});
+
+/* tweaks */
+const DEFAULTS = { view: "board", theme: "both", home: "b", chat: "b", lang: "en", corners: "soft", radius: "28", homebar: "on", waiting: "on", bar: "shown" };
+function syncTweaks() {
+  document.querySelectorAll("[data-tweak]").forEach(g => g.querySelectorAll("button").forEach(btn =>
+    btn.setAttribute("aria-pressed", document.body.dataset[g.dataset.tweak] === btn.dataset.v)));
+}
+function setTweak(k, v) {
+  document.body.dataset[k] = v;
+  try { localStorage.setItem("aristotle-v3-" + k, v); } catch (_) {}
+  if (k === "bar") { syncTweaks(); return; }
+  document.documentElement.lang = document.body.dataset.lang;
+  render();
+}
+document.querySelectorAll("[data-tweak]").forEach(g => g.addEventListener("click", e => {
+  const btn = e.target.closest("button[data-v]");
+  if (btn) setTweak(g.dataset.tweak, btn.dataset.v);
+}));
+document.getElementById("hideBar").addEventListener("click", () => setTweak("bar", "hidden"));
+document.getElementById("showBar").addEventListener("click", () => setTweak("bar", "shown"));
+document.getElementById("toHome").addEventListener("click", () => renderProto("home"));
+
+const params = new URLSearchParams(location.search);
+Object.entries(DEFAULTS).forEach(([k, v]) => {
+  let saved = null;
+  try { saved = localStorage.getItem("aristotle-v3-" + k); } catch (_) {}
+  document.body.dataset[k] = params.get(k) || saved || v;
+});
+document.documentElement.lang = document.body.dataset.lang;
+render();
+if (document.fonts) document.fonts.ready.then(() => settle(document));
+
+</script>
+</body>
+</html>

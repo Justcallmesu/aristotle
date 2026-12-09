@@ -1,0 +1,28 @@
+# Redesign v3 — spec
+
+Third visual pass. v1 = TD1 (Q37–Q42), v2 = TD2/TR1–TR7 (Q74–Q79). Binding design today: `docs/design.md`.
+
+## Requirement (user, 2026-12-08)
+"Redesign Aristotle again, it's kinda rough for me. I want minimalistic, modern and cool. This colour palette and font
+is good, but redesign the UI."
+
+## Process (same as Q37 / Q74)
+1. Scope answers (this file, Q165+).
+2. Design board: clickable HTML mockups of 2–3 directions on the real screens (`docs/design/v3-redesign/`), light + dark.
+3. User picks per screen; PM folds the pick into `docs/design.md` (binding).
+4. Build tickets (`tickets.md`), theme/components first, then screen by screen.
+
+## Decisions
+| Id | Decision | Source / consequence |
+|---|---|---|
+| Q165 | Redesign v3 of the UI. Keep palette A (`docs/design.md` §1) and the fonts (Literata / Atkinson Hyperlegible Next / Mono, §2). Goal: minimalistic, modern, "cool". Shapes, layout, density, components and hierarchy are open. | User 2026-12-08. |
+| Q166 | Android app only. Desktop app later, separately. | User 2026-12-08. |
+| Q167 | What is rough: (a) too busy, too many boxes, cards and lines; (b) looks dated / too "Material default"; (c) spacing and hierarchy feel off. Not colour, not fonts. | User 2026-12-08. Same layer as Q74 (shapes/layout), but v2 did not fix it. |
+| Q168 | Wave 1 keeps the `design.md` §7 rules (no glow/gradients/blur, verdigris = live work only, red = errors only, no decorative motion). "Cool" comes from layout, type scale and spacing. | User 2026-12-08. |
+| Q169 | Rollout: wave 1 = Home + Chat (plus the shared theme/components they need); wave 2 = the rest (Settings, sheets, Stocks, pair, error pages, Cron). | User 2026-12-08. |
+| Q170 | Animation comes later as its own wave (wave 3) after the visual redesign; it will supersede the §7 motion rule then, with its own design pass. Not in wave 1. | User 2026-12-08 ("add animation later"). |
+| Q171 | Reference: Dribbble "Healthcare Telemedicine Mobile App Design" (Ronas IT, shot 27268354). Principles only, never a copy. PM reading of what it shows: near-black base, few large filled blocks instead of many outlined cards, no divider lines, tight 4–6 dp gaps between blocks, one big light-weight headline per block, high-contrast filled primary buttons, a floating bottom bar with the active item as a filled square. **The shot has no chat screen** (5 images: onboarding, appointments, dashboard, branding); the user named "the chat screen", so the PM reads it as "apply this look to our chat screen". | User 2026-12-08. PM reading — confirm. |
+| Q172 | Conflicts between the reference and binding rules, to be shown on the board as Tweaks, not decided in advance: (a) pill buttons and pill nav (Q39/Q75 forbid pills); (b) multi-colour pastel blocks (palette A has one accent, reserved for live work; board uses only palette A tonal containers); (c) larger radii (24–28 dp on blocks vs Soft 16–20). | PM, 2026-12-08. User picks on the board. |
+| Q173 | Home = option **B**, Chat = option **B** (board `docs/design/v3-redesign/mockups.html`, notes `design-notes.md`). Supersedes Q75's Home C and the v2 chat layout once folded into `docs/design.md`. | User 2026-12-08 ("go with B"). PM reads it as both Home and Chat. |
+| Q174 | Board choices 3–9 (RD1 report), all as recommended: (3) corners **Soft**, no pills (Q39/Q75 stand; Q172a closed); (4) block radius **28 dp** (Q172c); (5) Home **floating bottom bar on**, Chats / Stocks as its tabs (supersedes Q92's title words and Q75's bottom app bar); (6) approval request in chat = **block docked above the composer**, keeping Q41's button order and not dismissible; clarify / sudo / secret prompts stay sheets (supersedes the approval *sheet* form of Q41, not its order); (7) model name **under the chat title** (composer chip goes); (9) Home B order **PC block first** (with New chat), then Live now, then History. | User 2026-12-08 ("accept all recommended"). |
+| Q175 | (8) Home's live chats show **"Needs your approval"**: Home fetches the approval state it lacks today (the session list carries none, `android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsScreen.kt:638`; the Running page gets it from `session.active_list`). A data change inside the Home ticket. | User 2026-12-08. |
