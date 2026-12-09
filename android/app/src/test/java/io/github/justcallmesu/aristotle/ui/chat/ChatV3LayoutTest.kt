@@ -32,9 +32,10 @@ class ChatV3LayoutTest {
         assertFalse(sheet.contains("ApprovalBody"))
         assertTrue(sheet.contains("if (shown is Prompt.Approval) return"))
         val screen = function("ChatScreen.kt", "ChatContentView")
-        assertTrue(screen.contains("if (ChatDock.sheetShows(current, withdrawn, state.sheet.open))"))
+        assertTrue(screen.contains("val sheetShows = ChatDock.sheetShows(current, withdrawn, state.sheet.open)"))
+        assertTrue(screen.contains("if (sheetShows && dockStep.move != DockMove.Lower)"))
         assertFalse(screen.contains("state.sheet.visible(chat)"))
-        assertTrue(screen.contains("ChatDock.raise(current, state.sheet.open)"))
+        assertTrue(screen.contains("ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered)"))
     }
 
     @Test
@@ -42,7 +43,8 @@ class ChatV3LayoutTest {
         val dock = function("ApprovalDock.kt", "ApprovalDock")
         assertTrue(dock.contains("Block("))
         assertTrue(dock.contains("verticalScroll("))
-        assertTrue(dock.contains("promptArmed(sheet, prompt.key, answerable)"))
+        assertTrue(dock.contains("ChatDock.buttons(prompt, sheet, answerable)"))
+        assertTrue(source("ChatDock.kt").contains("promptArmed(sheet, prompt.key, answerable)"))
         assertTrue(dock.contains("Withdrawn(prompt, actions, docked = true)"))
         assertInOrder(
             function("ApprovalDock.kt", "ApprovalContent"),

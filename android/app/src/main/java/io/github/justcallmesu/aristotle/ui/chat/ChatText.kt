@@ -221,7 +221,7 @@ data class StatusText(val text: String, val leadEnd: Int) {
 }
 
 /** What leads the chat's status line (v2: the top bar's subtitle; v3: the status stack's first line, [ChatDock.liveLine]). */
-enum class SubtitleLead { None, Link, Waiting, Running }
+enum class StatusLead { None, Link, Waiting, Running }
 
 /** What a waiting prompt asks of the user: an approval, or an answer (a question, a sudo password, a secret value). */
 enum class WaitingFor { Approval, Answer }
@@ -231,17 +231,17 @@ enum class WaitingFor { Approval, Answer }
  * Chat): the status moved from the top bar's subtitle to the status stack's first line, and the top bar's second line
  * carries the profile and the model. Pure.
  */
-object ChatSubtitle {
+object ChatStatus {
     /**
      * [linkDown]: the link is not plain online (it names its state); [waiting]: a prompt waits for this phone;
      * [running]: a turn runs. Priority: link > waiting > running (design.md §5 session row), live states only while
      * [live] ([ChatLive]).
      */
-    fun lead(linkDown: Boolean, live: Boolean, waiting: Boolean, running: Boolean): SubtitleLead = when {
-        linkDown -> SubtitleLead.Link
-        live && waiting -> SubtitleLead.Waiting
-        live && running -> SubtitleLead.Running
-        else -> SubtitleLead.None
+    fun lead(linkDown: Boolean, live: Boolean, waiting: Boolean, running: Boolean): StatusLead = when {
+        linkDown -> StatusLead.Link
+        live && waiting -> StatusLead.Waiting
+        live && running -> StatusLead.Running
+        else -> StatusLead.None
     }
 
     /**

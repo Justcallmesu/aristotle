@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.chat.AttachmentRules
 import io.github.justcallmesu.aristotle.data.chat.PickKind
+import io.github.justcallmesu.aristotle.data.chat.Prompt
 import io.github.justcallmesu.aristotle.data.chat.SlashCommand
 import io.github.justcallmesu.aristotle.data.chat.SlashMenu
 import io.github.justcallmesu.aristotle.ui.components.Block
@@ -111,8 +112,8 @@ private val BLOCK_INSET = Spacing.m
 
 /**
  * design.md §5 composer (v3, Q173): one [Block] at the bottom of the chat's dock, inset [Spacing.blockGutter], holding
- * the waiting chip (a lowered clarify / sudo / secret sheet only, [waitingChip]), the queued rows (`shapes.medium`
- * on `onBlock`), the `/` menu, the field (`onBlock`), then attach (ghost square) and the trailing action
+ * the waiting chip (a lowered clarify / sudo / secret sheet only, [ComposerLogic.showsWaitingChip]), the queued rows
+ * (`shapes.medium` on `onBlock`), the `/` menu, the field (`onBlock`), then attach (ghost square) and the trailing action
  * ([ComposerLogic.trailing]). Busy (Q69): Stop alone while the field is empty; with words or an attachment the row
  * reads Stop · Queue · Steer, with one hint line under it. Offline: the text stays, nothing can be sent. A control is
  * on only once it has meant the same thing for [ComposerLogic.ARM_MS] ([ComposerState.armed]); the ViewModel drops an
@@ -129,9 +130,12 @@ fun Composer(
     modifier: Modifier = Modifier,
     focusOnStart: Boolean = false,
     onOpenPrompt: () -> Unit = {},
-    waitingChip: Boolean = false,
+    /** The prompt that waits for this phone ([PromptSheetState.current]); null: none. */
+    waitingFor: Prompt? = null,
     /** A quote or a steer text from a message action (Q80a), put into the field at the cursor once. */
     draftEdit: DraftEdit? = null,
+    /** The attach menu (a popup window) opened or closed. */
+    onAttachMenu: (Boolean) -> Unit = {},
 ) {
     val online = state.mode != ComposerMode.Offline
     val ready = state.armed && online
@@ -148,7 +152,7 @@ fun Composer(
             .fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(BLOCK_INSET), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            if (online && waitingChip) ComposerWaitingChip(onOpenPrompt)
+            if (ComposerLogic.showsWaitingChip(state, waitingFor)) ComposerWaitingChip(onOpenPrompt)
             if (online) queued.forEachIndexed { index, row -> QueuedLine(index + 1, row, state, ready, actions) }
             if (online && query != null) SlashMenuPanel(slash, query, onPick = actions::pickCommand, onRetry = actions::retryCommands)
             if (state.attachments.isNotEmpty()) AttachmentChips(state.attachments, onRemove = actions::removeAttachment)
@@ -156,23 +160,29 @@ fun Composer(
                 ComposerField(state, enabled = online, onEdit = actions::edit, focusOnStart = focusOnStart, draftEdit = draftEdit, modifier = Modifier.fillMaxWidth())
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                AttachButton(enabled = online && state.attachments.size < AttachmentRules.MAX_ATTACHMENTS, actions = actions)
+                AttachButton(enabled = online && state.attachments.size < AttachmentRules.MAX_ATTACHMENTS, actions = actions, onMenu = onAttachMenu)
                 Spacer(Modifier.weight(1f))
                 TrailingActions(trailing, state, ready, hasText, hasContent, command, actions)
             }
             // Q69: the busy hint fades in and out with Queue and Steer (TR MINOR-2); the other hints are steady.
             val busyExtras = online && running && ComposerLogic.showsBusyExtras(state)
-            ExtrasFade(visible = busyExtras, horizontal = false) { BusyHint(state, command) }
-            if (!busyExtras) {
-                when {
-                    !online -> HintLine(stringResource(R.string.composer_offline))
-                    state.blocked && !command -> HintLine(stringResource(R.string.composer_blocked_idle_hint))
-                    ComposerLogic.hasRefused(state) -> HintLine(stringResource(R.string.attach_refused_hint))
-                }
-            }
+            ExtrasFade(visible = busyExtras, horizontal = false) { HintLine(hintText(ComposerLogic.busyHint(state, command))) }
+            if (!busyExtras) ComposerLogic.hint(state, command)?.let { HintLine(hintText(it)) }
         }
     }
 }
+
+@Composable
+private fun hintText(hint: ComposerHint): String = stringResource(
+    when (hint) {
+        ComposerHint.Offline -> R.string.composer_offline
+        ComposerHint.Command -> R.string.composer_command_hint
+        ComposerHint.Refused -> R.string.attach_refused_hint
+        ComposerHint.Blocked -> R.string.composer_blocked_hint
+        ComposerHint.BlockedIdle -> R.string.composer_blocked_idle_hint
+        ComposerHint.Steer -> R.string.composer_steer_hint
+    },
+)
 
 /**
  * The field. Its text is local while the user types; [ComposerState.draftEpoch] changes only when the ViewModel
@@ -308,18 +318,6 @@ private fun ExtrasFade(visible: Boolean, horizontal: Boolean, content: @Composab
     val enter = fadeIn(tween(millis)) + if (horizontal) expandHorizontally(tween(millis)) else expandVertically(tween(millis))
     val exit = fadeOut(tween(millis)) + if (horizontal) shrinkHorizontally(tween(millis)) else shrinkVertically(tween(millis))
     AnimatedVisibility(visible = visible, enter = enter, exit = exit) { content() }
-}
-
-/** The one hint line under the field while Queue and Steer show (Q69). */
-@Composable
-private fun BusyHint(state: ComposerState, command: Boolean) {
-    val hint = when {
-        command -> R.string.composer_command_hint
-        ComposerLogic.hasRefused(state) -> R.string.attach_refused_hint
-        state.blocked -> R.string.composer_blocked_hint
-        else -> R.string.composer_steer_hint
-    }
-    HintLine(stringResource(hint))
 }
 
 /** "Queued · N — text" with ✕ (Hermes' queue: the Desktop shows and cancels the same rows), a `shapes.medium` `onBlock` row. */

@@ -37,10 +37,10 @@ class ComposerTr4Test {
 
     @Test
     fun chipLabelJoinsModelAndEffort() {
-        assertEquals("claude-opus-5-5 · Medium", ComposerLogic.chipLabel("claude-opus-5-5", "Medium"))
-        assertEquals("gpt-6", ComposerLogic.chipLabel("gpt-6", null))
-        assertEquals("gpt-6", ComposerLogic.chipLabel(" gpt-6 ", " "))
-        assertNull(ComposerLogic.chipLabel(null, "Medium"))
-        assertNull(ComposerLogic.chipLabel("  ", "Low"))
+        assertEquals("claude-opus-5-5 · Medium", ComposerLogic.modelLabel("claude-opus-5-5", "Medium"))
+        assertEquals("gpt-6", ComposerLogic.modelLabel("gpt-6", null))
+        assertEquals("gpt-6", ComposerLogic.modelLabel(" gpt-6 ", " "))
+        assertNull(ComposerLogic.modelLabel(null, "Medium"))
+        assertNull(ComposerLogic.modelLabel("  ", "Low"))
     }
 }

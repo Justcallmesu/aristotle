@@ -420,12 +420,13 @@ class ChatViewModelComposerTest {
     fun aClosingPromptSheetArmsTheComposerAgain() {
         val link = FakeLink(busy)
         val vm = viewModel(link)
+        // A sheet prompt (an approval is docked and leaves the composer usable, RD5b).
         link.frames.tryEmit(
-            event("approval.request", """{"kind":"approval","prompt_id":"p1","execution_generation":6,"command":"ls","description":"","choices":["once","deny"]}""", 4),
+            event("clarify.request", """{"kind":"clarify","prompt_id":"c1","execution_generation":6,"question":"Pick","choices":["red","blue"],"multi_select":false}""", 4),
         )
         assertEquals(ComposerMode.Covered, vm.composer().mode)
         now = 8_000
-        link.frames.tryEmit(event("approval.settled", """{"prompt_id":"p1","execution_generation":6}""", 5))
+        link.frames.tryEmit(event("clarify.settled", """{"prompt_id":"c1","execution_generation":6}""", 5))
         vm.closeWithdrawn() // "Answered elsewhere" closes; Stop is under the finger
         vm.stop()
         assertTrue(link.calls.isEmpty())

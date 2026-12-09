@@ -387,7 +387,14 @@ lines" text button. Collapsed by default except the last failed card.
 - Disconnected: field disabled, "You can send once reconnected", Send disabled.
 
 **Approval dock** (v3, Q173 / Q174; replaces the v2 approval *sheet*; Q41's order and non-dismissibility stay). A `Block` docked above the
-status stack / composer, not dismissible (no swipe, no close button), gone when the prompt settles. Content top to bottom:
+status stack / composer, not dismissible (no swipe, no close button), gone when the prompt settles. **Covered = disarmed** (RD5b,
+P12 amended): while any window covers the chat (model sheet, model-confirm dialog, message long-press sheet, select-text screen,
+Stop-process dialog, a clarify / sudo / secret / on-PC sheet, the attach menu) the approval is hidden (disarmed, its buttons refuse
+taps, an open "Always allow" confirm step is cleared); when the last one closes it is raised again and the 600 ms arm restarts from
+zero (`ChatDock.covered` + `ChatDock.step`, only the existing `hide()` / `openSheet()`). The composer counts as covered only while a
+modal *sheet* shows, not while the dock shows: Stop, Queue and `/` commands work during an approval wait; Send and Steer stay off.
+When the dock is too tall (large text, keyboard up) the status stack keeps its first row (cap 40 % or headers only) and the approval
+scrolls. Content top to bottom:
 1. "Needs your approval" (`error`, hand icon) with "Waits 4:32 more" (`tnum`, from `timeout_s`) at the end of the line;
 2. `blockTitle` "Run this command?" (heading; Literata 400, P1);
 3. the command in a mono block (`surfaceContainerHighest`, `shapes.small`; at most 5 lines, then scrolls);

@@ -31,9 +31,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,11 +77,17 @@ private val CHIP_TEXT_MAX: Dp = 160.dp
 /**
  * The composer's attach button (T16): Photo (the system photo picker, no storage permission), Take photo (the camera
  * app writes into this app's cache through its FileProvider; no CAMERA permission, the app declares none) and File
- * (the document picker). Each result goes to [ComposerActions.attach].
+ * (the document picker). Each result goes to [ComposerActions.attach]. [onMenu] hears the menu open and close: it is a
+ * window over the chat, so the approval dock under it must not arm (RD45 BLOCKER-1).
  */
 @Composable
-fun AttachButton(enabled: Boolean, actions: ComposerActions) {
+fun AttachButton(enabled: Boolean, actions: ComposerActions, onMenu: (Boolean) -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val menuChanged by rememberUpdatedState(onMenu)
+    DisposableEffect(open) {
+        menuChanged(open)
+        onDispose { menuChanged(false) }
+    }
     var cameraTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(AttachmentRules.MAX_ATTACHMENTS)) { uris ->
         if (uris.isNotEmpty()) actions.attach(uris.map(Uri::toString), PickKind.Photo)

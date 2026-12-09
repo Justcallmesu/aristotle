@@ -39,12 +39,13 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
 /**
  * design.md §5 approval dock (v3, Q174 (6)): the approval as a [Block] above the status stack and the composer, in Q41's
  * order. Not dismissible (no swipe, no close, Back leaves the chat); it goes when the prompt settles. [prompt] is
- * [ChatDock.docked]: the waiting approval, or the one answered elsewhere, which shows "Answered elsewhere" and closes
- * by itself. Arming, sending and the withdrawn state are the sheet's own ([PromptSheetState], [promptArmed],
- * [promptBusy], [Withdrawn]). The block scrolls when the room left is short (large text, keyboard up).
+ * [ChatDock.docked]: the waiting approval, or the one answered elsewhere, which shows "Answered elsewhere"; the chat
+ * screen closes that one after a while ([CloseWithdrawnLater]). Arming, sending and the withdrawn state are the sheet's
+ * own ([PromptSheetState], [ChatDock.buttons], [Withdrawn]). The block scrolls when the room left is short (large text,
+ * keyboard up).
  */
 @Composable
-internal fun ApprovalDock(prompt: Prompt, sheet: PromptSheetState, actions: PromptActions, answerable: Boolean, modifier: Modifier = Modifier) {
+internal fun ApprovalDock(prompt: Prompt.Approval, sheet: PromptSheetState, actions: PromptActions, answerable: Boolean, modifier: Modifier = Modifier) {
     Block(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.blockPadding),
@@ -52,9 +53,8 @@ internal fun ApprovalDock(prompt: Prompt, sheet: PromptSheetState, actions: Prom
         ) {
             if (prompt == sheet.withdrawn) {
                 Withdrawn(prompt, actions, docked = true)
-            } else if (prompt is Prompt.Approval) {
-                val busy = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable)
-                ApprovalContent(prompt, confirming = sheet.confirmAlways == prompt.key, busy = busy, actions = actions)
+            } else {
+                ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable), actions)
             }
         }
     }
@@ -62,7 +62,7 @@ internal fun ApprovalDock(prompt: Prompt, sheet: PromptSheetState, actions: Prom
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ApprovalContent(prompt: Prompt.Approval, confirming: Boolean, busy: Boolean, actions: PromptActions) {
+private fun ApprovalContent(prompt: Prompt.Approval, buttons: ApprovalButtons, actions: PromptActions) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -81,14 +81,9 @@ private fun ApprovalContent(prompt: Prompt.Approval, confirming: Boolean, busy: 
             Text(text = prompt.description, style = MaterialTheme.typography.bodyMedium)
         }
     }
-    val offers = prompt.choices.toSet()
-    // In the "Always allow" confirmation only Confirm / Back are left: Deny and Allow once would arm and then be dropped (D38).
-    if (!confirming) DenyAllowRow(prompt.key, offers, busy, actions)
-    if (confirming) {
-        AlwaysConfirm(prompt.key, busy, actions)
-    } else if (ApprovalChoice.Session in offers || ApprovalChoice.Always in offers) {
-        LaterChoices(prompt.key, offers, busy, actions)
-    }
+    if (buttons.main.isNotEmpty()) DenyAllowRow(prompt.key, buttons, actions)
+    if (buttons.confirming) AlwaysConfirm(prompt.key, buttons.off, actions)
+    if (buttons.later.isNotEmpty()) LaterChoices(prompt.key, buttons, actions)
 }
 
 /** "Needs your approval" in red with the hand; a polite live region, since the dock is not a window TalkBack announces. */
@@ -104,42 +99,47 @@ private fun NeedsApproval() {
     }
 }
 
-/** Deny and Allow once side by side, equal width, 48 dp, in the thumb zone (Q41); Allow once is the screen's one primary. */
+/**
+ * Deny and Allow once side by side, equal width, 48 dp, in the thumb zone (Q41); Allow once is the screen's one primary.
+ * Draws exactly [ApprovalButtons.main], in its order.
+ */
 @Composable
-private fun DenyAllowRow(key: String, offers: Set<ApprovalChoice>, busy: Boolean, actions: PromptActions) {
+private fun DenyAllowRow(key: String, buttons: ApprovalButtons, actions: PromptActions) {
     Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (ApprovalChoice.Deny in offers) {
-            OutlinedButton(
-                onClick = { actions.choose(key, ApprovalChoice.Deny) },
-                enabled = !busy,
-                shape = LargeButtonShape,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.weight(1f).defaultMinSize(minHeight = Sizes.largeButton),
-            ) { Text(stringResource(R.string.prompt_deny)) }
-        }
-        if (ApprovalChoice.Once in offers) {
-            Button(
-                onClick = { actions.choose(key, ApprovalChoice.Once) },
-                enabled = !busy,
-                shape = LargeButtonShape,
-                modifier = Modifier.weight(1f).defaultMinSize(minHeight = Sizes.largeButton),
-            ) { Text(stringResource(R.string.prompt_allow_once)) }
+        for (choice in buttons.main) {
+            when (choice) {
+                ApprovalChoice.Deny -> OutlinedButton(
+                    onClick = { actions.choose(key, ApprovalChoice.Deny) },
+                    enabled = !buttons.off,
+                    shape = LargeButtonShape,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = Sizes.largeButton),
+                ) { Text(stringResource(R.string.prompt_deny)) }
+                ApprovalChoice.Once -> Button(
+                    onClick = { actions.choose(key, ApprovalChoice.Once) },
+                    enabled = !buttons.off,
+                    shape = LargeButtonShape,
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = Sizes.largeButton),
+                ) { Text(stringResource(R.string.prompt_allow_once)) }
+                else -> Unit
+            }
         }
     }
 }
 
-/** The smaller text buttons under Deny / Allow once, and one line on what Always means. */
+/** The smaller text buttons under Deny / Allow once ([ApprovalButtons.later]), and one line on what Always means. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LaterChoices(key: String, offers: Set<ApprovalChoice>, busy: Boolean, actions: PromptActions) {
+private fun LaterChoices(key: String, buttons: ApprovalButtons, actions: PromptActions) {
+    val offers = buttons.later
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (ApprovalChoice.Session in offers) {
-            TextButton(onClick = { actions.choose(key, ApprovalChoice.Session) }, enabled = !busy, shape = ButtonShape) {
+            TextButton(onClick = { actions.choose(key, ApprovalChoice.Session) }, enabled = !buttons.off, shape = ButtonShape) {
                 Text(stringResource(R.string.prompt_allow_session))
             }
         }
         if (ApprovalChoice.Always in offers) {
-            TextButton(onClick = { actions.choose(key, ApprovalChoice.Always) }, enabled = !busy, shape = ButtonShape) {
+            TextButton(onClick = { actions.choose(key, ApprovalChoice.Always) }, enabled = !buttons.off, shape = ButtonShape) {
                 Text(stringResource(R.string.prompt_allow_always))
             }
         }

@@ -452,14 +452,12 @@ private fun OnPcBody(prompt: Prompt.OnPc, actions: PromptActions) {
 
 /**
  * Settled on another screen (or timed out, or the turn ended) while the sheet or the approval dock ([docked]) showed
- * it; closes by itself.
+ * it; closes by itself. The dock is drawn in two places (the chat, or over a subagent's page), so its timer runs in
+ * the chat screen instead, where opening or closing that page does not restart it.
  */
 @Composable
 internal fun Withdrawn(prompt: Prompt, actions: PromptActions, docked: Boolean = false) {
-    LaunchedEffect(prompt.key) {
-        delay(WITHDRAWN_MS)
-        actions.closeWithdrawn()
-    }
+    if (!docked) CloseWithdrawnLater(prompt.key, actions)
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Icon(painter = painterResource(R.drawable.ic_task_alt), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -472,6 +470,16 @@ internal fun Withdrawn(prompt: Prompt, actions: PromptActions, docked: Boolean =
     summary(prompt)?.let { CommandBlock(it, dim = true, docked = docked) }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Button(onClick = actions::closeWithdrawn, shape = ButtonShape) { Text(stringResource(R.string.prompt_close)) }
+    }
+}
+
+/** Closes the withdrawn state [WITHDRAWN_MS] after [key] showed it there; null: nothing to close. */
+@Composable
+internal fun CloseWithdrawnLater(key: String?, actions: PromptActions) {
+    LaunchedEffect(key) {
+        if (key == null) return@LaunchedEffect
+        delay(WITHDRAWN_MS)
+        actions.closeWithdrawn()
     }
 }
 

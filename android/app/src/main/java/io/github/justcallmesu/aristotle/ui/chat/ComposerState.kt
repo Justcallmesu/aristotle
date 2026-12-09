@@ -6,13 +6,18 @@ import io.github.justcallmesu.aristotle.data.chat.AttachmentRefs
 import io.github.justcallmesu.aristotle.data.chat.AttachmentStatus
 import io.github.justcallmesu.aristotle.data.chat.ChatFeedState
 import io.github.justcallmesu.aristotle.data.chat.ChatItem
+import io.github.justcallmesu.aristotle.data.chat.Prompt
 import io.github.justcallmesu.aristotle.data.chat.UserAttachment
 
 /**
  * What the composer offers (design.md §5 composer): [Offline] nothing can be sent (no link, chat not subscribed);
- * [Idle] Send; [Busy] Stop, Queue and Steer; [Covered] the prompt sheet is on screen over it.
+ * [Idle] Send; [Busy] Stop, Queue and Steer; [Covered] a prompt sheet (a modal window) is over it. The approval dock
+ * does not cover it: Stop, Queue and `/` commands work while an approval waits (RD45 MAJOR-1).
  */
 enum class ComposerMode { Offline, Idle, Busy, Covered }
+
+/** The one hint line under the field: which text it shows ([ComposerLogic.hint]). */
+enum class ComposerHint { Offline, Command, Refused, Blocked, BlockedIdle, Steer }
 
 /**
  * What the composer's controls mean right now. [blocked]: a prompt waits for this phone's answer, so Send and Steer
@@ -87,7 +92,7 @@ object ComposerLogic {
             // Not subscribed on this socket (no link, not loaded, resume refused): Hermes would refuse the submit
             // (`gateway/session_controls.py:815-816`).
             link !is LinkState.Online || !feed.loaded || feed.problem != null -> ComposerMode.Offline
-            sheet.visible(chat) -> ComposerMode.Covered
+            ChatDock.sheetShows(sheet.current(chat), sheet.withdrawn, sheet.open) -> ComposerMode.Covered
             chat.running -> ComposerMode.Busy
             else -> ComposerMode.Idle
         }
@@ -129,11 +134,34 @@ object ComposerLogic {
     }
 
     /**
+     * The hint that fades in with Queue and Steer (Q69). While a prompt waits it says Steer is off and Queue still
+     * works, which holds with the approval docked (RD45 MAJOR-1); a command says it runs beside the turn.
+     */
+    fun busyHint(composer: ComposerState, command: Boolean): ComposerHint = when {
+        command -> ComposerHint.Command
+        hasRefused(composer) -> ComposerHint.Refused
+        composer.blocked -> ComposerHint.Blocked
+        else -> ComposerHint.Steer
+    }
+
+    /** The steady hint while Queue and Steer do not show; null: none. */
+    fun hint(composer: ComposerState, command: Boolean): ComposerHint? = when {
+        composer.mode == ComposerMode.Offline -> ComposerHint.Offline
+        composer.blocked && !command -> ComposerHint.BlockedIdle
+        hasRefused(composer) -> ComposerHint.Refused
+        else -> null
+    }
+
+    /** The waiting chip re-opens a lowered prompt sheet: online, and only for a prompt that has a sheet (not an approval). */
+    fun showsWaitingChip(composer: ComposerState, waitingFor: Prompt?): Boolean =
+        composer.mode != ComposerMode.Offline && ChatDock.waitingChip(waitingFor)
+
+    /**
      * The top bar's model line (v3: the model left the composer): "model · effort", just the model without an effort.
      * Without a model name it is [fallback] ("Model", TR MINOR-1: the line is the only way to the model sheet), with the
      * effort when there is one; null (no model part) only when there is no fallback either.
      */
-    fun chipLabel(model: String?, effort: String?, fallback: String? = null): String? {
+    fun modelLabel(model: String?, effort: String?, fallback: String? = null): String? {
         val level = effort?.trim().orEmpty()
         val name = model?.trim().orEmpty().ifEmpty { fallback?.trim().orEmpty() }.ifEmpty { return null }
         return if (level.isEmpty()) name else "$name · $level"

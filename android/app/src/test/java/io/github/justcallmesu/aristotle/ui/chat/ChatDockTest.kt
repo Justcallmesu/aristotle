@@ -26,7 +26,7 @@ class ChatDockTest {
 
     @Test
     fun anApprovalIsDockedAndNeverSheeted() {
-        val dock = ChatDock.of(current = approval, withdrawn = null, lead = SubtitleLead.Waiting, sections = false)
+        val dock = ChatDock.of(current = approval, withdrawn = null, lead = StatusLead.Waiting, sections = false)
         assertEquals(approval, dock.approval)
         assertFalse(ChatDock.sheetShows(approval, withdrawn = null, open = true))
         assertFalse(ChatDock.waitingChip(approval))
@@ -58,10 +58,11 @@ class ChatDockTest {
 
     @Test
     fun theDockRaisesALoweredApprovalOnly() {
-        assertTrue(ChatDock.raise(approval, open = false))
-        assertFalse(ChatDock.raise(approval, open = true))
-        assertFalse(ChatDock.raise(clarify, open = false))
-        assertFalse(ChatDock.raise(null, open = false))
+        fun move(current: Prompt?, open: Boolean) = ChatDock.step(DockMemory(), current, setOfNotNull(current?.key), open, loaded = true, covered = false).move
+        assertEquals(DockMove.Raise, move(approval, open = false))
+        assertEquals(DockMove.None, move(approval, open = true))
+        assertEquals(DockMove.None, move(clarify, open = false))
+        assertEquals(DockMove.None, move(null, open = false))
     }
 
     @Test
@@ -85,22 +86,22 @@ class ChatDockTest {
 
     @Test
     fun theFirstLineIsTheLinkOrTheRunningTurn() {
-        assertEquals(LiveLine.Running, ChatDock.liveLine(SubtitleLead.Running))
-        assertEquals(LiveLine.Link, ChatDock.liveLine(SubtitleLead.Link))
+        assertEquals(LiveLine.Running, ChatDock.liveLine(StatusLead.Running))
+        assertEquals(LiveLine.Link, ChatDock.liveLine(StatusLead.Link))
         // A waiting prompt is said by its own block or chip.
-        assertEquals(LiveLine.None, ChatDock.liveLine(SubtitleLead.Waiting))
-        assertEquals(LiveLine.None, ChatDock.liveLine(SubtitleLead.None))
+        assertEquals(LiveLine.None, ChatDock.liveLine(StatusLead.Waiting))
+        assertEquals(LiveLine.None, ChatDock.liveLine(StatusLead.None))
     }
 
     @Test
     fun theStackShowsWhileThereIsSomethingToSay() {
-        assertTrue(ChatDock.of(null, null, SubtitleLead.Running, sections = false).stack)
-        assertTrue(ChatDock.of(null, null, SubtitleLead.None, sections = true).stack)
-        assertTrue(ChatDock.of(null, null, SubtitleLead.Link, sections = false).stack)
-        assertFalse(ChatDock.of(null, null, SubtitleLead.None, sections = false).stack)
-        val waiting = ChatDock.of(approval, null, SubtitleLead.Waiting, sections = false)
+        assertTrue(ChatDock.of(null, null, StatusLead.Running, sections = false).stack)
+        assertTrue(ChatDock.of(null, null, StatusLead.None, sections = true).stack)
+        assertTrue(ChatDock.of(null, null, StatusLead.Link, sections = false).stack)
+        assertFalse(ChatDock.of(null, null, StatusLead.None, sections = false).stack)
+        val waiting = ChatDock.of(approval, null, StatusLead.Waiting, sections = false)
         assertEquals(Dock(approval, LiveLine.None, stack = false), waiting)
-        assertEquals(Dock(approval, LiveLine.None, stack = true), ChatDock.of(approval, null, SubtitleLead.Waiting, sections = true))
+        assertEquals(Dock(approval, LiveLine.None, stack = true), ChatDock.of(approval, null, StatusLead.Waiting, sections = true))
     }
 
     @Test

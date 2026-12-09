@@ -72,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -291,7 +292,7 @@ fun ChatContentView(
     // T17: an opened child covers the chat, which stays composed underneath (its scroll position survives) but is
     // hidden from accessibility services while covered.
     val child = state.subagent.open?.let { chat.subagents.byId(it) }?.takeIf { subagents != null }
-    val covered = if (child != null) Modifier.clearAndSetSemantics {} else Modifier
+    val hiddenUnderChild = if (child != null) Modifier.clearAndSetSemantics {} else Modifier
     // Q80a: long-press actions. The host is rebuilt only when Steer's availability flips.
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -320,15 +321,38 @@ fun ChatContentView(
     }
     val current = state.sheet.current(chat)
     val withdrawn = state.sheet.withdrawn
-    val lead = ChatSubtitle.lead(linkDown = ChatDock.linkDown(state.link), live = live, waiting = current != null, running = chat.running)
+    val lead = ChatStatus.lead(linkDown = ChatDock.linkDown(state.link), live = live, waiting = current != null, running = chat.running)
     val sections = BackgroundLogic.stackVisible(BackgroundLogic.subagentRows(chat.subagents.items), state.background.processes)
     val dock = ChatDock.of(current, withdrawn, lead, sections)
-    // The dock cannot be lowered: an approval left lowered by Back on an earlier sheet is raised again, so it arms.
-    LaunchedEffect(feed.loaded, current?.key, state.sheet.open) {
-        if (feed.loaded && ChatDock.raise(current, state.sheet.open)) onOpenSheet()
+    val host = ChatDock.host(subagentPage = child != null)
+    var attachMenu by remember { mutableStateOf(false) }
+    val sheetShows = ChatDock.sheetShows(current, withdrawn, state.sheet.open)
+    val covered = ChatDock.covered(
+        modelSheet = state.model.open,
+        modelConfirm = state.model.confirm != null,
+        messageSheet = sheetFor != null,
+        selectText = selecting != null,
+        stopDialog = background != null && state.background.confirm != null,
+        promptSheet = sheetShows,
+        attachMenu = attachMenu,
+    )
+    // The dock cannot be lowered: the approval is hidden (disarmed) while a window covers it and raised again, from a
+    // fresh arming time, once nothing does (P12, RD45 BLOCKER-1). Only the existing hide() / openSheet() move it.
+    var dockMemory by rememberSaveable(stateSaver = dockMemorySaver) { mutableStateOf(DockMemory()) }
+    val waiting = chat.prompts.mapNotNullTo(HashSet()) { prompt -> prompt.key.takeIf { it !in state.sheet.answered } }
+    val dockStep = ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered)
+    LaunchedEffect(dockStep) {
+        dockMemory = dockStep.memory
+        when (dockStep.move) {
+            DockMove.Hide, DockMove.Lower -> actions.hide()
+            DockMove.Raise -> onOpenSheet()
+            DockMove.None -> Unit
+        }
     }
+    // One timer for "Answered elsewhere" in the dock, wherever the dock is drawn.
+    CloseWithdrawnLater(dock.approval?.takeIf { it == withdrawn }?.key, actions)
     CompositionLocalProvider(LocalMessageActions provides actionHost) {
-        Surface(modifier = Modifier.fillMaxSize().then(covered), color = MaterialTheme.colorScheme.surface) {
+        Surface(modifier = Modifier.fillMaxSize().then(hiddenUnderChild), color = MaterialTheme.colorScheme.surface) {
             // Top and sides: the top bar and banner stay clear of a landscape cut-out (T11 review NIT).
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                 val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -363,23 +387,28 @@ fun ChatContentView(
                     if (feed.loaded) {
                         val docked = sides.padding(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.blockGap)
                         // While a subagent's page covers the chat the approval is drawn over that page instead (below).
-                        if (child == null) {
-                            dock.approval?.let { ApprovalDock(it, state.sheet, actions, answerable = state.answerable(it), modifier = docked) }
-                        }
-                        if (dock.stack && background != null) {
-                            StatusStack(
-                                sessionId = chat.sessionId,
-                                line = dock.liveLine,
-                                step = chat.step,
-                                link = state.link,
-                                children = chat.subagents.items,
-                                background = state.background,
-                                live = live,
-                                onOpenSubagent = onOpenSubagent,
-                                onStop = background::askStop,
-                                modifier = docked,
-                            )
-                        }
+                        val approval = dock.approval?.takeIf { host == DockHost.Chat }
+                        DockArea(
+                            approval = {
+                                approval?.let { ApprovalDock(it, state.sheet, actions, answerable = state.answerable(it), modifier = docked) }
+                            },
+                            stack = {
+                                if (dock.stack && background != null) {
+                                    StatusStack(
+                                        sessionId = chat.sessionId,
+                                        line = dock.liveLine,
+                                        step = chat.step,
+                                        link = state.link,
+                                        children = chat.subagents.items,
+                                        background = state.background,
+                                        live = live,
+                                        onOpenSubagent = onOpenSubagent,
+                                        onStop = background::askStop,
+                                        modifier = docked,
+                                    )
+                                }
+                            },
+                        )
                     }
                 }
                 if (feed.loaded) {
@@ -392,8 +421,9 @@ fun ChatContentView(
                         modifier = Modifier.padding(top = Spacing.blockGap),
                         focusOnStart = focusComposer,
                         onOpenPrompt = onOpenSheet,
-                        waitingChip = ChatDock.waitingChip(current),
+                        waitingFor = current,
                         draftEdit = draftEdit,
+                        onAttachMenu = { attachMenu = it },
                     )
                 }
             }
@@ -409,21 +439,24 @@ fun ChatContentView(
     if (child != null && subagents != null) {
         SubagentPage(child, state.subagent, live, subagents)
         // v2's approval sheet rose over this page; the docked approval must not hide under it.
-        dock.approval?.let { prompt ->
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                ApprovalDock(
-                    prompt,
-                    state.sheet,
-                    actions,
-                    answerable = state.answerable(prompt),
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
-                        .padding(Spacing.blockGutter),
-                )
+        if (host == DockHost.OverSubagent) {
+            dock.approval?.let { prompt ->
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    ApprovalDock(
+                        prompt,
+                        state.sheet,
+                        actions,
+                        answerable = state.answerable(prompt),
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
+                            .padding(Spacing.blockGutter),
+                    )
+                }
             }
         }
     }
-    if (ChatDock.sheetShows(current, withdrawn, state.sheet.open)) {
+    // A sheet prompt the user had lowered stays down when the approval raised over it leaves (RD45 MINOR-3).
+    if (sheetShows && dockStep.move != DockMove.Lower) {
         val context = listOfNotNull(chat.title ?: fallbackTitle, chat.profileName).joinToString(" · ")
         val prompt = current.takeIf { state.sheet.open }
         PromptSheet(prompt, state.sheet, context, actions, answerable = state.answerable(prompt))
@@ -431,6 +464,36 @@ fun ChatContentView(
     if (state.model.open) ModelSheet(state.model, chat, models)
     state.model.confirm?.let { ModelConfirmDialog(it, models) }
     if (background != null) state.background.confirm?.let { StopProcessDialog(it, background) }
+}
+
+/** [DockMemory] across a rotation: hidFor, raisedFor ("" for none), then the lowered keys. */
+private val dockMemorySaver = listSaver<DockMemory, String>(
+    save = { listOf(it.hidFor.orEmpty(), it.raisedFor.orEmpty()) + it.lowered },
+    restore = { saved -> DockMemory(hidFor = saved[0].ifEmpty { null }, raisedFor = saved[1].ifEmpty { null }, lowered = saved.drop(2).toSet()) },
+)
+
+/**
+ * The approval above the status stack, in the room the composer left. The stack is measured first (it caps itself
+ * at [BackgroundLogic.MAX_SHARE] of that room, or folds while the keyboard is up), and the approval gets the rest
+ * ([ChatDock.approvalRoom]) and scrolls in it, so a tall approval never squeezes the stack to nothing (RD45 MINOR-2).
+ */
+@Composable
+private fun DockArea(approval: @Composable () -> Unit, stack: @Composable () -> Unit) {
+    Layout(contents = listOf(approval, stack)) { (approvals, stacks), constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val stackPlaced = stacks.map { it.measure(loose) }
+        val room = ChatDock.approvalRoom(constraints.maxHeight, stackPlaced.sumOf { it.height })
+        val approvalPlaced = approvals.map { it.measure(loose.copy(maxHeight = room)) }
+        val placed = approvalPlaced + stackPlaced
+        val width = placed.maxOfOrNull { it.width }?.coerceAtLeast(constraints.minWidth) ?: constraints.minWidth
+        layout(width, placed.sumOf { it.height }) {
+            var y = 0
+            placed.forEach { placeable ->
+                placeable.place(0, y)
+                y += placeable.height
+            }
+        }
+    }
 }
 
 /**
@@ -493,10 +556,11 @@ private fun promptMessage(message: PromptMessage): String = when (message) {
 }
 
 /**
- * design.md §5 Chat top bar (v3, Q173): back as a filled square, the session's title, and under it the profile mark,
- * the profile and the model · effort, one text-button row that opens the model sheet (the composer's v2 chip: same
- * sheet, same `composer_model_chip` label). The chat's state lives in the status stack's first line, not here. A chat
- * keeps the profile it was opened in (T14). The line is there before the chat loads, so the bar does not move (C4).
+ * design.md §5 Chat top bar (v3, Q173): back as a filled square, then the session's title and under it the profile
+ * mark, the profile and the model · effort. Title and line are one button that opens the model sheet (the composer's v2
+ * chip: same sheet), 48 dp tall at least (RD45 MAJOR-2). The chat's state lives in the status stack's first line, not
+ * here. A chat keeps the profile it was opened in (T14). The line is there before the chat loads, so the bar does not
+ * move (C4).
  */
 @Composable
 private fun ChatTopBar(
@@ -513,30 +577,31 @@ private fun ChatTopBar(
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         SquareIconButton(icon = painterResource(R.drawable.ic_arrow_back), label = stringResource(R.string.nav_back), onClick = onBack)
-        Column(modifier = Modifier.weight(1f).heightIn(min = Sizes.minTouchTarget), verticalArrangement = Arrangement.Center) {
+        ModelLine(chat, fallbackProfile, onOpenModels, modifier = Modifier.weight(1f)) {
             Text(
                 text = chat.title ?: fallbackTitle ?: stringResource(R.string.session_untitled),
                 style = AristotleTextStyles.chatTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
+                // Its own node inside the button, so TalkBack still reads the title and finds it as a heading.
+                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
             )
-            ModelLine(chat, fallbackProfile, onOpenModels)
         }
     }
 }
 
 /**
- * "[P] pm · claude-opus-5-5 · Medium ▾" in one text, so every " · " is the same (TU1 C3). Without a model name it
- * reads "Model" (TR MINOR-1: the line is the only way to the model sheet). TalkBack reads profile, model and effort
- * (P14); with no profile or no effort it reads the shorter `composer_model_chip` text.
+ * The title ([content]) over "[P] pm · claude-opus-5-5 · Medium ▾" in one text, so every " · " is the same (TU1 C3);
+ * the whole column is the button that opens the model sheet. Without a model name it reads "Model" (TR MINOR-1: the
+ * line is the only way to the model sheet). TalkBack reads the button as profile, model and effort (P14); with no
+ * profile or no effort it reads the shorter `composer_model_chip` text.
  */
 @Composable
-private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> Unit) {
+private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val effort = ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) }
     val fallbackModel = stringResource(R.string.composer_model_fallback)
     val modelName = chat.model?.trim().orEmpty().ifEmpty { fallbackModel }
-    val model = ComposerLogic.chipLabel(chat.model, effort, fallback = fallbackModel).orEmpty()
+    val model = ComposerLogic.modelLabel(chat.model, effort, fallback = fallbackModel).orEmpty()
     val profile = (chat.profileName ?: fallbackProfile)?.takeIf { it.isNotBlank() }
     val text = remember(profile, model) {
         buildAnnotatedString {
@@ -567,30 +632,32 @@ private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> 
     } else {
         stringResource(R.string.composer_model_chip, model)
     }
-    Row(
-        modifier = Modifier
+    Column(
+        modifier = modifier
+            .heightIn(min = Sizes.minTouchTarget)
             .clip(MaterialTheme.shapes.extraSmall)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description }
-            .heightIn(min = Sizes.chipIcon),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            .semantics { contentDescription = description },
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = text,
-            inlineContent = inline,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_expand_more),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(Sizes.lineIcon),
-        )
+        content()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                text = text,
+                inlineContent = inline,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(Sizes.lineIcon),
+            )
+        }
     }
 }
 
@@ -612,7 +679,7 @@ private fun ProfileMark(name: String) {
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = Modifier.fillMaxSize().clearAndSetSemantics { },
     ) {
-        Box(contentAlignment = Alignment.Center) { Text(text = ChatSubtitle.initial(name), style = style, maxLines = 1) }
+        Box(contentAlignment = Alignment.Center) { Text(text = ChatStatus.initial(name), style = style, maxLines = 1) }
     }
 }
 

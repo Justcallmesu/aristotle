@@ -18,11 +18,11 @@ class TrMinorsTest {
 
     @Test
     fun withoutAModelTheChipSaysModelSoTheSheetStaysReachable() {
-        assertEquals("Model", ComposerLogic.chipLabel(null, null, fallback = "Model"))
-        assertEquals("Model", ComposerLogic.chipLabel("  ", null, fallback = "Model"))
-        assertEquals("Model · High", ComposerLogic.chipLabel(null, "High", fallback = "Model"))
-        assertEquals("gpt-6 · High", ComposerLogic.chipLabel("gpt-6", "High", fallback = "Model"))
-        assertNull(ComposerLogic.chipLabel(null, null))
+        assertEquals("Model", ComposerLogic.modelLabel(null, null, fallback = "Model"))
+        assertEquals("Model", ComposerLogic.modelLabel("  ", null, fallback = "Model"))
+        assertEquals("Model · High", ComposerLogic.modelLabel(null, "High", fallback = "Model"))
+        assertEquals("gpt-6 · High", ComposerLogic.modelLabel("gpt-6", "High", fallback = "Model"))
+        assertNull(ComposerLogic.modelLabel(null, null))
     }
 
     // ── MINOR-3: Send is off while the prompt sheet covers the composer ───────────────────────────
@@ -52,12 +52,12 @@ class TrMinorsTest {
 
     @Test
     fun theWaitingWordsFollowThePromptKind() {
-        assertNull(ChatSubtitle.waitingFor(null))
-        assertEquals(WaitingFor.Approval, ChatSubtitle.waitingFor(Prompt.Approval("a", 1, "rm -rf x", "", listOf(ApprovalChoice.Once))))
-        assertEquals(WaitingFor.Answer, ChatSubtitle.waitingFor(Prompt.Clarify("c", 1, emptyList())))
-        assertEquals(WaitingFor.Answer, ChatSubtitle.waitingFor(Prompt.Secret("s", SecretKind.Sudo, "apt install", null)))
-        assertEquals(WaitingFor.Answer, ChatSubtitle.waitingFor(Prompt.Secret("t", SecretKind.Secret, "API_KEY", "key")))
-        assertEquals(WaitingFor.Answer, ChatSubtitle.waitingFor(Prompt.OnPc("v", "vault.unlock", null)))
+        assertNull(ChatStatus.waitingFor(null))
+        assertEquals(WaitingFor.Approval, ChatStatus.waitingFor(Prompt.Approval("a", 1, "rm -rf x", "", listOf(ApprovalChoice.Once))))
+        assertEquals(WaitingFor.Answer, ChatStatus.waitingFor(Prompt.Clarify("c", 1, emptyList())))
+        assertEquals(WaitingFor.Answer, ChatStatus.waitingFor(Prompt.Secret("s", SecretKind.Sudo, "apt install", null)))
+        assertEquals(WaitingFor.Answer, ChatStatus.waitingFor(Prompt.Secret("t", SecretKind.Secret, "API_KEY", "key")))
+        assertEquals(WaitingFor.Answer, ChatStatus.waitingFor(Prompt.OnPc("v", "vault.unlock", null)))
     }
 
     // ── MINOR-5: the model count is a plural in both locales ──────────────────────────────────────
