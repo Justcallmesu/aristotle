@@ -50,10 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.R
+import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.chat.BackgroundProcess
 import io.github.justcallmesu.aristotle.data.chat.ProcessKill
 import io.github.justcallmesu.aristotle.data.chat.Subagent
 import io.github.justcallmesu.aristotle.data.chat.SubagentStatus
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
 import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
@@ -77,17 +79,21 @@ interface BackgroundActions {
 }
 
 /**
- * Q77, the Desktop's composer status stack (`apps/desktop/src/app/chat/composer/status-stack`) above the composer: "N
- * Subagents" (this session's running children: goal, current step; a tap opens the child's page) and "N Background"
- * (its running processes: command, status, uptime, Stop). Each section folds on its header; the open/closed state is
- * per session and survives a rotation. Hidden when both are empty. In the composer's language: one
- * `surfaceContainerLow` `medium` block inset 12 dp like the field, headers like the "N steps" line, at most
- * [BackgroundLogic.MAX_SHARE] of the room left after the composer, scrolling inside; while the keyboard is up it folds to
- * its headers (they stay as a hint, and nothing there is worth hiding the field for).
+ * design.md §5 status stack (v3, Q173): Q77's composer status stack as one [Block] in the chat's dock. First the live
+ * line ([line]: "Running · step N" in verdigris with the spinner while a turn runs, or the link when it is not plain
+ * online; v2 showed both in the top bar's subtitle), then "N Subagents" (this session's running children: goal,
+ * current step; a tap opens the child's page) and "N Background" (its running processes: command, status, uptime,
+ * Stop). Each section folds on its header; the open/closed state is per session and survives a rotation. "See all"
+ * (the Running page, TY1) sits on the first line shown ([ChatDock.seeAll]). At most [BackgroundLogic.MAX_SHARE] of the
+ * room left after the composer, scrolling inside; while the keyboard is up the sections fold to their headers (they
+ * stay as a hint, and nothing there is worth hiding the field for). The caller shows it per [ChatDock.of].
  */
 @Composable
 internal fun StatusStack(
     sessionId: String,
+    line: LiveLine,
+    step: Int?,
+    link: LinkState,
     children: List<Subagent>,
     background: BackgroundState,
     live: Boolean,
@@ -97,19 +103,15 @@ internal fun StatusStack(
 ) {
     val subagents = BackgroundLogic.subagentRows(children)
     val processes = background.processes
-    if (!BackgroundLogic.stackVisible(subagents, processes)) return
     var subagentsOpen by rememberSaveable(sessionId) { mutableStateOf(true) }
     var processesOpen by rememberSaveable(sessionId) { mutableStateOf(true) }
     val now = wallClockTicking(live)
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // TY1: the first header links to the Running page (every profile's work).
     val seeAll: (() -> Unit)? = LocalRunningNav.current?.open
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    val seeAllOn = ChatDock.seeAll(line, subagents.isNotEmpty(), processes.isNotEmpty())
+    Block(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = STACK_INSET, end = STACK_INSET, top = Spacing.xs)
             .layout { measurable, constraints ->
                 // The room the parent left after the composer, not the window (TB1b MAJOR-1).
                 val cap = if (constraints.hasBoundedHeight) BackgroundLogic.stackLayout(imeVisible, constraints.maxHeight).maxHeight else constraints.maxHeight
@@ -117,10 +119,12 @@ internal fun StatusStack(
                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
             },
     ) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.xs)) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.s, vertical = Spacing.s)) {
+            if (line != LiveLine.None) LiveLineRow(line, step, link, seeAll.takeIf { seeAllOn == SeeAllPlace.LiveLine })
             if (subagents.isNotEmpty()) {
                 val running = live && subagents.any { it.status == SubagentStatus.Running }
-                SectionHeader(pluralStringResource(R.plurals.status_subagents, subagents.size, subagents.size), subagentsOpen && !imeVisible, running, seeAll) { subagentsOpen = !subagentsOpen }
+                val subagentsSeeAll = seeAll.takeIf { seeAllOn == SeeAllPlace.Subagents }
+                SectionHeader(pluralStringResource(R.plurals.status_subagents, subagents.size, subagents.size), subagentsOpen && !imeVisible, running, subagentsSeeAll) { subagentsOpen = !subagentsOpen }
                 Fold(subagentsOpen && !imeVisible) {
                     Column { subagents.forEach { child -> SubagentStatusRow(child, live, now, onOpenSubagent) } }
                 }
@@ -130,7 +134,7 @@ internal fun StatusStack(
                     pluralStringResource(R.plurals.status_background, processes.size, processes.size),
                     processesOpen && !imeVisible,
                     running = live,
-                    seeAll = seeAll.takeIf { subagents.isEmpty() },
+                    seeAll = seeAll.takeIf { seeAllOn == SeeAllPlace.Background },
                 ) { processesOpen = !processesOpen }
                 Fold(processesOpen && !imeVisible) {
                     Column {
@@ -141,6 +145,55 @@ internal fun StatusStack(
                 }
             }
         }
+    }
+}
+
+/**
+ * The stack's first line, 36 dp like the section headers: "Running · step N" (`tertiary`, 14 dp spinner) while a turn
+ * runs and the chat is live, else the link's state (cloud-off while offline; no spinner, design.md §5). [seeAll] adds
+ * the link to the Running page at the end.
+ */
+@Composable
+private fun LiveLineRow(line: LiveLine, step: Int?, link: LinkState, seeAll: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = HEADER_HEIGHT).padding(start = Spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        val running = line == LiveLine.Running
+        if (!running && link is LinkState.Offline) {
+            Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.toolIcon))
+        }
+        val text = if (running) step?.let { stringResource(R.string.chat_running_step, it) } ?: stringResource(R.string.session_running) else linkLabel(link)
+        Text(
+            text = text.orEmpty(),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (running) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (running) RunningSpinner()
+        seeAll?.let { SeeAllButton(it) }
+    }
+}
+
+/** The link state when it is not plain online; null: online. */
+@Composable
+private fun linkLabel(link: LinkState): String? = when (link) {
+    is LinkState.Online, is LinkState.Revoked -> null
+    LinkState.Idle, LinkState.Connecting -> stringResource(R.string.chat_link_connecting)
+    is LinkState.Offline -> stringResource(if (link.trying) R.string.chat_link_reconnecting else R.string.chat_link_offline)
+    is LinkState.HermesDown -> stringResource(R.string.chat_link_hermes_down)
+    is LinkState.HermesUpdated -> stringResource(R.string.chat_link_hermes_updated)
+    LinkState.Stopped -> stringResource(R.string.chat_link_stopped)
+}
+
+@Composable
+private fun SeeAllButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.running_see_all_label)
+    TextButton(onClick = onClick, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = description }) {
+        Text(stringResource(R.string.running_see_all), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -176,12 +229,7 @@ private fun SectionHeader(label: String, open: Boolean, running: Boolean, seeAll
             modifier = Modifier.weight(1f),
         )
         if (running) RunningSpinner()
-        seeAll?.let { go ->
-            val description = stringResource(R.string.running_see_all_label)
-            TextButton(onClick = go, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = description }) {
-                Text(stringResource(R.string.running_see_all), style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        seeAll?.let { SeeAllButton(it) }
     }
 }
 
@@ -337,9 +385,6 @@ private fun uptimeText(seconds: Long): String =
 
 private const val SECONDS_PER_MINUTE = 60L
 private const val SECONDS_PER_HOUR = 3_600L
-
-/** Inset like the composer's floating field (design-notes §5.2). */
-private val STACK_INSET = 12.dp
 
 /** The headers' visible height: the "N steps" line's (design-notes §5.2). */
 private val HEADER_HEIGHT = 36.dp

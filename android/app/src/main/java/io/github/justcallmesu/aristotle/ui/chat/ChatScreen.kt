@@ -36,16 +36,15 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -77,20 +76,20 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -98,7 +97,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.R
-import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
 import io.github.justcallmesu.aristotle.data.chat.ChatItem
 import io.github.justcallmesu.aristotle.data.chat.ChatLoadProblem
@@ -109,7 +107,7 @@ import io.github.justcallmesu.aristotle.data.chat.PickKind
 import io.github.justcallmesu.aristotle.data.chat.ReasoningLevels
 import io.github.justcallmesu.aristotle.data.chat.SlashCommand
 import io.github.justcallmesu.aristotle.data.chat.ToolStatus
-import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
+import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
@@ -223,9 +221,10 @@ private class ViewModelPromptActions(private val vm: ChatViewModel) : PromptActi
 }
 
 /**
- * design-notes §5.2 chat (v2 board): top bar with the session, the transcript with this phone's own messages until
- * Hermes shows them, the composer (T13; it holds the waiting chip and the model chip) and the prompt sheet (T12).
- * Edge-to-edge: the composer carries the bottom insets (navigation bar, keyboard).
+ * design.md §5 Chat (v3, Q173): the top bar (back, title, the profile · model · effort line that opens the model sheet),
+ * the transcript with this phone's own messages until Hermes shows them, and the dock at the bottom ([ChatDock]): the
+ * approval block while an approval waits, the status stack, the composer (T13). Clarify, sudo, secret and on-PC prompts
+ * keep the prompt sheet (T12). Edge-to-edge: the composer carries the bottom insets (navigation bar, keyboard).
  */
 @Composable
 fun ChatContentView(
@@ -319,19 +318,27 @@ fun ChatContentView(
             },
         )
     }
+    val current = state.sheet.current(chat)
+    val withdrawn = state.sheet.withdrawn
+    val lead = ChatSubtitle.lead(linkDown = ChatDock.linkDown(state.link), live = live, waiting = current != null, running = chat.running)
+    val sections = BackgroundLogic.stackVisible(BackgroundLogic.subagentRows(chat.subagents.items), state.background.processes)
+    val dock = ChatDock.of(current, withdrawn, lead, sections)
+    // The dock cannot be lowered: an approval left lowered by Back on an earlier sheet is raised again, so it arms.
+    LaunchedEffect(feed.loaded, current?.key, state.sheet.open) {
+        if (feed.loaded && ChatDock.raise(current, state.sheet.open)) onOpenSheet()
+    }
     CompositionLocalProvider(LocalMessageActions provides actionHost) {
         Surface(modifier = Modifier.fillMaxSize().then(covered), color = MaterialTheme.colorScheme.surface) {
             // Top and sides: the top bar and banner stay clear of a landscape cut-out (T11 review NIT).
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                 val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                // A prompt waits for this phone's answer (not while that answer is on its way, T12b).
-                val waitingFor = ChatSubtitle.waitingFor(state.sheet.current(chat))
-                ChatTopBar(chat, state.link, live, waitingFor, fallbackTitle, fallbackProfile, onBack, modifier = sides)
+                ChatTopBar(chat, fallbackTitle, fallbackProfile, onBack, onOpenModels = models::open, modifier = sides)
                 if (ChatLive.reattachFailed(feed)) ReattachBanner(onRetry, sides)
                 // Without the composer (still loading, load failed) this area reaches the bottom edge itself.
                 val edge = if (feed.loaded) WindowInsetsSides.Horizontal else WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
                 val insets = WindowInsets.safeDrawing.only(edge).asPaddingValues()
-                // The stack sits in the room left after the top bar and the composer, so it is measured against that (TB1b).
+                // The approval and the stack sit in the room left after the top bar and the composer, so they are
+                // measured against that (TB1b); the composer is measured first and keeps its field on screen.
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         val outbox = state.composer.outbox
@@ -353,16 +360,26 @@ fun ChatContentView(
                         if (quotes != null && feed.problem == null) LoadingQuote(quotes, feed.loaded)
                         SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(insets))
                     }
-                    if (feed.loaded && background != null) {
-                        StatusStack(
-                            sessionId = chat.sessionId,
-                            children = chat.subagents.items,
-                            background = state.background,
-                            live = live,
-                            onOpenSubagent = onOpenSubagent,
-                            onStop = background::askStop,
-                            modifier = sides,
-                        )
+                    if (feed.loaded) {
+                        val docked = sides.padding(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.blockGap)
+                        // While a subagent's page covers the chat the approval is drawn over that page instead (below).
+                        if (child == null) {
+                            dock.approval?.let { ApprovalDock(it, state.sheet, actions, answerable = state.answerable(it), modifier = docked) }
+                        }
+                        if (dock.stack && background != null) {
+                            StatusStack(
+                                sessionId = chat.sessionId,
+                                line = dock.liveLine,
+                                step = chat.step,
+                                link = state.link,
+                                children = chat.subagents.items,
+                                background = state.background,
+                                live = live,
+                                onOpenSubagent = onOpenSubagent,
+                                onStop = background::askStop,
+                                modifier = docked,
+                            )
+                        }
                     }
                 }
                 if (feed.loaded) {
@@ -372,18 +389,11 @@ fun ChatContentView(
                         queued = ComposerLogic.queuedRows(feed, state.composer.outbox),
                         actions = composer,
                         slash = state.slash,
+                        modifier = Modifier.padding(top = Spacing.blockGap),
                         focusOnStart = focusComposer,
-                        // design-notes §5.2: the model and effort moved from the top bar's subtitle into the composer's chip.
-                        // TR MINOR-1: without a model name the chip still shows ("Model"), so the sheet stays reachable.
-                        modelChip = ComposerLogic.chipLabel(
-                            chat.model,
-                            ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) },
-                            fallback = stringResource(R.string.composer_model_fallback),
-                        ),
-                        onOpenModels = models::open,
                         onOpenPrompt = onOpenSheet,
-                        waitingFor = ChatSubtitle.waitingFor(state.sheet.current(chat) ?: chat.prompts.firstOrNull()) ?: WaitingFor.Approval,
-                    draftEdit = draftEdit,
+                        waitingChip = ChatDock.waitingChip(current),
+                        draftEdit = draftEdit,
                     )
                 }
             }
@@ -396,10 +406,26 @@ fun ChatContentView(
         }
     }
     selecting?.let { SelectTextScreen(it, onClose = { selecting = null }) }
-    if (child != null && subagents != null) SubagentPage(child, state.subagent, live, subagents)
-    if (state.sheet.visible(chat)) {
+    if (child != null && subagents != null) {
+        SubagentPage(child, state.subagent, live, subagents)
+        // v2's approval sheet rose over this page; the docked approval must not hide under it.
+        dock.approval?.let { prompt ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                ApprovalDock(
+                    prompt,
+                    state.sheet,
+                    actions,
+                    answerable = state.answerable(prompt),
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
+                        .padding(Spacing.blockGutter),
+                )
+            }
+        }
+    }
+    if (ChatDock.sheetShows(current, withdrawn, state.sheet.open)) {
         val context = listOfNotNull(chat.title ?: fallbackTitle, chat.profileName).joinToString(" · ")
-        val prompt = state.sheet.current(chat).takeIf { state.sheet.open }
+        val prompt = current.takeIf { state.sheet.open }
         PromptSheet(prompt, state.sheet, context, actions, answerable = state.answerable(prompt))
     }
     if (state.model.open) ModelSheet(state.model, chat, models)
@@ -467,28 +493,27 @@ private fun promptMessage(message: PromptMessage): String = when (message) {
 }
 
 /**
- * design-notes §5.2 / §5.6: back, the session's title, and one subtitle line (where it stands, then the profile). Not a
- * control: the model and reasoning switch is the composer's chip, and a chat keeps the profile it was opened in (T14).
+ * design.md §5 Chat top bar (v3, Q173): back as a filled square, the session's title, and under it the profile mark,
+ * the profile and the model · effort, one text-button row that opens the model sheet (the composer's v2 chip: same
+ * sheet, same `composer_model_chip` label). The chat's state lives in the status stack's first line, not here. A chat
+ * keeps the profile it was opened in (T14). The line is there before the chat loads, so the bar does not move (C4).
  */
 @Composable
 private fun ChatTopBar(
     chat: ChatState,
-    link: LinkState,
-    live: Boolean,
-    waitingFor: WaitingFor?,
     fallbackTitle: String?,
     fallbackProfile: String?,
     onBack: () -> Unit,
+    onOpenModels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = Sizes.topBarHeight).padding(horizontal = Spacing.xs),
+        modifier = modifier.fillMaxWidth().heightIn(min = Sizes.topBarHeight).padding(horizontal = Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        IconButton(onClick = onBack) {
-            Icon(painter = painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.nav_back))
-        }
-        Column(modifier = Modifier.weight(1f).heightIn(min = Sizes.minTouchTarget).padding(horizontal = Spacing.xs), verticalArrangement = Arrangement.Center) {
+        SquareIconButton(icon = painterResource(R.drawable.ic_arrow_back), label = stringResource(R.string.nav_back), onClick = onBack)
+        Column(modifier = Modifier.weight(1f).heightIn(min = Sizes.minTouchTarget), verticalArrangement = Arrangement.Center) {
             Text(
                 text = chat.title ?: fallbackTitle ?: stringResource(R.string.session_untitled),
                 style = AristotleTextStyles.chatTitle,
@@ -496,45 +521,33 @@ private fun ChatTopBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
-            Subtitle(chat, link, fallbackProfile, live = live, waitingFor = waitingFor)
+            ModelLine(chat, fallbackProfile, onOpenModels)
         }
     }
 }
 
 /**
- * One text, so every " · " is the same (TU1 C3): the lead ([ChatSubtitle.lead]) with its icon, then the 16 dp profile
- * mark and the profile's name. "Running · step N" in verdigris with the spinner, only while [live]; "Needs your
- * approval" in red with the hand; a link that is not plain online names its state (cloud-off when offline). The line
- * is always there, empty until the chat loads, so the bar does not move when it fills in (C4).
+ * "[P] pm · claude-opus-5-5 · Medium ▾" in one text, so every " · " is the same (TU1 C3). Without a model name it
+ * reads "Model" (TR MINOR-1: the line is the only way to the model sheet).
  */
 @Composable
-private fun Subtitle(chat: ChatState, link: LinkState, fallbackProfile: String?, live: Boolean, waitingFor: WaitingFor?) {
-    val linkText = linkLabel(link)
-    val lead = ChatSubtitle.lead(linkDown = linkText != null, live = live, waiting = waitingFor != null, running = chat.running)
-    val leadText = when (lead) {
-        SubtitleLead.Link -> linkText
-        // TR MINOR-4: an approval needs approving; a question, sudo or secret needs an answer.
-        SubtitleLead.Waiting -> stringResource(if (waitingFor == WaitingFor.Answer) R.string.chat_needs_answer else R.string.chat_needs_approval)
-        SubtitleLead.Running -> chat.step?.let { stringResource(R.string.chat_running_step, it) } ?: stringResource(R.string.session_running)
-        SubtitleLead.None -> null
-    }
+private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> Unit) {
+    val model = ComposerLogic.chipLabel(
+        chat.model,
+        ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) },
+        fallback = stringResource(R.string.composer_model_fallback),
+    ).orEmpty()
     val profile = (chat.profileName ?: fallbackProfile)?.takeIf { it.isNotBlank() }
-    val leadSpan = when (lead) {
-        SubtitleLead.Running -> AristotleTextStyles.liveStatusSmall.toSpanStyle().copy(color = MaterialTheme.colorScheme.tertiary)
-        // Red on `surface` (5.7:1, design.md §1); 600 like the live lead.
-        SubtitleLead.Waiting -> AristotleTextStyles.liveStatusSmall.toSpanStyle().copy(color = MaterialTheme.colorScheme.error)
-        SubtitleLead.Link, SubtitleLead.None -> SpanStyle()
-    }
-    val text = remember(leadText, profile, leadSpan) {
+    val text = remember(profile, model) {
         buildAnnotatedString {
-            leadText?.let { withStyle(leadSpan) { append(it) } }
             if (profile != null) {
-                if (leadText != null) append(StatusText.SEPARATOR)
                 // Decorative (the name follows): an invisible stand-in, so TalkBack does not read the letter.
                 appendInlineContent(PROFILE_MARK_ID, MARK_STAND_IN)
                 append(' ')
                 append(profile)
+                append(StatusText.SEPARATOR)
             }
+            append(model)
         }
     }
     val markSize = MaterialTheme.typography.bodySmall.lineHeight
@@ -549,16 +562,16 @@ private fun Subtitle(chat: ChatState, link: LinkState, fallbackProfile: String?,
             )
         }
     }
-    Row(modifier = Modifier.heightIn(min = Sizes.chipIcon), verticalAlignment = Alignment.CenterVertically) {
-        when (lead) {
-            SubtitleLead.Running -> RunningSpinner()
-            SubtitleLead.Waiting -> LeadIcon(R.drawable.ic_pan_tool, MaterialTheme.colorScheme.error)
-            SubtitleLead.Link -> if (link is LinkState.Offline) LeadIcon(R.drawable.ic_cloud_off, MaterialTheme.colorScheme.onSurfaceVariant)
-            SubtitleLead.None -> Unit
-        }
-        if (lead == SubtitleLead.Running || lead == SubtitleLead.Waiting || (lead == SubtitleLead.Link && link is LinkState.Offline)) {
-            Spacer(Modifier.width(Spacing.xs))
-        }
+    val description = stringResource(R.string.composer_model_chip, model)
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .heightIn(min = Sizes.chipIcon),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
         Text(
             text = text,
             inlineContent = inline,
@@ -566,13 +579,15 @@ private fun Subtitle(chat: ChatState, link: LinkState, fallbackProfile: String?,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_expand_more),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(Sizes.lineIcon),
         )
     }
-}
-
-@Composable
-private fun LeadIcon(res: Int, tint: Color) {
-    Icon(painter = painterResource(res), contentDescription = null, tint = tint, modifier = Modifier.size(Sizes.lineIcon))
 }
 
 /**
@@ -599,17 +614,6 @@ private fun ProfileMark(name: String) {
 
 private const val PROFILE_MARK_ID = "aristotle.profileMark"
 private const val MARK_STAND_IN = "\u2060"
-
-/** The link state when it is not plain online; null: online. */
-@Composable
-private fun linkLabel(link: LinkState): String? = when (link) {
-    is LinkState.Online, is LinkState.Revoked -> null
-    LinkState.Idle, LinkState.Connecting -> stringResource(R.string.chat_link_connecting)
-    is LinkState.Offline -> stringResource(if (link.trying) R.string.chat_link_reconnecting else R.string.chat_link_offline)
-    is LinkState.HermesDown -> stringResource(R.string.chat_link_hermes_down)
-    is LinkState.HermesUpdated -> stringResource(R.string.chat_link_hermes_updated)
-    LinkState.Stopped -> stringResource(R.string.chat_link_stopped)
-}
 
 /**
  * The message list. It follows new content while the user is at the bottom; scrolling up stops that and

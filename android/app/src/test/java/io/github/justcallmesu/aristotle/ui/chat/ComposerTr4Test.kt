@@ -3,12 +3,10 @@ package io.github.justcallmesu.aristotle.ui.chat
 import io.github.justcallmesu.aristotle.data.chat.Attachment
 import io.github.justcallmesu.aristotle.data.chat.PickKind
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** TR4: the floating composer's trailing action (Q69) and the model chip's label. */
+/** TR4: the composer's trailing action (Q69) and the model label (v3: the top bar's model line). */
 class ComposerTr4Test {
     private val empty = ComposerState()
     private val typed = ComposerState(draft = "hi")
@@ -35,14 +33,6 @@ class ComposerTr4Test {
     @Test
     fun busyCommandRunsWithSend() {
         assertEquals(ComposerTrailing.StopSend, ComposerLogic.trailing(true, true, true, ComposerState(draft = "/goal x")))
-    }
-
-    @Test
-    fun chipHidesWhenTheRowIsFull() {
-        assertTrue(ComposerLogic.showsModelChip(ComposerTrailing.Send))
-        assertTrue(ComposerLogic.showsModelChip(ComposerTrailing.Stop))
-        assertFalse(ComposerLogic.showsModelChip(ComposerTrailing.StopQueueSteer))
-        assertFalse(ComposerLogic.showsModelChip(ComposerTrailing.StopSend))
     }
 
     @Test

@@ -11,7 +11,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,14 +21,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,10 +62,10 @@ import io.github.justcallmesu.aristotle.data.chat.AttachmentRules
 import io.github.justcallmesu.aristotle.data.chat.PickKind
 import io.github.justcallmesu.aristotle.data.chat.SlashCommand
 import io.github.justcallmesu.aristotle.data.chat.SlashMenu
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
-import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
-import io.github.justcallmesu.aristotle.ui.theme.ComposerShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import io.github.justcallmesu.aristotle.ui.theme.SquareIconButtonShape
@@ -107,27 +104,21 @@ private const val FIELD_MAX_LINES = 6
 /** Queue, Steer and the hint fade in and out over this long (Q69). */
 private const val EXTRAS_FADE_MS = 150
 
-/** One line of text; the action row sits under it inside the same field. */
+/** One line of text in the field. */
 private val FIELD_MIN_HEIGHT = 40.dp
 
-/** The model chip's label never grows past this (design-notes §5.2). */
-private val CHIP_MAX_WIDTH = 250.dp
-
-/** The floating field is inset 12 dp from the screen edge (design-notes §5.2: padding 12 / 6 / 12 / 8). */
-private val OUTER_PADDING = PaddingValues(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 8.dp)
+/** The composer block's content inset: the rows on it keep `shapes.medium` as 28 − 12 dp (design.md §3, nested radius). */
+private val BLOCK_INSET = Spacing.m
 
 /**
- * design-notes §5.2 composer (v2 board): on `surface`, one floating field (`surfaceContainerHigh`, [ComposerShape])
- * holding the text, attach, the model chip and the trailing action ([ComposerLogic.trailing]). Above it: the waiting
- * chip while a prompt waits for this phone, queued rows, the `/` menu. Busy (Q69): Stop alone while the field is
- * empty; with words or an attachment the chip hides and the row reads Stop · Queue · Steer, with one hint line under
- * the field. Offline: the text stays, nothing can be sent. A control is on only once it has meant the same thing for
- * [ComposerLogic.ARM_MS] ([ComposerState.armed]); the ViewModel drops an earlier tap anyway.
- * A draft starting with `/` is a command (T15): the `/` menu shows above the field while its name is typed, and Send
- * runs it, busy too; Queue and Steer are off for it.
- *
- * [modelChip] is [ComposerLogic.chipLabel] of the chat's model and effort (null hides the chip); [onOpenModels] opens
- * the model sheet; [onOpenPrompt] opens the prompt sheet from the waiting chip, whose words follow [waitingFor].
+ * design.md §5 composer (v3, Q173): one [Block] at the bottom of the chat's dock, inset [Spacing.blockGutter], holding
+ * the waiting chip (a lowered clarify / sudo / secret sheet only, [waitingChip]), the queued rows (`shapes.medium`
+ * on `onBlock`), the `/` menu, the field (`onBlock`), then attach (ghost square) and the trailing action
+ * ([ComposerLogic.trailing]). Busy (Q69): Stop alone while the field is empty; with words or an attachment the row
+ * reads Stop · Queue · Steer, with one hint line under it. Offline: the text stays, nothing can be sent. A control is
+ * on only once it has meant the same thing for [ComposerLogic.ARM_MS] ([ComposerState.armed]); the ViewModel drops an
+ * earlier tap anyway. A draft starting with `/` is a command (T15): the `/` menu shows while its name is typed, and
+ * Send runs it, busy too; Queue and Steer are off for it. The model is not here: the top bar's second line opens it.
  */
 @Composable
 fun Composer(
@@ -138,10 +129,8 @@ fun Composer(
     slash: SlashState,
     modifier: Modifier = Modifier,
     focusOnStart: Boolean = false,
-    modelChip: String? = null,
-    onOpenModels: () -> Unit = {},
     onOpenPrompt: () -> Unit = {},
-    waitingFor: WaitingFor = WaitingFor.Approval,
+    waitingChip: Boolean = false,
     /** A quote or a steer text from a message action (Q80a), put into the field at the cursor once. */
     draftEdit: DraftEdit? = null,
 ) {
@@ -153,29 +142,24 @@ fun Composer(
     val command = SlashMenu.isCommand(state.draft)
     val query = SlashMenu.query(state.draft)
     val trailing = ComposerLogic.trailing(online, running, command, state)
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(OUTER_PADDING),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            if (online && state.blocked) ComposerWaitingChip(waitingFor, onOpenPrompt)
+    Block(
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(start = Spacing.blockGutter, end = Spacing.blockGutter, bottom = Spacing.blockGutter)
+            .fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(BLOCK_INSET), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            if (online && waitingChip) ComposerWaitingChip(onOpenPrompt)
             if (online) queued.forEachIndexed { index, row -> QueuedLine(index + 1, row, state, ready, actions) }
             if (online && query != null) SlashMenuPanel(slash, query, onPick = actions::pickCommand, onRetry = actions::retryCommands)
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = ComposerShape, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(start = Spacing.l, top = Spacing.s, end = Spacing.s, bottom = Spacing.s)) {
-                    if (state.attachments.isNotEmpty()) AttachmentChips(state.attachments, onRemove = actions::removeAttachment)
-                    ComposerField(state, enabled = online, onEdit = actions::edit, focusOnStart = focusOnStart, draftEdit = draftEdit, modifier = Modifier.fillMaxWidth())
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        AttachButton(enabled = online && state.attachments.size < AttachmentRules.MAX_ATTACHMENTS, actions = actions)
-                        if (ComposerLogic.showsModelChip(trailing) && modelChip != null) {
-                            ModelChip(modelChip, onOpenModels, modifier = Modifier.weight(1f, fill = false))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        TrailingActions(trailing, state, ready, hasText, hasContent, command, actions)
-                    }
-                }
+            if (state.attachments.isNotEmpty()) AttachmentChips(state.attachments, onRemove = actions::removeAttachment)
+            Surface(color = AristotleSurfaces.onBlock, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                ComposerField(state, enabled = online, onEdit = actions::edit, focusOnStart = focusOnStart, draftEdit = draftEdit, modifier = Modifier.fillMaxWidth())
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                AttachButton(enabled = online && state.attachments.size < AttachmentRules.MAX_ATTACHMENTS, actions = actions)
+                Spacer(Modifier.weight(1f))
+                TrailingActions(trailing, state, ready, hasText, hasContent, command, actions)
             }
             // Q69: the busy hint fades in and out with Queue and Steer (TR MINOR-2); the other hints are steady.
             val busyExtras = online && running && ComposerLogic.showsBusyExtras(state)
@@ -234,7 +218,7 @@ private fun ComposerField(state: ComposerState, enabled: Boolean, onEdit: (Strin
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier.heightIn(min = FIELD_MIN_HEIGHT).focusRequester(focus).semantics { contentDescription = description },
         decorationBox = { inner ->
-            Box(modifier = Modifier.padding(end = Spacing.s, top = Spacing.xs, bottom = Spacing.xs), contentAlignment = Alignment.CenterStart) {
+            Box(modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), contentAlignment = Alignment.CenterStart) {
                 if (field.text.isEmpty()) {
                     Text(
                         text = stringResource(if (enabled) R.string.composer_placeholder else R.string.composer_offline),
@@ -248,32 +232,15 @@ private fun ComposerField(state: ComposerState, enabled: Boolean, onEdit: (Strin
     )
 }
 
-/** `surfaceContainerHighest`, no border, mono 13 "model · effort", opens the model sheet. */
+/**
+ * A clarify, sudo, secret or on-PC prompt waits behind its lowered sheet: an `errorContainer` chip (`shapes.small`,
+ * P2) that opens the sheet again. Approvals have no chip: the approval dock cannot be lowered.
+ */
 @Composable
-private fun ModelChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.composer_model_chip, label)
+private fun ComposerWaitingChip(onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
-        label = { Text(text = label, style = AristotleTextStyles.toolSummary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingIcon = { Icon(painter = painterResource(R.drawable.ic_expand_more), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) },
-        shape = MaterialTheme.shapes.small,
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            labelColor = MaterialTheme.colorScheme.onSurface,
-            trailingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        border = null,
-        modifier = modifier.widthIn(max = CHIP_MAX_WIDTH).semantics { contentDescription = description },
-    )
-}
-
-/** A prompt waits for this phone: `errorContainer` chip that opens the prompt sheet again; "answer" unless it is an approval. */
-@Composable
-private fun ComposerWaitingChip(waitingFor: WaitingFor, onClick: () -> Unit) {
-    val label = if (waitingFor == WaitingFor.Answer) R.string.composer_waiting_answer else R.string.composer_waiting_chip
-    AssistChip(
-        onClick = onClick,
-        label = { Text(stringResource(label), style = MaterialTheme.typography.labelLarge) },
+        label = { Text(stringResource(R.string.composer_waiting_answer), style = MaterialTheme.typography.labelLarge) },
         leadingIcon = { Icon(painter = painterResource(R.drawable.ic_pan_tool), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) },
         shape = MaterialTheme.shapes.small,
         colors = AssistChipDefaults.assistChipColors(
@@ -362,11 +329,11 @@ private fun BusyHint(state: ComposerState, command: Boolean) {
     HintLine(stringResource(hint))
 }
 
-/** "Queued · N — text" with ✕ (Hermes' queue: the Desktop shows and cancels the same rows), in `surfaceContainerLow`. */
+/** "Queued · N — text" with ✕ (Hermes' queue: the Desktop shows and cancels the same rows), a `shapes.medium` `onBlock` row. */
 @Composable
 private fun QueuedLine(number: Int, row: QueuedRow, state: ComposerState, ready: Boolean, actions: ComposerActions) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.padding(start = Spacing.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    Surface(shape = MaterialTheme.shapes.medium, color = AristotleSurfaces.onBlock, modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.padding(start = Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Text(
                 text = if (row.admissionId == null) stringResource(R.string.composer_sending) else stringResource(R.string.composer_queued, number),
                 style = MaterialTheme.typography.labelMedium,
@@ -397,7 +364,7 @@ private fun HintLine(text: String) {
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = Spacing.l, top = Spacing.xs),
+        modifier = Modifier.padding(horizontal = Spacing.s),
     )
 }
 

@@ -220,15 +220,16 @@ data class StatusText(val text: String, val leadEnd: Int) {
     }
 }
 
-/** What leads the chat top bar's subtitle (design-notes §5.6), before the profile. */
+/** What leads the chat's status line (v2: the top bar's subtitle; v3: the status stack's first line, [ChatDock.liveLine]). */
 enum class SubtitleLead { None, Link, Waiting, Running }
 
 /** What a waiting prompt asks of the user: an approval, or an answer (a question, a sudo password, a secret value). */
 enum class WaitingFor { Approval, Answer }
 
 /**
- * The chat top bar's subtitle (design-notes §5.2, §5.6): "Running · step 8 · [P] pm", "Needs your approval · [P] pm",
- * "Offline · [P] pm", idle just "[P] pm". The model and effort live in the composer's chip. Pure.
+ * The chat's status line: which state leads it, and the profile mark's letter (design-notes §5.6). v3 (design.md §5
+ * Chat): the status moved from the top bar's subtitle to the status stack's first line, and the top bar's second line
+ * carries the profile and the model. Pure.
  */
 object ChatSubtitle {
     /**

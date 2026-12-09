@@ -57,6 +57,7 @@ import io.github.justcallmesu.aristotle.data.chat.ToolStatus
 import io.github.justcallmesu.aristotle.data.chat.UserAttachment
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Motion
@@ -132,8 +133,8 @@ fun ChatRow(
 /**
  * Q75, design-notes §5.2: a run of steps as one quiet 36 dp line on `surface` ("5 steps · execute_code"), collapsed by
  * default. While a step runs and the chat is live it reads "Running · N steps" in verdigris with the spinner and the
- * running call's name; failed calls add " · N failed" in red. Open, the steps follow in one `surfaceContainerLow`
- * container of 44 dp rows; a tool row opens its output below it, the reasoning row its text.
+ * running call's name; failed calls add " · N failed" in red. Open, the steps follow in one block of 44 dp rows
+ * (v3: `AristotleSurfaces.block` in `shapes.medium`); a tool row opens its output below it, the reasoning row its text.
  */
 @Composable
 private fun StepsBlock(group: TranscriptRow.Folded, folds: FoldState, lastFailedTool: String?, live: Boolean) {
@@ -143,7 +144,7 @@ private fun StepsBlock(group: TranscriptRow.Folded, folds: FoldState, lastFailed
         Fold(open) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = AristotleSurfaces.block,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
             ) {
                 Column(modifier = Modifier.padding(vertical = Spacing.xs)) {
@@ -288,48 +289,46 @@ private fun StepRow(open: Boolean, onToggle: () -> Unit, content: @Composable Ro
 }
 
 /**
- * A Hermes notification (a finished background process or delegation) as the Desktop's one-line row, never a user bubble (TC1):
- * `surfaceContainerLow`, `medium`, `onSurfaceVariant` text, no verdigris (it is not live work). Tap opens the whole text in mono.
+ * A Hermes notification (a finished background process or delegation) as a quiet line, never a user bubble (TC1;
+ * v3: no container): the icon and one `bodySmall` `onSurfaceVariant` line, no verdigris (it is not live work). Tap
+ * opens the whole text in mono.
  */
 @Composable
 private fun NotificationCard(item: ChatItem.Card, folds: FoldState) {
     val open = folds.isOpen(item.key, default = false)
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            FoldHeader(
-                open = open,
-                onToggle = { folds.toggle(item.key, default = false) },
-                minHeight = NOTIFICATION_HEIGHT,
-                gap = STEP_GAP,
-                modifier = Modifier.padding(horizontal = Spacing.m),
-            ) {
-                Icon(
-                    painter = painterResource(if (item.process) R.drawable.ic_terminal else R.drawable.ic_task_alt),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(Sizes.stepIcon),
-                )
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (item.text.isNotEmpty()) Chevron(open)
-            }
-            if (item.text.isNotEmpty()) {
-                Fold(open) {
-                    SelectionContainer {
-                        Text(
-                            text = item.text,
-                            style = AristotleTextStyles.toolOutput,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // The Desktop caps the opened log (max-h-80) and scrolls it.
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m),
-                        )
-                    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        FoldHeader(
+            open = open,
+            onToggle = { folds.toggle(item.key, default = false) },
+            minHeight = NOTIFICATION_HEIGHT,
+            gap = STEP_GAP,
+        ) {
+            Icon(
+                painter = painterResource(if (item.process) R.drawable.ic_terminal else R.drawable.ic_task_alt),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(Sizes.stepIcon),
+            )
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (item.text.isNotEmpty()) Chevron(open)
+        }
+        if (item.text.isNotEmpty()) {
+            Fold(open) {
+                SelectionContainer {
+                    Text(
+                        text = item.text,
+                        style = AristotleTextStyles.toolOutput,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // The Desktop caps the opened log (max-h-80) and scrolls it.
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(start = NOTIFICATION_TEXT_START, bottom = Spacing.s),
+                    )
                 }
             }
         }
@@ -460,7 +459,7 @@ private fun FoldHeader(
     content: @Composable RowScope.() -> Unit,
 ) {
     val state = stringResource(if (open) R.string.chat_collapse else R.string.chat_expand)
-    Box(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = state, onClick = onToggle)) {
+    Box(modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = state, onClick = onToggle)) {
         Row(
             modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
             verticalAlignment = Alignment.CenterVertically,
@@ -519,6 +518,9 @@ private val STEP_CONTENT_START = Spacing.m + Sizes.stepIcon + STEP_GAP
 
 /** The notification line's visible height (board `.qline`: 40 dp). */
 private val NOTIFICATION_HEIGHT = 40.dp
+
+/** An opened notification's text starts under its title, past the icon. */
+private val NOTIFICATION_TEXT_START = Sizes.stepIcon + STEP_GAP
 
 private const val EXPAND_MILLIS = 300
 private const val COLLAPSE_MILLIS = 200

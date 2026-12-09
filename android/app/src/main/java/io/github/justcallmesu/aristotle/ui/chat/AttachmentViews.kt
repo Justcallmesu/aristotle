@@ -61,6 +61,7 @@ import io.github.justcallmesu.aristotle.data.chat.PickKind
 import io.github.justcallmesu.aristotle.data.chat.Upload
 import io.github.justcallmesu.aristotle.data.chat.UserAttachment
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
+import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
@@ -92,9 +93,7 @@ fun AttachButton(enabled: Boolean, actions: ComposerActions) {
         if (taken && target != null) actions.attach(listOf(target), PickKind.Camera) else if (target != null) actions.cameraCancelled(target)
     }
     Box {
-        IconButton(onClick = { open = true }, enabled = enabled) {
-            Icon(painter = painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.attach_open))
-        }
+        SquareIconButton(icon = painterResource(R.drawable.ic_add), label = stringResource(R.string.attach_open), onClick = { open = true }, filled = false, enabled = enabled)
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },

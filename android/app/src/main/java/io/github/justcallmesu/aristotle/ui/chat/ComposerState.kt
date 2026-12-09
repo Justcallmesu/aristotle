@@ -128,13 +128,10 @@ object ComposerLogic {
         else -> ComposerTrailing.Stop
     }
 
-    /** The model chip shares the row with Stop · Queue · Steer only when there is room: it hides then. */
-    fun showsModelChip(trailing: ComposerTrailing): Boolean = trailing != ComposerTrailing.StopQueueSteer && trailing != ComposerTrailing.StopSend
-
     /**
-     * The chip's text: "model · effort", just the model without an effort. Without a model name it is [fallback]
-     * ("Model", TR MINOR-1: the chip is the only way to the model sheet), with the effort when there is one; null (no
-     * chip) only when there is no fallback either.
+     * The top bar's model line (v3: the model left the composer): "model · effort", just the model without an effort.
+     * Without a model name it is [fallback] ("Model", TR MINOR-1: the line is the only way to the model sheet), with the
+     * effort when there is one; null (no model part) only when there is no fallback either.
      */
     fun chipLabel(model: String?, effort: String?, fallback: String? = null): String? {
         val level = effort?.trim().orEmpty()

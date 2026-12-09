@@ -1,0 +1,1701 @@
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/AttachmentViews.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/AttachmentViews.kt
+@@ -61,6 +61,7 @@
+ import io.github.justcallmesu.aristotle.data.chat.Upload
+ import io.github.justcallmesu.aristotle.data.chat.UserAttachment
+ import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
++import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
+ import io.github.justcallmesu.aristotle.ui.theme.Sizes
+ import io.github.justcallmesu.aristotle.ui.theme.Spacing
+ import kotlinx.coroutines.Dispatchers
+@@ -92,9 +93,7 @@
+         if (taken && target != null) actions.attach(listOf(target), PickKind.Camera) else if (target != null) actions.cameraCancelled(target)
+     }
+     Box {
+-        IconButton(onClick = { open = true }, enabled = enabled) {
+-            Icon(painter = painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.attach_open))
+-        }
++        SquareIconButton(icon = painterResource(R.drawable.ic_add), label = stringResource(R.string.attach_open), onClick = { open = true }, filled = false, enabled = enabled)
+         DropdownMenu(
+             expanded = open,
+             onDismissRequest = { open = false },
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatItems.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatItems.kt
+@@ -57,6 +57,7 @@
+ import io.github.justcallmesu.aristotle.data.chat.UserAttachment
+ import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
+ import io.github.justcallmesu.aristotle.ui.components.reducedMotion
++import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
+ import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+ import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+ import io.github.justcallmesu.aristotle.ui.theme.Motion
+@@ -132,8 +133,8 @@
+ /**
+  * Q75, design-notes §5.2: a run of steps as one quiet 36 dp line on `surface` ("5 steps · execute_code"), collapsed by
+  * default. While a step runs and the chat is live it reads "Running · N steps" in verdigris with the spinner and the
+- * running call's name; failed calls add " · N failed" in red. Open, the steps follow in one `surfaceContainerLow`
+- * container of 44 dp rows; a tool row opens its output below it, the reasoning row its text.
++ * running call's name; failed calls add " · N failed" in red. Open, the steps follow in one block of 44 dp rows
++ * (v3: `AristotleSurfaces.block` in `shapes.medium`); a tool row opens its output below it, the reasoning row its text.
+  */
+ @Composable
+ private fun StepsBlock(group: TranscriptRow.Folded, folds: FoldState, lastFailedTool: String?, live: Boolean) {
+@@ -143,7 +144,7 @@
+         Fold(open) {
+             Surface(
+                 shape = MaterialTheme.shapes.medium,
+-                color = MaterialTheme.colorScheme.surfaceContainerLow,
++                color = AristotleSurfaces.block,
+                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
+             ) {
+                 Column(modifier = Modifier.padding(vertical = Spacing.xs)) {
+@@ -288,48 +289,46 @@
+ }
+ 
+ /**
+- * A Hermes notification (a finished background process or delegation) as the Desktop's one-line row, never a user bubble (TC1):
+- * `surfaceContainerLow`, `medium`, `onSurfaceVariant` text, no verdigris (it is not live work). Tap opens the whole text in mono.
++ * A Hermes notification (a finished background process or delegation) as a quiet line, never a user bubble (TC1;
++ * v3: no container): the icon and one `bodySmall` `onSurfaceVariant` line, no verdigris (it is not live work). Tap
++ * opens the whole text in mono.
+  */
+ @Composable
+ private fun NotificationCard(item: ChatItem.Card, folds: FoldState) {
+     val open = folds.isOpen(item.key, default = false)
+-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+-        Column {
+-            FoldHeader(
+-                open = open,
+-                onToggle = { folds.toggle(item.key, default = false) },
+-                minHeight = NOTIFICATION_HEIGHT,
+-                gap = STEP_GAP,
+-                modifier = Modifier.padding(horizontal = Spacing.m),
+-            ) {
+-                Icon(
+-                    painter = painterResource(if (item.process) R.drawable.ic_terminal else R.drawable.ic_task_alt),
+-                    contentDescription = null,
+-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+-                    modifier = Modifier.size(Sizes.stepIcon),
+-                )
+-                Text(
+-                    text = item.title,
+-                    style = MaterialTheme.typography.bodyMedium,
+-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                    maxLines = 1,
+-                    overflow = TextOverflow.Ellipsis,
+-                    modifier = Modifier.weight(1f),
+-                )
+-                if (item.text.isNotEmpty()) Chevron(open)
+-            }
+-            if (item.text.isNotEmpty()) {
+-                Fold(open) {
+-                    SelectionContainer {
+-                        Text(
+-                            text = item.text,
+-                            style = AristotleTextStyles.toolOutput,
+-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                            // The Desktop caps the opened log (max-h-80) and scrolls it.
+-                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m),
+-                        )
+-                    }
++    Column(modifier = Modifier.fillMaxWidth()) {
++        FoldHeader(
++            open = open,
++            onToggle = { folds.toggle(item.key, default = false) },
++            minHeight = NOTIFICATION_HEIGHT,
++            gap = STEP_GAP,
++        ) {
++            Icon(
++                painter = painterResource(if (item.process) R.drawable.ic_terminal else R.drawable.ic_task_alt),
++                contentDescription = null,
++                tint = MaterialTheme.colorScheme.onSurfaceVariant,
++                modifier = Modifier.size(Sizes.stepIcon),
++            )
++            Text(
++                text = item.title,
++                style = MaterialTheme.typography.bodySmall,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.weight(1f),
++            )
++            if (item.text.isNotEmpty()) Chevron(open)
++        }
++        if (item.text.isNotEmpty()) {
++            Fold(open) {
++                SelectionContainer {
++                    Text(
++                        text = item.text,
++                        style = AristotleTextStyles.toolOutput,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant,
++                        // The Desktop caps the opened log (max-h-80) and scrolls it.
++                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(start = NOTIFICATION_TEXT_START, bottom = Spacing.s),
++                    )
+                 }
+             }
+         }
+@@ -460,7 +459,7 @@
+     content: @Composable RowScope.() -> Unit,
+ ) {
+     val state = stringResource(if (open) R.string.chat_collapse else R.string.chat_expand)
+-    Box(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = state, onClick = onToggle)) {
++    Box(modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = state, onClick = onToggle)) {
+         Row(
+             modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
+             verticalAlignment = Alignment.CenterVertically,
+@@ -520,5 +519,8 @@
+ /** The notification line's visible height (board `.qline`: 40 dp). */
+ private val NOTIFICATION_HEIGHT = 40.dp
+ 
++/** An opened notification's text starts under its title, past the icon. */
++private val NOTIFICATION_TEXT_START = Sizes.stepIcon + STEP_GAP
++
+ private const val EXPAND_MILLIS = 300
+ private const val COLLAPSE_MILLIS = 200
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatScreen.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatScreen.kt
+@@ -36,16 +36,15 @@
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.safeDrawing
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.LazyListScope
+ import androidx.compose.foundation.lazy.LazyListState
+ import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.gestures.scrollBy
+ import androidx.compose.material3.FilledTonalButton
+ import androidx.compose.material3.Icon
+-import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+@@ -77,20 +76,20 @@
+ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.pluralStringResource
+ import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.semantics.LiveRegionMode
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.clearAndSetSemantics
+ import androidx.compose.ui.semantics.heading
+ import androidx.compose.ui.semantics.liveRegion
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.foundation.text.InlineTextContent
+ import androidx.compose.foundation.text.appendInlineContent
+-import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.text.Placeholder
+ import androidx.compose.ui.text.PlaceholderVerticalAlign
+-import androidx.compose.ui.text.SpanStyle
+ import androidx.compose.ui.text.buildAnnotatedString
+ import androidx.compose.ui.text.font.FontWeight
+-import androidx.compose.ui.text.withStyle
+ import androidx.compose.ui.unit.sp
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.Dp
+@@ -98,7 +97,6 @@
+ import androidx.lifecycle.compose.LifecycleEventEffect
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import io.github.justcallmesu.aristotle.R
+-import io.github.justcallmesu.aristotle.data.LinkState
+ import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
+ import io.github.justcallmesu.aristotle.data.chat.ChatItem
+ import io.github.justcallmesu.aristotle.data.chat.ChatLoadProblem
+@@ -109,7 +107,7 @@
+ import io.github.justcallmesu.aristotle.data.chat.ReasoningLevels
+ import io.github.justcallmesu.aristotle.data.chat.SlashCommand
+ import io.github.justcallmesu.aristotle.data.chat.ToolStatus
+-import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
++import io.github.justcallmesu.aristotle.ui.components.SquareIconButton
+ import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+ import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+ import io.github.justcallmesu.aristotle.ui.theme.Sizes
+@@ -223,9 +221,10 @@
+ }
+ 
+ /**
+- * design-notes §5.2 chat (v2 board): top bar with the session, the transcript with this phone's own messages until
+- * Hermes shows them, the composer (T13; it holds the waiting chip and the model chip) and the prompt sheet (T12).
+- * Edge-to-edge: the composer carries the bottom insets (navigation bar, keyboard).
++ * design.md §5 Chat (v3, Q173): the top bar (back, title, the profile · model · effort line that opens the model sheet),
++ * the transcript with this phone's own messages until Hermes shows them, and the dock at the bottom ([ChatDock]): the
++ * approval block while an approval waits, the status stack, the composer (T13). Clarify, sudo, secret and on-PC prompts
++ * keep the prompt sheet (T12). Edge-to-edge: the composer carries the bottom insets (navigation bar, keyboard).
+  */
+ @Composable
+ fun ChatContentView(
+@@ -319,19 +318,27 @@
+             },
+         )
+     }
++    val current = state.sheet.current(chat)
++    val withdrawn = state.sheet.withdrawn
++    val lead = ChatSubtitle.lead(linkDown = ChatDock.linkDown(state.link), live = live, waiting = current != null, running = chat.running)
++    val sections = BackgroundLogic.stackVisible(BackgroundLogic.subagentRows(chat.subagents.items), state.background.processes)
++    val dock = ChatDock.of(current, withdrawn, lead, sections)
++    // The dock cannot be lowered: an approval left lowered by Back on an earlier sheet is raised again, so it arms.
++    LaunchedEffect(feed.loaded, current?.key, state.sheet.open) {
++        if (feed.loaded && ChatDock.raise(current, state.sheet.open)) onOpenSheet()
++    }
+     CompositionLocalProvider(LocalMessageActions provides actionHost) {
+         Surface(modifier = Modifier.fillMaxSize().then(covered), color = MaterialTheme.colorScheme.surface) {
+             // Top and sides: the top bar and banner stay clear of a landscape cut-out (T11 review NIT).
+             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+                 val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+-                // A prompt waits for this phone's answer (not while that answer is on its way, T12b).
+-                val waitingFor = ChatSubtitle.waitingFor(state.sheet.current(chat))
+-                ChatTopBar(chat, state.link, live, waitingFor, fallbackTitle, fallbackProfile, onBack, modifier = sides)
++                ChatTopBar(chat, fallbackTitle, fallbackProfile, onBack, onOpenModels = models::open, modifier = sides)
+                 if (ChatLive.reattachFailed(feed)) ReattachBanner(onRetry, sides)
+                 // Without the composer (still loading, load failed) this area reaches the bottom edge itself.
+                 val edge = if (feed.loaded) WindowInsetsSides.Horizontal else WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                 val insets = WindowInsets.safeDrawing.only(edge).asPaddingValues()
+-                // The stack sits in the room left after the top bar and the composer, so it is measured against that (TB1b).
++                // The approval and the stack sit in the room left after the top bar and the composer, so they are
++                // measured against that (TB1b); the composer is measured first and keeps its field on screen.
+                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                         val outbox = state.composer.outbox
+@@ -353,16 +360,26 @@
+                         if (quotes != null && feed.problem == null) LoadingQuote(quotes, feed.loaded)
+                         SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(insets))
+                     }
+-                    if (feed.loaded && background != null) {
+-                        StatusStack(
+-                            sessionId = chat.sessionId,
+-                            children = chat.subagents.items,
+-                            background = state.background,
+-                            live = live,
+-                            onOpenSubagent = onOpenSubagent,
+-                            onStop = background::askStop,
+-                            modifier = sides,
+-                        )
++                    if (feed.loaded) {
++                        val docked = sides.padding(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.blockGap)
++                        // While a subagent's page covers the chat the approval is drawn over that page instead (below).
++                        if (child == null) {
++                            dock.approval?.let { ApprovalDock(it, state.sheet, actions, answerable = state.answerable(it), modifier = docked) }
++                        }
++                        if (dock.stack && background != null) {
++                            StatusStack(
++                                sessionId = chat.sessionId,
++                                line = dock.liveLine,
++                                step = chat.step,
++                                link = state.link,
++                                children = chat.subagents.items,
++                                background = state.background,
++                                live = live,
++                                onOpenSubagent = onOpenSubagent,
++                                onStop = background::askStop,
++                                modifier = docked,
++                            )
++                        }
+                     }
+                 }
+                 if (feed.loaded) {
+@@ -372,18 +389,11 @@
+                         queued = ComposerLogic.queuedRows(feed, state.composer.outbox),
+                         actions = composer,
+                         slash = state.slash,
++                        modifier = Modifier.padding(top = Spacing.blockGap),
+                         focusOnStart = focusComposer,
+-                        // design-notes §5.2: the model and effort moved from the top bar's subtitle into the composer's chip.
+-                        // TR MINOR-1: without a model name the chip still shows ("Model"), so the sheet stays reachable.
+-                        modelChip = ComposerLogic.chipLabel(
+-                            chat.model,
+-                            ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) },
+-                            fallback = stringResource(R.string.composer_model_fallback),
+-                        ),
+-                        onOpenModels = models::open,
+                         onOpenPrompt = onOpenSheet,
+-                        waitingFor = ChatSubtitle.waitingFor(state.sheet.current(chat) ?: chat.prompts.firstOrNull()) ?: WaitingFor.Approval,
+-                    draftEdit = draftEdit,
++                        waitingChip = ChatDock.waitingChip(current),
++                        draftEdit = draftEdit,
+                     )
+                 }
+             }
+@@ -396,10 +406,26 @@
+         }
+     }
+     selecting?.let { SelectTextScreen(it, onClose = { selecting = null }) }
+-    if (child != null && subagents != null) SubagentPage(child, state.subagent, live, subagents)
+-    if (state.sheet.visible(chat)) {
++    if (child != null && subagents != null) {
++        SubagentPage(child, state.subagent, live, subagents)
++        // v2's approval sheet rose over this page; the docked approval must not hide under it.
++        dock.approval?.let { prompt ->
++            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
++                ApprovalDock(
++                    prompt,
++                    state.sheet,
++                    actions,
++                    answerable = state.answerable(prompt),
++                    modifier = Modifier
++                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
++                        .padding(Spacing.blockGutter),
++                )
++            }
++        }
++    }
++    if (ChatDock.sheetShows(current, withdrawn, state.sheet.open)) {
+         val context = listOfNotNull(chat.title ?: fallbackTitle, chat.profileName).joinToString(" · ")
+-        val prompt = state.sheet.current(chat).takeIf { state.sheet.open }
++        val prompt = current.takeIf { state.sheet.open }
+         PromptSheet(prompt, state.sheet, context, actions, answerable = state.answerable(prompt))
+     }
+     if (state.model.open) ModelSheet(state.model, chat, models)
+@@ -467,28 +493,27 @@
+ }
+ 
+ /**
+- * design-notes §5.2 / §5.6: back, the session's title, and one subtitle line (where it stands, then the profile). Not a
+- * control: the model and reasoning switch is the composer's chip, and a chat keeps the profile it was opened in (T14).
++ * design.md §5 Chat top bar (v3, Q173): back as a filled square, the session's title, and under it the profile mark,
++ * the profile and the model · effort, one text-button row that opens the model sheet (the composer's v2 chip: same
++ * sheet, same `composer_model_chip` label). The chat's state lives in the status stack's first line, not here. A chat
++ * keeps the profile it was opened in (T14). The line is there before the chat loads, so the bar does not move (C4).
+  */
+ @Composable
+ private fun ChatTopBar(
+     chat: ChatState,
+-    link: LinkState,
+-    live: Boolean,
+-    waitingFor: WaitingFor?,
+     fallbackTitle: String?,
+     fallbackProfile: String?,
+     onBack: () -> Unit,
++    onOpenModels: () -> Unit,
+     modifier: Modifier = Modifier,
+ ) {
+     Row(
+-        modifier = modifier.fillMaxWidth().heightIn(min = Sizes.topBarHeight).padding(horizontal = Spacing.xs),
++        modifier = modifier.fillMaxWidth().heightIn(min = Sizes.topBarHeight).padding(horizontal = Spacing.s),
+         verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+     ) {
+-        IconButton(onClick = onBack) {
+-            Icon(painter = painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.nav_back))
+-        }
+-        Column(modifier = Modifier.weight(1f).heightIn(min = Sizes.minTouchTarget).padding(horizontal = Spacing.xs), verticalArrangement = Arrangement.Center) {
++        SquareIconButton(icon = painterResource(R.drawable.ic_arrow_back), label = stringResource(R.string.nav_back), onClick = onBack)
++        Column(modifier = Modifier.weight(1f).heightIn(min = Sizes.minTouchTarget), verticalArrangement = Arrangement.Center) {
+             Text(
+                 text = chat.title ?: fallbackTitle ?: stringResource(R.string.session_untitled),
+                 style = AristotleTextStyles.chatTitle,
+@@ -496,45 +521,33 @@
+                 overflow = TextOverflow.Ellipsis,
+                 modifier = Modifier.semantics { heading() },
+             )
+-            Subtitle(chat, link, fallbackProfile, live = live, waitingFor = waitingFor)
++            ModelLine(chat, fallbackProfile, onOpenModels)
+         }
+     }
+ }
+ 
+ /**
+- * One text, so every " · " is the same (TU1 C3): the lead ([ChatSubtitle.lead]) with its icon, then the 16 dp profile
+- * mark and the profile's name. "Running · step N" in verdigris with the spinner, only while [live]; "Needs your
+- * approval" in red with the hand; a link that is not plain online names its state (cloud-off when offline). The line
+- * is always there, empty until the chat loads, so the bar does not move when it fills in (C4).
++ * "[P] pm · claude-opus-5-5 · Medium ▾" in one text, so every " · " is the same (TU1 C3). Without a model name it
++ * reads "Model" (TR MINOR-1: the line is the only way to the model sheet).
+  */
+ @Composable
+-private fun Subtitle(chat: ChatState, link: LinkState, fallbackProfile: String?, live: Boolean, waitingFor: WaitingFor?) {
+-    val linkText = linkLabel(link)
+-    val lead = ChatSubtitle.lead(linkDown = linkText != null, live = live, waiting = waitingFor != null, running = chat.running)
+-    val leadText = when (lead) {
+-        SubtitleLead.Link -> linkText
+-        // TR MINOR-4: an approval needs approving; a question, sudo or secret needs an answer.
+-        SubtitleLead.Waiting -> stringResource(if (waitingFor == WaitingFor.Answer) R.string.chat_needs_answer else R.string.chat_needs_approval)
+-        SubtitleLead.Running -> chat.step?.let { stringResource(R.string.chat_running_step, it) } ?: stringResource(R.string.session_running)
+-        SubtitleLead.None -> null
+-    }
++private fun ModelLine(chat: ChatState, fallbackProfile: String?, onClick: () -> Unit) {
++    val model = ComposerLogic.chipLabel(
++        chat.model,
++        ReasoningLevels.current(chat.reasoningEffort)?.let { reasoningLabel(it) },
++        fallback = stringResource(R.string.composer_model_fallback),
++    ).orEmpty()
+     val profile = (chat.profileName ?: fallbackProfile)?.takeIf { it.isNotBlank() }
+-    val leadSpan = when (lead) {
+-        SubtitleLead.Running -> AristotleTextStyles.liveStatusSmall.toSpanStyle().copy(color = MaterialTheme.colorScheme.tertiary)
+-        // Red on `surface` (5.7:1, design.md §1); 600 like the live lead.
+-        SubtitleLead.Waiting -> AristotleTextStyles.liveStatusSmall.toSpanStyle().copy(color = MaterialTheme.colorScheme.error)
+-        SubtitleLead.Link, SubtitleLead.None -> SpanStyle()
+-    }
+-    val text = remember(leadText, profile, leadSpan) {
++    val text = remember(profile, model) {
+         buildAnnotatedString {
+-            leadText?.let { withStyle(leadSpan) { append(it) } }
+             if (profile != null) {
+-                if (leadText != null) append(StatusText.SEPARATOR)
+                 // Decorative (the name follows): an invisible stand-in, so TalkBack does not read the letter.
+                 appendInlineContent(PROFILE_MARK_ID, MARK_STAND_IN)
+                 append(' ')
+                 append(profile)
++                append(StatusText.SEPARATOR)
+             }
++            append(model)
+         }
+     }
+     val markSize = MaterialTheme.typography.bodySmall.lineHeight
+@@ -549,16 +562,16 @@
+             )
+         }
+     }
+-    Row(modifier = Modifier.heightIn(min = Sizes.chipIcon), verticalAlignment = Alignment.CenterVertically) {
+-        when (lead) {
+-            SubtitleLead.Running -> RunningSpinner()
+-            SubtitleLead.Waiting -> LeadIcon(R.drawable.ic_pan_tool, MaterialTheme.colorScheme.error)
+-            SubtitleLead.Link -> if (link is LinkState.Offline) LeadIcon(R.drawable.ic_cloud_off, MaterialTheme.colorScheme.onSurfaceVariant)
+-            SubtitleLead.None -> Unit
+-        }
+-        if (lead == SubtitleLead.Running || lead == SubtitleLead.Waiting || (lead == SubtitleLead.Link && link is LinkState.Offline)) {
+-            Spacer(Modifier.width(Spacing.xs))
+-        }
++    val description = stringResource(R.string.composer_model_chip, model)
++    Row(
++        modifier = Modifier
++            .clip(MaterialTheme.shapes.extraSmall)
++            .clickable(role = Role.Button, onClick = onClick)
++            .semantics { contentDescription = description }
++            .heightIn(min = Sizes.chipIcon),
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
++    ) {
+         Text(
+             text = text,
+             inlineContent = inline,
+@@ -566,15 +579,17 @@
+             color = MaterialTheme.colorScheme.onSurfaceVariant,
+             maxLines = 1,
+             overflow = TextOverflow.Ellipsis,
++            modifier = Modifier.weight(1f, fill = false),
++        )
++        Icon(
++            painter = painterResource(R.drawable.ic_expand_more),
++            contentDescription = null,
++            tint = MaterialTheme.colorScheme.onSurfaceVariant,
++            modifier = Modifier.size(Sizes.lineIcon),
+         )
+     }
+ }
+ 
+-@Composable
+-private fun LeadIcon(res: Int, tint: Color) {
+-    Icon(painter = painterResource(res), contentDescription = null, tint = tint, modifier = Modifier.size(Sizes.lineIcon))
+-}
+-
+ /**
+  * design-notes §5.6: the profile's initial on a 16 dp Soft square (`extraSmall`, `secondaryContainer`), Literata 600
+  * at `labelSmall` size, so the chat echoes the avatar tapped on Home. Decorative: the name beside it is the text.
+@@ -600,17 +615,6 @@
+ private const val PROFILE_MARK_ID = "aristotle.profileMark"
+ private const val MARK_STAND_IN = "\u2060"
+ 
+-/** The link state when it is not plain online; null: online. */
+-@Composable
+-private fun linkLabel(link: LinkState): String? = when (link) {
+-    is LinkState.Online, is LinkState.Revoked -> null
+-    LinkState.Idle, LinkState.Connecting -> stringResource(R.string.chat_link_connecting)
+-    is LinkState.Offline -> stringResource(if (link.trying) R.string.chat_link_reconnecting else R.string.chat_link_offline)
+-    is LinkState.HermesDown -> stringResource(R.string.chat_link_hermes_down)
+-    is LinkState.HermesUpdated -> stringResource(R.string.chat_link_hermes_updated)
+-    LinkState.Stopped -> stringResource(R.string.chat_link_stopped)
+-}
+-
+ /**
+  * The message list. It follows new content while the user is at the bottom; scrolling up stops that and
+  * shows "Jump to latest". Stable keys: a delta recomposes only the last row.
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatText.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatText.kt
+@@ -220,15 +220,16 @@
+     }
+ }
+ 
+-/** What leads the chat top bar's subtitle (design-notes §5.6), before the profile. */
++/** What leads the chat's status line (v2: the top bar's subtitle; v3: the status stack's first line, [ChatDock.liveLine]). */
+ enum class SubtitleLead { None, Link, Waiting, Running }
+ 
+ /** What a waiting prompt asks of the user: an approval, or an answer (a question, a sudo password, a secret value). */
+ enum class WaitingFor { Approval, Answer }
+ 
+ /**
+- * The chat top bar's subtitle (design-notes §5.2, §5.6): "Running · step 8 · [P] pm", "Needs your approval · [P] pm",
+- * "Offline · [P] pm", idle just "[P] pm". The model and effort live in the composer's chip. Pure.
++ * The chat's status line: which state leads it, and the profile mark's letter (design-notes §5.6). v3 (design.md §5
++ * Chat): the status moved from the top bar's subtitle to the status stack's first line, and the top bar's second line
++ * carries the profile and the model. Pure.
+  */
+ object ChatSubtitle {
+     /**
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/Composer.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/Composer.kt
+@@ -11,7 +11,6 @@
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.WindowInsets
+@@ -22,14 +21,12 @@
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.safeDrawing
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.material3.AssistChip
+ import androidx.compose.material3.AssistChipDefaults
+ import androidx.compose.material3.Button
+-import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.FilledIconButton
+ import androidx.compose.material3.FilledTonalButton
+ import androidx.compose.material3.Icon
+@@ -65,10 +62,10 @@
+ import io.github.justcallmesu.aristotle.data.chat.PickKind
+ import io.github.justcallmesu.aristotle.data.chat.SlashCommand
+ import io.github.justcallmesu.aristotle.data.chat.SlashMenu
++import io.github.justcallmesu.aristotle.ui.components.Block
+ import io.github.justcallmesu.aristotle.ui.components.reducedMotion
+-import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
++import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
+ import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+-import io.github.justcallmesu.aristotle.ui.theme.ComposerShape
+ import io.github.justcallmesu.aristotle.ui.theme.Sizes
+ import io.github.justcallmesu.aristotle.ui.theme.Spacing
+ import io.github.justcallmesu.aristotle.ui.theme.SquareIconButtonShape
+@@ -107,27 +104,21 @@
+ /** Queue, Steer and the hint fade in and out over this long (Q69). */
+ private const val EXTRAS_FADE_MS = 150
+ 
+-/** One line of text; the action row sits under it inside the same field. */
++/** One line of text in the field. */
+ private val FIELD_MIN_HEIGHT = 40.dp
+ 
+-/** The model chip's label never grows past this (design-notes §5.2). */
+-private val CHIP_MAX_WIDTH = 250.dp
+-
+-/** The floating field is inset 12 dp from the screen edge (design-notes §5.2: padding 12 / 6 / 12 / 8). */
+-private val OUTER_PADDING = PaddingValues(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 8.dp)
++/** The composer block's content inset: the rows on it keep `shapes.medium` as 28 − 12 dp (design.md §3, nested radius). */
++private val BLOCK_INSET = Spacing.m
+ 
+ /**
+- * design-notes §5.2 composer (v2 board): on `surface`, one floating field (`surfaceContainerHigh`, [ComposerShape])
+- * holding the text, attach, the model chip and the trailing action ([ComposerLogic.trailing]). Above it: the waiting
+- * chip while a prompt waits for this phone, queued rows, the `/` menu. Busy (Q69): Stop alone while the field is
+- * empty; with words or an attachment the chip hides and the row reads Stop · Queue · Steer, with one hint line under
+- * the field. Offline: the text stays, nothing can be sent. A control is on only once it has meant the same thing for
+- * [ComposerLogic.ARM_MS] ([ComposerState.armed]); the ViewModel drops an earlier tap anyway.
+- * A draft starting with `/` is a command (T15): the `/` menu shows above the field while its name is typed, and Send
+- * runs it, busy too; Queue and Steer are off for it.
+- *
+- * [modelChip] is [ComposerLogic.chipLabel] of the chat's model and effort (null hides the chip); [onOpenModels] opens
+- * the model sheet; [onOpenPrompt] opens the prompt sheet from the waiting chip, whose words follow [waitingFor].
++ * design.md §5 composer (v3, Q173): one [Block] at the bottom of the chat's dock, inset [Spacing.blockGutter], holding
++ * the waiting chip (a lowered clarify / sudo / secret sheet only, [waitingChip]), the queued rows (`shapes.medium`
++ * on `onBlock`), the `/` menu, the field (`onBlock`), then attach (ghost square) and the trailing action
++ * ([ComposerLogic.trailing]). Busy (Q69): Stop alone while the field is empty; with words or an attachment the row
++ * reads Stop · Queue · Steer, with one hint line under it. Offline: the text stays, nothing can be sent. A control is
++ * on only once it has meant the same thing for [ComposerLogic.ARM_MS] ([ComposerState.armed]); the ViewModel drops an
++ * earlier tap anyway. A draft starting with `/` is a command (T15): the `/` menu shows while its name is typed, and
++ * Send runs it, busy too; Queue and Steer are off for it. The model is not here: the top bar's second line opens it.
+  */
+ @Composable
+ fun Composer(
+@@ -138,10 +129,8 @@
+     slash: SlashState,
+     modifier: Modifier = Modifier,
+     focusOnStart: Boolean = false,
+-    modelChip: String? = null,
+-    onOpenModels: () -> Unit = {},
+     onOpenPrompt: () -> Unit = {},
+-    waitingFor: WaitingFor = WaitingFor.Approval,
++    waitingChip: Boolean = false,
+     /** A quote or a steer text from a message action (Q80a), put into the field at the cursor once. */
+     draftEdit: DraftEdit? = null,
+ ) {
+@@ -153,29 +142,24 @@
+     val command = SlashMenu.isCommand(state.draft)
+     val query = SlashMenu.query(state.draft)
+     val trailing = ComposerLogic.trailing(online, running, command, state)
+-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
+-        Column(
+-            modifier = Modifier
+-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+-                .padding(OUTER_PADDING),
+-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+-        ) {
+-            if (online && state.blocked) ComposerWaitingChip(waitingFor, onOpenPrompt)
++    Block(
++        modifier = modifier
++            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
++            .padding(start = Spacing.blockGutter, end = Spacing.blockGutter, bottom = Spacing.blockGutter)
++            .fillMaxWidth(),
++    ) {
++        Column(modifier = Modifier.padding(BLOCK_INSET), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
++            if (online && waitingChip) ComposerWaitingChip(onOpenPrompt)
+             if (online) queued.forEachIndexed { index, row -> QueuedLine(index + 1, row, state, ready, actions) }
+             if (online && query != null) SlashMenuPanel(slash, query, onPick = actions::pickCommand, onRetry = actions::retryCommands)
+-            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = ComposerShape, modifier = Modifier.fillMaxWidth()) {
+-                Column(modifier = Modifier.padding(start = Spacing.l, top = Spacing.s, end = Spacing.s, bottom = Spacing.s)) {
+-                    if (state.attachments.isNotEmpty()) AttachmentChips(state.attachments, onRemove = actions::removeAttachment)
+-                    ComposerField(state, enabled = online, onEdit = actions::edit, focusOnStart = focusOnStart, draftEdit = draftEdit, modifier = Modifier.fillMaxWidth())
+-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+-                        AttachButton(enabled = online && state.attachments.size < AttachmentRules.MAX_ATTACHMENTS, actions = actions)
+-                        if (ComposerLogic.showsModelChip(trailing) && modelChip != null) {
+-                            ModelChip(modelChip, onOpenModels, modifier = Modifier.weight(1f, fill = false))
+-                        }
+-                        Spacer(Modifier.weight(1f))
+-                        TrailingActions(trailing, state, ready, hasText, hasContent, command, actions)
+-                    }
+-                }
++            if (state.attachments.isNotEmpty()) AttachmentChips(state.attachments, onRemove = actions::removeAttachment)
++            Surface(color = AristotleSurfaces.onBlock, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
++                ComposerField(state, enabled = online, onEdit = actions::edit, focusOnStart = focusOnStart, draftEdit = draftEdit, modifier = Modifier.fillMaxWidth())
++            }
++            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
++                AttachButton(enabled = online && state.attachments.size < AttachmentRules.MAX_ATTACHMENTS, actions = actions)
++                Spacer(Modifier.weight(1f))
++                TrailingActions(trailing, state, ready, hasText, hasContent, command, actions)
+             }
+             // Q69: the busy hint fades in and out with Queue and Steer (TR MINOR-2); the other hints are steady.
+             val busyExtras = online && running && ComposerLogic.showsBusyExtras(state)
+@@ -234,7 +218,7 @@
+         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+         modifier = modifier.heightIn(min = FIELD_MIN_HEIGHT).focusRequester(focus).semantics { contentDescription = description },
+         decorationBox = { inner ->
+-            Box(modifier = Modifier.padding(end = Spacing.s, top = Spacing.xs, bottom = Spacing.xs), contentAlignment = Alignment.CenterStart) {
++            Box(modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), contentAlignment = Alignment.CenterStart) {
+                 if (field.text.isEmpty()) {
+                     Text(
+                         text = stringResource(if (enabled) R.string.composer_placeholder else R.string.composer_offline),
+@@ -248,32 +232,15 @@
+     )
+ }
+ 
+-/** `surfaceContainerHighest`, no border, mono 13 "model · effort", opens the model sheet. */
+-@Composable
+-private fun ModelChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+-    val description = stringResource(R.string.composer_model_chip, label)
+-    AssistChip(
+-        onClick = onClick,
+-        label = { Text(text = label, style = AristotleTextStyles.toolSummary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+-        trailingIcon = { Icon(painter = painterResource(R.drawable.ic_expand_more), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) },
+-        shape = MaterialTheme.shapes.small,
+-        colors = AssistChipDefaults.assistChipColors(
+-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+-            labelColor = MaterialTheme.colorScheme.onSurface,
+-            trailingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+-        ),
+-        border = null,
+-        modifier = modifier.widthIn(max = CHIP_MAX_WIDTH).semantics { contentDescription = description },
+-    )
+-}
+-
+-/** A prompt waits for this phone: `errorContainer` chip that opens the prompt sheet again; "answer" unless it is an approval. */
++/**
++ * A clarify, sudo, secret or on-PC prompt waits behind its lowered sheet: an `errorContainer` chip (`shapes.small`,
++ * P2) that opens the sheet again. Approvals have no chip: the approval dock cannot be lowered.
++ */
+ @Composable
+-private fun ComposerWaitingChip(waitingFor: WaitingFor, onClick: () -> Unit) {
+-    val label = if (waitingFor == WaitingFor.Answer) R.string.composer_waiting_answer else R.string.composer_waiting_chip
++private fun ComposerWaitingChip(onClick: () -> Unit) {
+     AssistChip(
+         onClick = onClick,
+-        label = { Text(stringResource(label), style = MaterialTheme.typography.labelLarge) },
++        label = { Text(stringResource(R.string.composer_waiting_answer), style = MaterialTheme.typography.labelLarge) },
+         leadingIcon = { Icon(painter = painterResource(R.drawable.ic_pan_tool), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) },
+         shape = MaterialTheme.shapes.small,
+         colors = AssistChipDefaults.assistChipColors(
+@@ -362,11 +329,11 @@
+     HintLine(stringResource(hint))
+ }
+ 
+-/** "Queued · N — text" with ✕ (Hermes' queue: the Desktop shows and cancels the same rows), in `surfaceContainerLow`. */
++/** "Queued · N — text" with ✕ (Hermes' queue: the Desktop shows and cancels the same rows), a `shapes.medium` `onBlock` row. */
+ @Composable
+ private fun QueuedLine(number: Int, row: QueuedRow, state: ComposerState, ready: Boolean, actions: ComposerActions) {
+-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+-        Row(modifier = Modifier.padding(start = Spacing.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
++    Surface(shape = MaterialTheme.shapes.medium, color = AristotleSurfaces.onBlock, modifier = Modifier.fillMaxWidth()) {
++        Row(modifier = Modifier.padding(start = Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+             Text(
+                 text = if (row.admissionId == null) stringResource(R.string.composer_sending) else stringResource(R.string.composer_queued, number),
+                 style = MaterialTheme.typography.labelMedium,
+@@ -397,7 +364,7 @@
+         text = text,
+         style = MaterialTheme.typography.bodySmall,
+         color = MaterialTheme.colorScheme.onSurfaceVariant,
+-        modifier = Modifier.padding(start = Spacing.l, top = Spacing.xs),
++        modifier = Modifier.padding(horizontal = Spacing.s),
+     )
+ }
+ 
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ComposerState.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ComposerState.kt
+@@ -128,13 +128,10 @@
+         else -> ComposerTrailing.Stop
+     }
+ 
+-    /** The model chip shares the row with Stop · Queue · Steer only when there is room: it hides then. */
+-    fun showsModelChip(trailing: ComposerTrailing): Boolean = trailing != ComposerTrailing.StopQueueSteer && trailing != ComposerTrailing.StopSend
+-
+     /**
+-     * The chip's text: "model · effort", just the model without an effort. Without a model name it is [fallback]
+-     * ("Model", TR MINOR-1: the chip is the only way to the model sheet), with the effort when there is one; null (no
+-     * chip) only when there is no fallback either.
++     * The top bar's model line (v3: the model left the composer): "model · effort", just the model without an effort.
++     * Without a model name it is [fallback] ("Model", TR MINOR-1: the line is the only way to the model sheet), with the
++     * effort when there is one; null (no model part) only when there is no fallback either.
+      */
+     fun chipLabel(model: String?, effort: String?, fallback: String? = null): String? {
+         val level = effort?.trim().orEmpty()
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/PromptSheet.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/PromptSheet.kt
+@@ -8,6 +8,7 @@
+ import android.view.inputmethod.EditorInfo
+ import androidx.compose.foundation.horizontalScroll
+ import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+@@ -21,7 +22,6 @@
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.Button
+-import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.Icon
+@@ -50,11 +50,14 @@
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.alpha
+ import androidx.compose.ui.graphics.toArgb
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.LiveRegionMode
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.heading
++import androidx.compose.ui.semantics.liveRegion
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.text.input.ImeAction
+ import androidx.compose.ui.unit.dp
+@@ -90,14 +93,16 @@
+ }
+ 
+ /**
+- * design.md §5 approval / clarify sheet (Q41), the sudo / secret sheet (Q51) and the withdrawn state. Not swipe- or
+- * scrim-dismissible while a prompt waits; Back lowers it to the waiting chip. [context] is "session · profile".
++ * design.md §5 sheet prompts (v3): the clarify sheet (Q41), the sudo / secret sheet (Q51), on-PC prompts and their
++ * withdrawn state. Not swipe- or scrim-dismissible while a prompt waits; Back lowers it to the waiting chip. [context]
++ * is "session · profile". Approvals are not shown here: they sit in the [ApprovalDock] ([ChatDock.sheetShows]).
+  */
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+ fun PromptSheet(prompt: Prompt?, sheet: PromptSheetState, context: String, actions: PromptActions, answerable: Boolean = true) {
+     val withdrawn = sheet.withdrawn
+     val shown = withdrawn ?: prompt ?: return
++    if (shown is Prompt.Approval) return
+     val secret = withdrawn == null && shown is Prompt.Secret
+     ModalBottomSheet(
+         onDismissRequest = { if (withdrawn != null) actions.closeWithdrawn() else actions.hide() },
+@@ -121,13 +126,10 @@
+             if (context.isNotEmpty()) {
+                 Text(text = context, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+             }
+-            val busy = sheet.sending == shown.key || sheet.authorizing == shown.key
+-            // Answer buttons stay off until this prompt has been on screen for PromptSheetLogic.ARM_MS (T12b); the
+-            // ViewModel drops an earlier answer anyway.
+-            val armed = answerable && sheet.shown?.let { it.key == shown.key && it.armed } == true
++            val busy = promptBusy(sheet, shown.key)
++            val armed = promptArmed(sheet, shown.key, answerable)
+             when {
+                 withdrawn != null -> Withdrawn(withdrawn, actions)
+-                shown is Prompt.Approval -> ApprovalBody(shown, confirming = sheet.confirmAlways == shown.key, busy = busy || !armed, actions = actions)
+                 shown is Prompt.Clarify -> ClarifyBody(shown, busy, armed, actions)
+                 shown is Prompt.Secret -> SecretBody(shown, busy, armed, actions)
+                 shown is Prompt.OnPc -> OnPcBody(shown, actions)
+@@ -136,22 +138,41 @@
+     }
+ }
+ 
++/** The prompt's answer is on its way, or waits for the app lock's fresh check: its buttons are off. */
++internal fun promptBusy(sheet: PromptSheetState, key: String): Boolean = sheet.sending == key || sheet.authorizing == key
++
++/**
++ * Answer buttons stay off until this prompt has been on screen for [PromptSheetLogic.ARM_MS] (T12b); the ViewModel
++ * drops an earlier answer anyway.
++ */
++internal fun promptArmed(sheet: PromptSheetState, key: String, answerable: Boolean): Boolean =
++    answerable && sheet.shown?.let { it.key == key && it.armed } == true
++
++/** The sheet's `headlineSmall` title; in the approval dock the block's `blockTitle` (design.md §2, P1). */
+ @Composable
+-private fun Headline(text: String) {
+-    Text(text = text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
++internal fun Headline(text: String, docked: Boolean = false) {
++    val style = if (docked) AristotleTextStyles.blockTitle else MaterialTheme.typography.headlineSmall
++    Text(text = text, style = style, modifier = Modifier.semantics { heading() })
+ }
+ 
+-/** The command or file action in a mono block that scrolls both ways; [dim] for the withdrawn state. */
++/**
++ * The command or file action in a mono block that scrolls both ways; [dim] for the withdrawn state. [docked]: the
++ * approval dock's `shapes.small` block, at most [DOCK_COMMAND_LINES] lines before it scrolls.
++ */
+ @Composable
+-private fun CommandBlock(text: String, dim: Boolean = false) {
+-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
++internal fun CommandBlock(text: String, dim: Boolean = false, docked: Boolean = false) {
++    val style = AristotleTextStyles.toolSummary
++    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
++    val maxHeight = if (docked) lineHeight * DOCK_COMMAND_LINES + Spacing.m * 2 else SHEET_COMMAND_MAX
++    val shape = if (docked) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
++    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+         Text(
+             text = text,
+-            style = AristotleTextStyles.toolSummary,
++            style = style,
+             color = MaterialTheme.colorScheme.onSurface,
+             softWrap = false,
+             modifier = Modifier
+-                .heightIn(max = 220.dp)
++                .heightIn(max = maxHeight)
+                 .verticalScroll(rememberScrollState())
+                 .horizontalScroll(rememberScrollState())
+                 .padding(Spacing.m)
+@@ -160,9 +181,12 @@
+     }
+ }
+ 
+-/** "Waits m:ss more" until [deadline] (from `timeout_s`); nothing when Hermes gave none. */
++/**
++ * "Waits m:ss more" until [deadline] (from `timeout_s`); nothing when Hermes gave none. [compact]: the approval dock's
++ * line end, text only.
++ */
+ @Composable
+-private fun Countdown(deadline: Long?) {
++internal fun Countdown(deadline: Long?, compact: Boolean = false) {
+     deadline ?: return
+     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+     LaunchedEffect(deadline) {
+@@ -172,76 +196,24 @@
+         }
+     }
+     val left = ((deadline - now).coerceAtLeast(0) + 999) / 1000
++    val text = stringResource(R.string.prompt_waits, String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60))
++    if (compact) {
++        Text(text = text, style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
++        return
++    }
+     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+         Icon(painter = painterResource(R.drawable.ic_schedule), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.chipIcon))
+         Text(
+-            text = stringResource(R.string.prompt_waits, String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60)),
++            text = text,
+             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+             color = MaterialTheme.colorScheme.onSurfaceVariant,
+         )
+     }
+ }
+ 
+-// ── approval ──────────────────────────────────────────────────────────────────────────────────────
+-
+-@Composable
+-private fun ApprovalBody(prompt: Prompt.Approval, confirming: Boolean, busy: Boolean, actions: PromptActions) {
+-    val action = prompt.command.startsWith("<") && prompt.command.endsWith(">")
+-    Headline(stringResource(if (action) R.string.prompt_approval_action_title else R.string.prompt_approval_title))
+-    if (prompt.command.isNotBlank()) CommandBlock(prompt.command)
+-    if (prompt.description.isNotBlank()) {
+-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+-            Text(text = stringResource(R.string.prompt_reason), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+-            Text(text = prompt.description, style = MaterialTheme.typography.bodyMedium)
+-        }
+-    }
+-    Countdown(prompt.deadlineMillis)
+-    val offers = prompt.choices.toSet()
+-    // Deny and Allow once side by side, equal width, in the thumb zone (Q41).
+-    // In the "Always allow" confirmation only Confirm / Back are left: Deny and Allow once would arm and then be dropped (D38).
+-    if (!confirming) Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+-        if (ApprovalChoice.Deny in offers) {
+-            OutlinedButton(
+-                onClick = { actions.choose(prompt.key, ApprovalChoice.Deny) },
+-                enabled = !busy,
+-                shape = ButtonShape,
+-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+-                modifier = Modifier.weight(1f),
+-            ) { Text(stringResource(R.string.prompt_deny)) }
+-        }
+-        if (ApprovalChoice.Once in offers) {
+-            Button(
+-                onClick = { actions.choose(prompt.key, ApprovalChoice.Once) },
+-                enabled = !busy,
+-                shape = ButtonShape,
+-                modifier = Modifier.weight(1f),
+-            ) { Text(stringResource(R.string.prompt_allow_once)) }
+-        }
+-    }
+-    if (confirming) {
+-        AlwaysConfirm(prompt.key, busy, actions)
+-    } else if (ApprovalChoice.Session in offers || ApprovalChoice.Always in offers) {
+-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+-            if (ApprovalChoice.Session in offers) {
+-                TextButton(onClick = { actions.choose(prompt.key, ApprovalChoice.Session) }, enabled = !busy, shape = ButtonShape) {
+-                    Text(stringResource(R.string.prompt_allow_session))
+-                }
+-            }
+-            if (ApprovalChoice.Always in offers) {
+-                TextButton(onClick = { actions.choose(prompt.key, ApprovalChoice.Always) }, enabled = !busy, shape = ButtonShape) {
+-                    Text(stringResource(R.string.prompt_allow_always))
+-                }
+-            }
+-        }
+-        if (ApprovalChoice.Always in offers) {
+-            Text(text = stringResource(R.string.prompt_always_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+-        }
+-    }
+-}
+-
+ /** The second step of "Always allow": Hermes will not ask for this command again. */
+ @Composable
+-private fun AlwaysConfirm(key: String, busy: Boolean, actions: PromptActions) {
++internal fun AlwaysConfirm(key: String, busy: Boolean, actions: PromptActions) {
+     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+         Column(modifier = Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+             Text(text = stringResource(R.string.prompt_always_confirm_title), style = MaterialTheme.typography.titleSmall)
+@@ -478,9 +450,12 @@
+     }
+ }
+ 
+-/** Settled on another screen (or timed out, or the turn ended) while this sheet showed it; closes by itself. */
++/**
++ * Settled on another screen (or timed out, or the turn ended) while the sheet or the approval dock ([docked]) showed
++ * it; closes by itself.
++ */
+ @Composable
+-private fun Withdrawn(prompt: Prompt, actions: PromptActions) {
++internal fun Withdrawn(prompt: Prompt, actions: PromptActions, docked: Boolean = false) {
+     LaunchedEffect(prompt.key) {
+         delay(WITHDRAWN_MS)
+         actions.closeWithdrawn()
+@@ -488,11 +463,13 @@
+     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+         Icon(painter = painterResource(R.drawable.ic_task_alt), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+-            Headline(stringResource(R.string.prompt_withdrawn_title))
++            // The dock is not a window that TalkBack announces when it changes, so its title says so itself.
++            val announce = if (docked) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
++            Box(modifier = announce) { Headline(stringResource(R.string.prompt_withdrawn_title), docked) }
+             Text(text = stringResource(R.string.prompt_withdrawn_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+         }
+     }
+-    summary(prompt)?.let { CommandBlock(it, dim = true) }
++    summary(prompt)?.let { CommandBlock(it, dim = true, docked = docked) }
+     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+         Button(onClick = actions::closeWithdrawn, shape = ButtonShape) { Text(stringResource(R.string.prompt_close)) }
+     }
+@@ -510,3 +487,8 @@
+ private const val TICK_MS = 1_000L
+ private const val WITHDRAWN_MS = 3_000L
+ private const val FIELD_SP = 16f
++
++/** design.md §5: a long command in the approval dock shows this many lines, then scrolls. */
++private const val DOCK_COMMAND_LINES = 5
++
++private val SHEET_COMMAND_MAX = 220.dp
+--- a/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/StatusStack.kt
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/StatusStack.kt
+@@ -50,10 +50,12 @@
+ import androidx.compose.ui.text.withStyle
+ import androidx.compose.ui.unit.dp
+ import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.data.LinkState
+ import io.github.justcallmesu.aristotle.data.chat.BackgroundProcess
+ import io.github.justcallmesu.aristotle.data.chat.ProcessKill
+ import io.github.justcallmesu.aristotle.data.chat.Subagent
+ import io.github.justcallmesu.aristotle.data.chat.SubagentStatus
++import io.github.justcallmesu.aristotle.ui.components.Block
+ import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
+ import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
+ import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+@@ -77,17 +79,21 @@
+ }
+ 
+ /**
+- * Q77, the Desktop's composer status stack (`apps/desktop/src/app/chat/composer/status-stack`) above the composer: "N
+- * Subagents" (this session's running children: goal, current step; a tap opens the child's page) and "N Background"
+- * (its running processes: command, status, uptime, Stop). Each section folds on its header; the open/closed state is
+- * per session and survives a rotation. Hidden when both are empty. In the composer's language: one
+- * `surfaceContainerLow` `medium` block inset 12 dp like the field, headers like the "N steps" line, at most
+- * [BackgroundLogic.MAX_SHARE] of the room left after the composer, scrolling inside; while the keyboard is up it folds to
+- * its headers (they stay as a hint, and nothing there is worth hiding the field for).
++ * design.md §5 status stack (v3, Q173): Q77's composer status stack as one [Block] in the chat's dock. First the live
++ * line ([line]: "Running · step N" in verdigris with the spinner while a turn runs, or the link when it is not plain
++ * online; v2 showed both in the top bar's subtitle), then "N Subagents" (this session's running children: goal,
++ * current step; a tap opens the child's page) and "N Background" (its running processes: command, status, uptime,
++ * Stop). Each section folds on its header; the open/closed state is per session and survives a rotation. "See all"
++ * (the Running page, TY1) sits on the first line shown ([ChatDock.seeAll]). At most [BackgroundLogic.MAX_SHARE] of the
++ * room left after the composer, scrolling inside; while the keyboard is up the sections fold to their headers (they
++ * stay as a hint, and nothing there is worth hiding the field for). The caller shows it per [ChatDock.of].
+  */
+ @Composable
+ internal fun StatusStack(
+     sessionId: String,
++    line: LiveLine,
++    step: Int?,
++    link: LinkState,
+     children: List<Subagent>,
+     background: BackgroundState,
+     live: Boolean,
+@@ -97,19 +103,15 @@
+ ) {
+     val subagents = BackgroundLogic.subagentRows(children)
+     val processes = background.processes
+-    if (!BackgroundLogic.stackVisible(subagents, processes)) return
+     var subagentsOpen by rememberSaveable(sessionId) { mutableStateOf(true) }
+     var processesOpen by rememberSaveable(sessionId) { mutableStateOf(true) }
+     val now = wallClockTicking(live)
+     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+-    // TY1: the first header links to the Running page (every profile's work).
+     val seeAll: (() -> Unit)? = LocalRunningNav.current?.open
+-    Surface(
+-        shape = MaterialTheme.shapes.medium,
+-        color = MaterialTheme.colorScheme.surfaceContainerLow,
++    val seeAllOn = ChatDock.seeAll(line, subagents.isNotEmpty(), processes.isNotEmpty())
++    Block(
+         modifier = modifier
+             .fillMaxWidth()
+-            .padding(start = STACK_INSET, end = STACK_INSET, top = Spacing.xs)
+             .layout { measurable, constraints ->
+                 // The room the parent left after the composer, not the window (TB1b MAJOR-1).
+                 val cap = if (constraints.hasBoundedHeight) BackgroundLogic.stackLayout(imeVisible, constraints.maxHeight).maxHeight else constraints.maxHeight
+@@ -117,10 +119,12 @@
+                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+             },
+     ) {
+-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.xs)) {
++        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.s, vertical = Spacing.s)) {
++            if (line != LiveLine.None) LiveLineRow(line, step, link, seeAll.takeIf { seeAllOn == SeeAllPlace.LiveLine })
+             if (subagents.isNotEmpty()) {
+                 val running = live && subagents.any { it.status == SubagentStatus.Running }
+-                SectionHeader(pluralStringResource(R.plurals.status_subagents, subagents.size, subagents.size), subagentsOpen && !imeVisible, running, seeAll) { subagentsOpen = !subagentsOpen }
++                val subagentsSeeAll = seeAll.takeIf { seeAllOn == SeeAllPlace.Subagents }
++                SectionHeader(pluralStringResource(R.plurals.status_subagents, subagents.size, subagents.size), subagentsOpen && !imeVisible, running, subagentsSeeAll) { subagentsOpen = !subagentsOpen }
+                 Fold(subagentsOpen && !imeVisible) {
+                     Column { subagents.forEach { child -> SubagentStatusRow(child, live, now, onOpenSubagent) } }
+                 }
+@@ -130,7 +134,7 @@
+                     pluralStringResource(R.plurals.status_background, processes.size, processes.size),
+                     processesOpen && !imeVisible,
+                     running = live,
+-                    seeAll = seeAll.takeIf { subagents.isEmpty() },
++                    seeAll = seeAll.takeIf { seeAllOn == SeeAllPlace.Background },
+                 ) { processesOpen = !processesOpen }
+                 Fold(processesOpen && !imeVisible) {
+                     Column {
+@@ -145,6 +149,55 @@
+ }
+ 
+ /**
++ * The stack's first line, 36 dp like the section headers: "Running · step N" (`tertiary`, 14 dp spinner) while a turn
++ * runs and the chat is live, else the link's state (cloud-off while offline; no spinner, design.md §5). [seeAll] adds
++ * the link to the Running page at the end.
++ */
++@Composable
++private fun LiveLineRow(line: LiveLine, step: Int?, link: LinkState, seeAll: (() -> Unit)?) {
++    Row(
++        modifier = Modifier.fillMaxWidth().heightIn(min = HEADER_HEIGHT).padding(start = Spacing.m),
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
++    ) {
++        val running = line == LiveLine.Running
++        if (!running && link is LinkState.Offline) {
++            Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.toolIcon))
++        }
++        val text = if (running) step?.let { stringResource(R.string.chat_running_step, it) } ?: stringResource(R.string.session_running) else linkLabel(link)
++        Text(
++            text = text.orEmpty(),
++            style = MaterialTheme.typography.labelLarge,
++            color = if (running) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier.weight(1f),
++        )
++        if (running) RunningSpinner()
++        seeAll?.let { SeeAllButton(it) }
++    }
++}
++
++/** The link state when it is not plain online; null: online. */
++@Composable
++private fun linkLabel(link: LinkState): String? = when (link) {
++    is LinkState.Online, is LinkState.Revoked -> null
++    LinkState.Idle, LinkState.Connecting -> stringResource(R.string.chat_link_connecting)
++    is LinkState.Offline -> stringResource(if (link.trying) R.string.chat_link_reconnecting else R.string.chat_link_offline)
++    is LinkState.HermesDown -> stringResource(R.string.chat_link_hermes_down)
++    is LinkState.HermesUpdated -> stringResource(R.string.chat_link_hermes_updated)
++    LinkState.Stopped -> stringResource(R.string.chat_link_stopped)
++}
++
++@Composable
++private fun SeeAllButton(onClick: () -> Unit) {
++    val description = stringResource(R.string.running_see_all_label)
++    TextButton(onClick = onClick, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = description }) {
++        Text(stringResource(R.string.running_see_all), style = MaterialTheme.typography.labelLarge)
++    }
++}
++
++/**
+  * "2 Subagents": 36 dp like the "N steps" line (48 dp touch), chevron, spinner while something there runs; [seeAll]
+  * adds a "See all" link to the Running page at the end (TY1).
+  */
+@@ -176,12 +229,7 @@
+             modifier = Modifier.weight(1f),
+         )
+         if (running) RunningSpinner()
+-        seeAll?.let { go ->
+-            val description = stringResource(R.string.running_see_all_label)
+-            TextButton(onClick = go, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = description }) {
+-                Text(stringResource(R.string.running_see_all), style = MaterialTheme.typography.labelLarge)
+-            }
+-        }
++        seeAll?.let { SeeAllButton(it) }
+     }
+ }
+ 
+@@ -338,9 +386,6 @@
+ private const val SECONDS_PER_MINUTE = 60L
+ private const val SECONDS_PER_HOUR = 3_600L
+ 
+-/** Inset like the composer's floating field (design-notes §5.2). */
+-private val STACK_INSET = 12.dp
+-
+ /** The headers' visible height: the "N steps" line's (design-notes §5.2). */
+ private val HEADER_HEIGHT = 36.dp
+ 
+--- a/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/chat/ComposerTr4Test.kt
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/chat/ComposerTr4Test.kt
+@@ -3,12 +3,10 @@
+ import io.github.justcallmesu.aristotle.data.chat.Attachment
+ import io.github.justcallmesu.aristotle.data.chat.PickKind
+ import org.junit.Assert.assertEquals
+-import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertNull
+-import org.junit.Assert.assertTrue
+ import org.junit.Test
+ 
+-/** TR4: the floating composer's trailing action (Q69) and the model chip's label. */
++/** TR4: the composer's trailing action (Q69) and the model label (v3: the top bar's model line). */
+ class ComposerTr4Test {
+     private val empty = ComposerState()
+     private val typed = ComposerState(draft = "hi")
+@@ -38,14 +36,6 @@
+     }
+ 
+     @Test
+-    fun chipHidesWhenTheRowIsFull() {
+-        assertTrue(ComposerLogic.showsModelChip(ComposerTrailing.Send))
+-        assertTrue(ComposerLogic.showsModelChip(ComposerTrailing.Stop))
+-        assertFalse(ComposerLogic.showsModelChip(ComposerTrailing.StopQueueSteer))
+-        assertFalse(ComposerLogic.showsModelChip(ComposerTrailing.StopSend))
+-    }
+-
+-    @Test
+     fun chipLabelJoinsModelAndEffort() {
+         assertEquals("claude-opus-5-5 · Medium", ComposerLogic.chipLabel("claude-opus-5-5", "Medium"))
+         assertEquals("gpt-6", ComposerLogic.chipLabel("gpt-6", null))
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatDock.kt
+@@ -0,0 +1,65 @@
++package io.github.justcallmesu.aristotle.ui.chat
++
++import io.github.justcallmesu.aristotle.data.LinkState
++import io.github.justcallmesu.aristotle.data.chat.Prompt
++
++/** The status stack's first line (design.md §5 Chat v3): the link when it is not plain online, or the running turn. */
++enum class LiveLine { None, Link, Running }
++
++/** Where "See all" (the Running page, TY1) sits: on the first line the status stack shows. */
++enum class SeeAllPlace { None, LiveLine, Subagents, Background }
++
++/**
++ * The blocks docked above the composer, top to bottom (design.md §5 Chat v3): [approval] is the prompt the approval
++ * block shows (null: no block); [stack] says whether the status stack shows, [liveLine] what its first line is.
++ */
++data class Dock(val approval: Prompt?, val liveLine: LiveLine, val stack: Boolean)
++
++/**
++ * Which dock blocks show and where each prompt goes (Q174 (6)): approvals in the dock, every other prompt in the sheet.
++ * Reads [PromptSheetState] as it is; it never changes how that state moves. Pure.
++ */
++object ChatDock {
++    /** [current] and [withdrawn] as [PromptSheetState] has them; [sections]: the stack has Subagents or Background rows. */
++    fun of(current: Prompt?, withdrawn: Prompt?, lead: SubtitleLead, sections: Boolean): Dock {
++        val line = liveLine(lead)
++        return Dock(approval = docked(current, withdrawn), liveLine = line, stack = line != LiveLine.None || sections)
++    }
++
++    /** An approval answered elsewhere shows first ("Answered elsewhere", as the sheet did), then the one waiting. */
++    fun docked(current: Prompt?, withdrawn: Prompt?): Prompt? = when {
++        withdrawn is Prompt.Approval -> withdrawn
++        current is Prompt.Approval -> current
++        else -> null
++    }
++
++    /** The sheet holds clarify, sudo, secret and on-PC prompts and their withdrawn state; never an approval. */
++    fun sheetShows(current: Prompt?, withdrawn: Prompt?, open: Boolean): Boolean =
++        if (withdrawn != null) withdrawn !is Prompt.Approval else open && current != null && current !is Prompt.Approval
++
++    /**
++     * The dock cannot be lowered, but Back on an earlier sheet can leave the prompts lowered when an approval becomes
++     * the current one; the dock then raises them as the waiting chip did, so its buttons arm.
++     */
++    fun raise(current: Prompt?, open: Boolean): Boolean = current is Prompt.Approval && !open
++
++    /** The waiting chip re-opens a lowered sheet, so it shows only for a prompt that has one. */
++    fun waitingChip(current: Prompt?): Boolean = ChatSubtitle.waitingFor(current) == WaitingFor.Answer
++
++    /** The link is not plain online, so the first line names it (as v2's subtitle did). */
++    fun linkDown(link: LinkState): Boolean = link !is LinkState.Online && link !is LinkState.Revoked
++
++    /** A waiting prompt has its own block or chip, so the line names only the link or the running turn. */
++    fun liveLine(lead: SubtitleLead): LiveLine = when (lead) {
++        SubtitleLead.Link -> LiveLine.Link
++        SubtitleLead.Running -> LiveLine.Running
++        SubtitleLead.Waiting, SubtitleLead.None -> LiveLine.None
++    }
++
++    fun seeAll(line: LiveLine, subagents: Boolean, background: Boolean): SeeAllPlace = when {
++        line != LiveLine.None -> SeeAllPlace.LiveLine
++        subagents -> SeeAllPlace.Subagents
++        background -> SeeAllPlace.Background
++        else -> SeeAllPlace.None
++    }
++}
+--- /dev/null
++++ b/android/app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ApprovalDock.kt
+@@ -0,0 +1,150 @@
++package io.github.justcallmesu.aristotle.ui.chat
++
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ExperimentalLayoutApi
++import androidx.compose.foundation.layout.FlowRow
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.defaultMinSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.Button
++import androidx.compose.material3.ButtonDefaults
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedButton
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.LiveRegionMode
++import androidx.compose.ui.semantics.liveRegion
++import androidx.compose.ui.semantics.semantics
++import io.github.justcallmesu.aristotle.R
++import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
++import io.github.justcallmesu.aristotle.data.chat.Prompt
++import io.github.justcallmesu.aristotle.ui.components.Block
++import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
++import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
++import io.github.justcallmesu.aristotle.ui.theme.LargeButtonShape
++import io.github.justcallmesu.aristotle.ui.theme.Sizes
++import io.github.justcallmesu.aristotle.ui.theme.Spacing
++
++/**
++ * design.md §5 approval dock (v3, Q174 (6)): the approval as a [Block] above the status stack and the composer, in Q41's
++ * order. Not dismissible (no swipe, no close, Back leaves the chat); it goes when the prompt settles. [prompt] is
++ * [ChatDock.docked]: the waiting approval, or the one answered elsewhere, which shows "Answered elsewhere" and closes
++ * by itself. Arming, sending and the withdrawn state are the sheet's own ([PromptSheetState], [promptArmed],
++ * [promptBusy], [Withdrawn]). The block scrolls when the room left is short (large text, keyboard up).
++ */
++@Composable
++internal fun ApprovalDock(prompt: Prompt, sheet: PromptSheetState, actions: PromptActions, answerable: Boolean, modifier: Modifier = Modifier) {
++    Block(modifier = modifier.fillMaxWidth()) {
++        Column(
++            modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.blockPadding),
++            verticalArrangement = Arrangement.spacedBy(Spacing.m),
++        ) {
++            if (prompt == sheet.withdrawn) {
++                Withdrawn(prompt, actions, docked = true)
++            } else if (prompt is Prompt.Approval) {
++                val busy = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable)
++                ApprovalContent(prompt, confirming = sheet.confirmAlways == prompt.key, busy = busy, actions = actions)
++            }
++        }
++    }
++}
++
++@OptIn(ExperimentalLayoutApi::class)
++@Composable
++private fun ApprovalContent(prompt: Prompt.Approval, confirming: Boolean, busy: Boolean, actions: PromptActions) {
++    FlowRow(
++        modifier = Modifier.fillMaxWidth(),
++        horizontalArrangement = Arrangement.SpaceBetween,
++        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
++        itemVerticalAlignment = Alignment.CenterVertically,
++    ) {
++        NeedsApproval()
++        Countdown(prompt.deadlineMillis, compact = true)
++    }
++    val action = prompt.command.startsWith("<") && prompt.command.endsWith(">")
++    Headline(stringResource(if (action) R.string.prompt_approval_action_title else R.string.prompt_approval_title), docked = true)
++    if (prompt.command.isNotBlank()) CommandBlock(prompt.command, docked = true)
++    if (prompt.description.isNotBlank()) {
++        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
++            Text(text = stringResource(R.string.prompt_reason), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
++            Text(text = prompt.description, style = MaterialTheme.typography.bodyMedium)
++        }
++    }
++    val offers = prompt.choices.toSet()
++    // In the "Always allow" confirmation only Confirm / Back are left: Deny and Allow once would arm and then be dropped (D38).
++    if (!confirming) DenyAllowRow(prompt.key, offers, busy, actions)
++    if (confirming) {
++        AlwaysConfirm(prompt.key, busy, actions)
++    } else if (ApprovalChoice.Session in offers || ApprovalChoice.Always in offers) {
++        LaterChoices(prompt.key, offers, busy, actions)
++    }
++}
++
++/** "Needs your approval" in red with the hand; a polite live region, since the dock is not a window TalkBack announces. */
++@Composable
++private fun NeedsApproval() {
++    Row(
++        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
++    ) {
++        Icon(painter = painterResource(R.drawable.ic_pan_tool), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(Sizes.chipIcon))
++        Text(text = stringResource(R.string.chat_needs_approval), style = AristotleTextStyles.liveStatus, color = MaterialTheme.colorScheme.error)
++    }
++}
++
++/** Deny and Allow once side by side, equal width, 48 dp, in the thumb zone (Q41); Allow once is the screen's one primary. */
++@Composable
++private fun DenyAllowRow(key: String, offers: Set<ApprovalChoice>, busy: Boolean, actions: PromptActions) {
++    Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
++        if (ApprovalChoice.Deny in offers) {
++            OutlinedButton(
++                onClick = { actions.choose(key, ApprovalChoice.Deny) },
++                enabled = !busy,
++                shape = LargeButtonShape,
++                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
++                modifier = Modifier.weight(1f).defaultMinSize(minHeight = Sizes.largeButton),
++            ) { Text(stringResource(R.string.prompt_deny)) }
++        }
++        if (ApprovalChoice.Once in offers) {
++            Button(
++                onClick = { actions.choose(key, ApprovalChoice.Once) },
++                enabled = !busy,
++                shape = LargeButtonShape,
++                modifier = Modifier.weight(1f).defaultMinSize(minHeight = Sizes.largeButton),
++            ) { Text(stringResource(R.string.prompt_allow_once)) }
++        }
++    }
++}
++
++/** The smaller text buttons under Deny / Allow once, and one line on what Always means. */
++@OptIn(ExperimentalLayoutApi::class)
++@Composable
++private fun LaterChoices(key: String, offers: Set<ApprovalChoice>, busy: Boolean, actions: PromptActions) {
++    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
++        if (ApprovalChoice.Session in offers) {
++            TextButton(onClick = { actions.choose(key, ApprovalChoice.Session) }, enabled = !busy, shape = ButtonShape) {
++                Text(stringResource(R.string.prompt_allow_session))
++            }
++        }
++        if (ApprovalChoice.Always in offers) {
++            TextButton(onClick = { actions.choose(key, ApprovalChoice.Always) }, enabled = !busy, shape = ButtonShape) {
++                Text(stringResource(R.string.prompt_allow_always))
++            }
++        }
++    }
++    if (ApprovalChoice.Always in offers) {
++        Text(text = stringResource(R.string.prompt_always_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
++    }
++}
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/chat/ChatDockTest.kt
+@@ -0,0 +1,123 @@
++package io.github.justcallmesu.aristotle.ui.chat
++
++import io.github.justcallmesu.aristotle.data.LinkState
++import io.github.justcallmesu.aristotle.data.Network
++import io.github.justcallmesu.aristotle.data.ServerEndpoint
++import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
++import io.github.justcallmesu.aristotle.data.chat.ChatState
++import io.github.justcallmesu.aristotle.data.chat.ClarifyQuestion
++import io.github.justcallmesu.aristotle.data.chat.Prompt
++import io.github.justcallmesu.aristotle.data.chat.SecretKind
++import io.github.justcallmesu.aristotle.data.chat.SettledPrompt
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** RD5: which blocks the chat's dock shows and where each prompt goes (design.md §5 Chat v3, Q174 (6)). */
++class ChatDockTest {
++    private val approval = Prompt.Approval("a1", 1, "rm -rf android/app/build", "recursive delete", listOf(ApprovalChoice.Once, ApprovalChoice.Deny))
++    private val later = Prompt.Approval("a2", 1, "ls", "", listOf(ApprovalChoice.Once))
++    private val clarify = Prompt.Clarify("c1", 1, listOf(ClarifyQuestion("q", "Which one?", listOf("a", "b"), multiSelect = false)))
++    private val sudo = Prompt.Secret("s1", SecretKind.Sudo, "sudo ls", null)
++
++    private fun chat(vararg prompts: Prompt, settled: SettledPrompt? = null) = ChatState("s", prompts = prompts.toList(), lastSettled = settled)
++
++    @Test
++    fun anApprovalIsDockedAndNeverSheeted() {
++        val dock = ChatDock.of(current = approval, withdrawn = null, lead = SubtitleLead.Waiting, sections = false)
++        assertEquals(approval, dock.approval)
++        assertFalse(ChatDock.sheetShows(approval, withdrawn = null, open = true))
++        assertFalse(ChatDock.waitingChip(approval))
++    }
++
++    @Test
++    fun otherPromptsKeepTheSheetAndTheWaitingChip() {
++        for (prompt in listOf(clarify, sudo, Prompt.OnPc("v1", "vault.unlock", null))) {
++            assertNull(ChatDock.docked(prompt, withdrawn = null))
++            assertTrue(ChatDock.sheetShows(prompt, withdrawn = null, open = true))
++            assertFalse(ChatDock.sheetShows(prompt, withdrawn = null, open = false))
++            assertTrue(ChatDock.waitingChip(prompt))
++        }
++        assertFalse(ChatDock.waitingChip(null))
++    }
++
++    @Test
++    fun aWithdrawnPromptStaysWhereItWasShown() {
++        // An approval answered elsewhere: the dock says so, a clarify behind it waits for the sheet.
++        assertEquals(approval, ChatDock.docked(current = clarify, withdrawn = approval))
++        assertFalse(ChatDock.sheetShows(current = clarify, withdrawn = approval, open = true))
++        assertTrue(ChatDock.sheetShows(current = clarify, withdrawn = null, open = true))
++        // A clarify answered elsewhere: the sheet says so, the approval behind it is docked.
++        assertTrue(ChatDock.sheetShows(current = approval, withdrawn = clarify, open = false))
++        assertEquals(approval, ChatDock.docked(current = approval, withdrawn = clarify))
++        // Two approvals: the withdrawn one first, as the sheet did.
++        assertEquals(approval, ChatDock.docked(current = later, withdrawn = approval))
++    }
++
++    @Test
++    fun theDockRaisesALoweredApprovalOnly() {
++        assertTrue(ChatDock.raise(approval, open = false))
++        assertFalse(ChatDock.raise(approval, open = true))
++        assertFalse(ChatDock.raise(clarify, open = false))
++        assertFalse(ChatDock.raise(null, open = false))
++    }
++
++    @Test
++    fun theDockFollowsThePromptStateWithoutChangingIt() {
++        // A new approval raises the prompt state; it is docked.
++        var sheet = PromptSheetLogic.onChat(PromptSheetState(), chat(approval))
++        assertTrue(sheet.open)
++        assertEquals(approval, ChatDock.docked(sheet.current(chat(approval)), sheet.withdrawn))
++        // Answered here: gone at once, before Hermes settles it.
++        val answered = sheet.copy(answered = sheet.answered + approval.key)
++        assertNull(ChatDock.docked(answered.current(chat(approval)), answered.withdrawn))
++        // Settled elsewhere while docked: "Answered elsewhere" in the dock, not in a sheet.
++        sheet = PromptSheetLogic.onChat(sheet, chat(settled = SettledPrompt(approval, "resolved", 1)))
++        assertEquals(approval, sheet.withdrawn)
++        assertEquals(approval, ChatDock.docked(sheet.current(chat()), sheet.withdrawn))
++        assertFalse(ChatDock.sheetShows(sheet.current(chat()), sheet.withdrawn, sheet.open))
++        // Closed: nothing left.
++        val closed = sheet.copy(withdrawn = null)
++        assertNull(ChatDock.docked(closed.current(chat()), closed.withdrawn))
++    }
++
++    @Test
++    fun theFirstLineIsTheLinkOrTheRunningTurn() {
++        assertEquals(LiveLine.Running, ChatDock.liveLine(SubtitleLead.Running))
++        assertEquals(LiveLine.Link, ChatDock.liveLine(SubtitleLead.Link))
++        // A waiting prompt is said by its own block or chip.
++        assertEquals(LiveLine.None, ChatDock.liveLine(SubtitleLead.Waiting))
++        assertEquals(LiveLine.None, ChatDock.liveLine(SubtitleLead.None))
++    }
++
++    @Test
++    fun theStackShowsWhileThereIsSomethingToSay() {
++        assertTrue(ChatDock.of(null, null, SubtitleLead.Running, sections = false).stack)
++        assertTrue(ChatDock.of(null, null, SubtitleLead.None, sections = true).stack)
++        assertTrue(ChatDock.of(null, null, SubtitleLead.Link, sections = false).stack)
++        assertFalse(ChatDock.of(null, null, SubtitleLead.None, sections = false).stack)
++        val waiting = ChatDock.of(approval, null, SubtitleLead.Waiting, sections = false)
++        assertEquals(Dock(approval, LiveLine.None, stack = false), waiting)
++        assertEquals(Dock(approval, LiveLine.None, stack = true), ChatDock.of(approval, null, SubtitleLead.Waiting, sections = true))
++    }
++
++    @Test
++    fun theLinkLineShowsForEveryLinkThatIsNotPlainOnline() {
++        val online = LinkState.Online("pc", ServerEndpoint("192.168.1.61", 8760, Network.Lan), 7)
++        assertFalse(ChatDock.linkDown(online))
++        assertFalse(ChatDock.linkDown(LinkState.Revoked("pc")))
++        for (down in listOf(LinkState.Idle, LinkState.Connecting, LinkState.Stopped, LinkState.HermesDown("pc", "", online.endpoint))) {
++            assertTrue("$down", ChatDock.linkDown(down))
++        }
++    }
++
++    @Test
++    fun seeAllSitsOnTheFirstLineShown() {
++        assertEquals(SeeAllPlace.LiveLine, ChatDock.seeAll(LiveLine.Running, subagents = true, background = true))
++        assertEquals(SeeAllPlace.Subagents, ChatDock.seeAll(LiveLine.None, subagents = true, background = true))
++        assertEquals(SeeAllPlace.Background, ChatDock.seeAll(LiveLine.None, subagents = false, background = true))
++        assertEquals(SeeAllPlace.None, ChatDock.seeAll(LiveLine.None, subagents = false, background = false))
++    }
++}
+--- /dev/null
++++ b/android/app/src/test/java/io/github/justcallmesu/aristotle/ui/chat/ChatV3LayoutTest.kt
+@@ -0,0 +1,132 @@
++package io.github.justcallmesu.aristotle.ui.chat
++
++import java.io.File
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** RD5: the chat's v3 structure (design.md §5 Chat, Approval dock, Composer, Q173 / Q174) as source rules. */
++class ChatV3LayoutTest {
++    private val dir = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
++        .resolve("io/github/justcallmesu/aristotle/ui/chat")
++
++    private fun source(name: String): String = dir.resolve(name).readText()
++
++    /** The text of top-level `fun [name](` up to its closing brace at column 0. */
++    private fun function(file: String, name: String): String {
++        val text = source(file)
++        val start = Regex("""fun $name\(""").find(text)?.range?.first ?: error("$name not in $file")
++        val end = text.indexOf("\n}\n", start)
++        return text.substring(start, if (end < 0) text.length else end)
++    }
++
++    private fun assertInOrder(text: String, vararg parts: String) {
++        val at = parts.map { part -> text.indexOf(part).also { assertTrue("missing: $part", it >= 0) } }
++        assertEquals("order of ${parts.toList()}", at.sorted(), at)
++    }
++
++    @Test
++    fun theApprovalLeftTheSheetForTheDock() {
++        val sheet = source("PromptSheet.kt")
++        assertFalse(sheet.contains("ApprovalBody"))
++        assertTrue(sheet.contains("if (shown is Prompt.Approval) return"))
++        val screen = function("ChatScreen.kt", "ChatContentView")
++        assertTrue(screen.contains("if (ChatDock.sheetShows(current, withdrawn, state.sheet.open))"))
++        assertFalse(screen.contains("state.sheet.visible(chat)"))
++        assertTrue(screen.contains("ChatDock.raise(current, state.sheet.open)"))
++    }
++
++    @Test
++    fun theApprovalDockFollowsQ41sOrderOnABlock() {
++        val dock = function("ApprovalDock.kt", "ApprovalDock")
++        assertTrue(dock.contains("Block("))
++        assertTrue(dock.contains("verticalScroll("))
++        assertTrue(dock.contains("promptArmed(sheet, prompt.key, answerable)"))
++        assertTrue(dock.contains("Withdrawn(prompt, actions, docked = true)"))
++        assertInOrder(
++            function("ApprovalDock.kt", "ApprovalContent"),
++            "NeedsApproval()",
++            "Countdown(prompt.deadlineMillis, compact = true)",
++            "Headline(",
++            "CommandBlock(prompt.command, docked = true)",
++            "R.string.prompt_reason",
++            "DenyAllowRow(",
++            "AlwaysConfirm(",
++            "LaterChoices(",
++        )
++        val buttons = function("ApprovalDock.kt", "DenyAllowRow")
++        assertInOrder(buttons, "OutlinedButton(", "actions.choose(key, ApprovalChoice.Deny)", "actions.choose(key, ApprovalChoice.Once)", "R.string.prompt_allow_once")
++        assertEquals(2, Regex("""shape = LargeButtonShape""").findAll(buttons).count())
++        assertEquals(2, Regex("""Modifier\.weight\(1f\)\.defaultMinSize\(minHeight = Sizes\.largeButton\)""").findAll(buttons).count())
++        assertInOrder(function("ApprovalDock.kt", "LaterChoices"), "ApprovalChoice.Session in offers", "ApprovalChoice.Always in offers", "R.string.prompt_always_note")
++    }
++
++    @Test
++    fun theDockedCommandIsSmallAndScrollsAfterFiveLines() {
++        val block = function("PromptSheet.kt", "CommandBlock")
++        assertTrue(block.contains("lineHeight * DOCK_COMMAND_LINES"))
++        assertTrue(block.contains("if (docked) MaterialTheme.shapes.small"))
++        assertTrue(source("PromptSheet.kt").contains("private const val DOCK_COMMAND_LINES = 5"))
++        assertTrue(function("PromptSheet.kt", "Headline").contains("AristotleTextStyles.blockTitle"))
++    }
++
++    @Test
++    fun theTopBarCarriesTheModelAndNotTheStatus() {
++        val bar = function("ChatScreen.kt", "ChatTopBar")
++        assertTrue(bar.contains("SquareIconButton("))
++        assertTrue(bar.contains("AristotleTextStyles.chatTitle"))
++        assertTrue(bar.contains("ModelLine("))
++        val line = function("ChatScreen.kt", "ModelLine")
++        assertTrue(line.contains("R.string.composer_model_chip"))
++        assertTrue(line.contains("MaterialTheme.typography.bodySmall"))
++        assertFalse(line.contains("RunningSpinner"))
++        assertFalse(source("ChatScreen.kt").contains("fun Subtitle("))
++    }
++
++    @Test
++    fun theComposerIsOneBlockWithoutTheModelChip() {
++        val composer = function("Composer.kt", "Composer")
++        assertTrue(composer.contains("Block("))
++        assertTrue(composer.contains("AristotleSurfaces.onBlock"))
++        assertFalse(composer.contains("modelChip"))
++        val file = source("Composer.kt")
++        assertFalse(file.contains("ComposerShape"))
++        assertFalse(file.contains("fun ModelChip("))
++        assertFalse(source("ComposerState.kt").contains("showsModelChip"))
++        val queued = function("Composer.kt", "QueuedLine")
++        assertTrue(queued.contains("shape = MaterialTheme.shapes.medium, color = AristotleSurfaces.onBlock"))
++        assertTrue(function("AttachmentViews.kt", "AttachButton").contains("filled = false"))
++        // The waiting chip stays for sheet prompts only, at 12 dp (P2).
++        val chip = function("Composer.kt", "ComposerWaitingChip")
++        assertTrue(chip.contains("shape = MaterialTheme.shapes.small"))
++        assertFalse(chip.contains("composer_waiting_chip"))
++    }
++
++    @Test
++    fun theStatusStackIsABlockLedByTheLiveLine() {
++        val stack = function("StatusStack.kt", "StatusStack")
++        assertTrue(stack.contains("Block("))
++        assertFalse(stack.contains("surfaceContainerLow"))
++        assertInOrder(stack, "LiveLineRow(", "R.plurals.status_subagents", "R.plurals.status_background")
++        val line = function("StatusStack.kt", "LiveLineRow")
++        assertInOrder(line, "R.string.chat_running_step", "MaterialTheme.colorScheme.tertiary", "RunningSpinner()", "SeeAllButton(")
++    }
++
++    @Test
++    fun theTranscriptLosesItsCards() {
++        assertFalse(function("ChatItems.kt", "NotificationCard").contains("Surface("))
++        assertTrue(function("ChatItems.kt", "NotificationCard").contains("MaterialTheme.typography.bodySmall"))
++        val steps = function("ChatItems.kt", "StepsBlock")
++        assertTrue(steps.contains("shape = MaterialTheme.shapes.medium"))
++        assertTrue(steps.contains("color = AristotleSurfaces.block"))
++        assertTrue(function("ChatItems.kt", "UserBubble").contains("MaterialTheme.colorScheme.secondaryContainer"))
++    }
++
++    @Test
++    fun noDividersInTheChatsBlocks() {
++        for (file in listOf("ChatScreen.kt", "ApprovalDock.kt", "Composer.kt", "StatusStack.kt", "ChatItems.kt")) {
++            assertFalse(file, source(file).contains("HorizontalDivider"))
++        }
++    }
++}

@@ -1,0 +1,28 @@
+== M3 Home: approval line never shown
+HomeStatusTest > aChatThatIsWaitingAndRunningReadsAsApproval FAILED
+    java.lang.AssertionError at HomeStatusTest.kt:37
+HomeStatusTest > aRowMatchesByAnyOfItsIds FAILED
+    java.lang.AssertionError at HomeStatusTest.kt:63
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 29s
+KILLED: tests failed (exit 1); restored sha256 match
+== M4 Chat: pending approval not docked
+ChatDockTest > anApprovalIsDockedAndNeverSheeted FAILED
+    java.lang.AssertionError at ChatDockTest.kt:30
+ChatDockTest > aWithdrawnPromptStaysWhereItWasShown FAILED
+    java.lang.AssertionError at ChatDockTest.kt:54
+ChatDockTest > theDockFollowsThePromptStateWithoutChangingIt FAILED
+    java.lang.AssertionError at ChatDockTest.kt:72
+ChatDockTest > theStackShowsWhileThereIsSomethingToSay FAILED
+    java.lang.AssertionError at ChatDockTest.kt:102
+KILLED: tests failed (exit 1); restored sha256 match
+== M5 Chat: sheet also shows a withdrawn approval
+ChatDockTest > aWithdrawnPromptStaysWhereItWasShown FAILED
+    java.lang.AssertionError at ChatDockTest.kt:50
+ChatDockTest > theDockFollowsThePromptStateWithoutChangingIt FAILED
+    java.lang.AssertionError at ChatDockTest.kt:80
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 29s
+KILLED: tests failed (exit 1); restored sha256 match
+app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/HomeStatus.kt:0
+app/src/main/java/io/github/justcallmesu/aristotle/ui/chat/ChatDock.kt:0

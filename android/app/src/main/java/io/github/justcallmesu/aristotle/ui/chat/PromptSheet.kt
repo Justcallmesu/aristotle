@@ -8,6 +8,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +22,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,11 +50,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -90,14 +93,16 @@ interface PromptActions {
 }
 
 /**
- * design.md §5 approval / clarify sheet (Q41), the sudo / secret sheet (Q51) and the withdrawn state. Not swipe- or
- * scrim-dismissible while a prompt waits; Back lowers it to the waiting chip. [context] is "session · profile".
+ * design.md §5 sheet prompts (v3): the clarify sheet (Q41), the sudo / secret sheet (Q51), on-PC prompts and their
+ * withdrawn state. Not swipe- or scrim-dismissible while a prompt waits; Back lowers it to the waiting chip. [context]
+ * is "session · profile". Approvals are not shown here: they sit in the [ApprovalDock] ([ChatDock.sheetShows]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptSheet(prompt: Prompt?, sheet: PromptSheetState, context: String, actions: PromptActions, answerable: Boolean = true) {
     val withdrawn = sheet.withdrawn
     val shown = withdrawn ?: prompt ?: return
+    if (shown is Prompt.Approval) return
     val secret = withdrawn == null && shown is Prompt.Secret
     ModalBottomSheet(
         onDismissRequest = { if (withdrawn != null) actions.closeWithdrawn() else actions.hide() },
@@ -121,13 +126,10 @@ fun PromptSheet(prompt: Prompt?, sheet: PromptSheetState, context: String, actio
             if (context.isNotEmpty()) {
                 Text(text = context, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val busy = sheet.sending == shown.key || sheet.authorizing == shown.key
-            // Answer buttons stay off until this prompt has been on screen for PromptSheetLogic.ARM_MS (T12b); the
-            // ViewModel drops an earlier answer anyway.
-            val armed = answerable && sheet.shown?.let { it.key == shown.key && it.armed } == true
+            val busy = promptBusy(sheet, shown.key)
+            val armed = promptArmed(sheet, shown.key, answerable)
             when {
                 withdrawn != null -> Withdrawn(withdrawn, actions)
-                shown is Prompt.Approval -> ApprovalBody(shown, confirming = sheet.confirmAlways == shown.key, busy = busy || !armed, actions = actions)
                 shown is Prompt.Clarify -> ClarifyBody(shown, busy, armed, actions)
                 shown is Prompt.Secret -> SecretBody(shown, busy, armed, actions)
                 shown is Prompt.OnPc -> OnPcBody(shown, actions)
@@ -136,22 +138,41 @@ fun PromptSheet(prompt: Prompt?, sheet: PromptSheetState, context: String, actio
     }
 }
 
+/** The prompt's answer is on its way, or waits for the app lock's fresh check: its buttons are off. */
+internal fun promptBusy(sheet: PromptSheetState, key: String): Boolean = sheet.sending == key || sheet.authorizing == key
+
+/**
+ * Answer buttons stay off until this prompt has been on screen for [PromptSheetLogic.ARM_MS] (T12b); the ViewModel
+ * drops an earlier answer anyway.
+ */
+internal fun promptArmed(sheet: PromptSheetState, key: String, answerable: Boolean): Boolean =
+    answerable && sheet.shown?.let { it.key == key && it.armed } == true
+
+/** The sheet's `headlineSmall` title; in the approval dock the block's `blockTitle` (design.md §2, P1). */
 @Composable
-private fun Headline(text: String) {
-    Text(text = text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+internal fun Headline(text: String, docked: Boolean = false) {
+    val style = if (docked) AristotleTextStyles.blockTitle else MaterialTheme.typography.headlineSmall
+    Text(text = text, style = style, modifier = Modifier.semantics { heading() })
 }
 
-/** The command or file action in a mono block that scrolls both ways; [dim] for the withdrawn state. */
+/**
+ * The command or file action in a mono block that scrolls both ways; [dim] for the withdrawn state. [docked]: the
+ * approval dock's `shapes.small` block, at most [DOCK_COMMAND_LINES] lines before it scrolls.
+ */
 @Composable
-private fun CommandBlock(text: String, dim: Boolean = false) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+internal fun CommandBlock(text: String, dim: Boolean = false, docked: Boolean = false) {
+    val style = AristotleTextStyles.toolSummary
+    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val maxHeight = if (docked) lineHeight * DOCK_COMMAND_LINES + Spacing.m * 2 else SHEET_COMMAND_MAX
+    val shape = if (docked) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = text,
-            style = AristotleTextStyles.toolSummary,
+            style = style,
             color = MaterialTheme.colorScheme.onSurface,
             softWrap = false,
             modifier = Modifier
-                .heightIn(max = 220.dp)
+                .heightIn(max = maxHeight)
                 .verticalScroll(rememberScrollState())
                 .horizontalScroll(rememberScrollState())
                 .padding(Spacing.m)
@@ -160,9 +181,12 @@ private fun CommandBlock(text: String, dim: Boolean = false) {
     }
 }
 
-/** "Waits m:ss more" until [deadline] (from `timeout_s`); nothing when Hermes gave none. */
+/**
+ * "Waits m:ss more" until [deadline] (from `timeout_s`); nothing when Hermes gave none. [compact]: the approval dock's
+ * line end, text only.
+ */
 @Composable
-private fun Countdown(deadline: Long?) {
+internal fun Countdown(deadline: Long?, compact: Boolean = false) {
     deadline ?: return
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(deadline) {
@@ -172,76 +196,24 @@ private fun Countdown(deadline: Long?) {
         }
     }
     val left = ((deadline - now).coerceAtLeast(0) + 999) / 1000
+    val text = stringResource(R.string.prompt_waits, String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60))
+    if (compact) {
+        Text(text = text, style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Icon(painter = painterResource(R.drawable.ic_schedule), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.chipIcon))
         Text(
-            text = stringResource(R.string.prompt_waits, String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60)),
+            text = text,
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-// ── approval ──────────────────────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun ApprovalBody(prompt: Prompt.Approval, confirming: Boolean, busy: Boolean, actions: PromptActions) {
-    val action = prompt.command.startsWith("<") && prompt.command.endsWith(">")
-    Headline(stringResource(if (action) R.string.prompt_approval_action_title else R.string.prompt_approval_title))
-    if (prompt.command.isNotBlank()) CommandBlock(prompt.command)
-    if (prompt.description.isNotBlank()) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = stringResource(R.string.prompt_reason), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = prompt.description, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    Countdown(prompt.deadlineMillis)
-    val offers = prompt.choices.toSet()
-    // Deny and Allow once side by side, equal width, in the thumb zone (Q41).
-    // In the "Always allow" confirmation only Confirm / Back are left: Deny and Allow once would arm and then be dropped (D38).
-    if (!confirming) Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        if (ApprovalChoice.Deny in offers) {
-            OutlinedButton(
-                onClick = { actions.choose(prompt.key, ApprovalChoice.Deny) },
-                enabled = !busy,
-                shape = ButtonShape,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.weight(1f),
-            ) { Text(stringResource(R.string.prompt_deny)) }
-        }
-        if (ApprovalChoice.Once in offers) {
-            Button(
-                onClick = { actions.choose(prompt.key, ApprovalChoice.Once) },
-                enabled = !busy,
-                shape = ButtonShape,
-                modifier = Modifier.weight(1f),
-            ) { Text(stringResource(R.string.prompt_allow_once)) }
-        }
-    }
-    if (confirming) {
-        AlwaysConfirm(prompt.key, busy, actions)
-    } else if (ApprovalChoice.Session in offers || ApprovalChoice.Always in offers) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (ApprovalChoice.Session in offers) {
-                TextButton(onClick = { actions.choose(prompt.key, ApprovalChoice.Session) }, enabled = !busy, shape = ButtonShape) {
-                    Text(stringResource(R.string.prompt_allow_session))
-                }
-            }
-            if (ApprovalChoice.Always in offers) {
-                TextButton(onClick = { actions.choose(prompt.key, ApprovalChoice.Always) }, enabled = !busy, shape = ButtonShape) {
-                    Text(stringResource(R.string.prompt_allow_always))
-                }
-            }
-        }
-        if (ApprovalChoice.Always in offers) {
-            Text(text = stringResource(R.string.prompt_always_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 /** The second step of "Always allow": Hermes will not ask for this command again. */
 @Composable
-private fun AlwaysConfirm(key: String, busy: Boolean, actions: PromptActions) {
+internal fun AlwaysConfirm(key: String, busy: Boolean, actions: PromptActions) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Text(text = stringResource(R.string.prompt_always_confirm_title), style = MaterialTheme.typography.titleSmall)
@@ -478,9 +450,12 @@ private fun OnPcBody(prompt: Prompt.OnPc, actions: PromptActions) {
     }
 }
 
-/** Settled on another screen (or timed out, or the turn ended) while this sheet showed it; closes by itself. */
+/**
+ * Settled on another screen (or timed out, or the turn ended) while the sheet or the approval dock ([docked]) showed
+ * it; closes by itself.
+ */
 @Composable
-private fun Withdrawn(prompt: Prompt, actions: PromptActions) {
+internal fun Withdrawn(prompt: Prompt, actions: PromptActions, docked: Boolean = false) {
     LaunchedEffect(prompt.key) {
         delay(WITHDRAWN_MS)
         actions.closeWithdrawn()
@@ -488,11 +463,13 @@ private fun Withdrawn(prompt: Prompt, actions: PromptActions) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Icon(painter = painterResource(R.drawable.ic_task_alt), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Headline(stringResource(R.string.prompt_withdrawn_title))
+            // The dock is not a window that TalkBack announces when it changes, so its title says so itself.
+            val announce = if (docked) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+            Box(modifier = announce) { Headline(stringResource(R.string.prompt_withdrawn_title), docked) }
             Text(text = stringResource(R.string.prompt_withdrawn_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    summary(prompt)?.let { CommandBlock(it, dim = true) }
+    summary(prompt)?.let { CommandBlock(it, dim = true, docked = docked) }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Button(onClick = actions::closeWithdrawn, shape = ButtonShape) { Text(stringResource(R.string.prompt_close)) }
     }
@@ -510,3 +487,8 @@ private const val DIM = 0.5f
 private const val TICK_MS = 1_000L
 private const val WITHDRAWN_MS = 3_000L
 private const val FIELD_SP = 16f
+
+/** design.md §5: a long command in the approval dock shows this many lines, then scrolls. */
+private const val DOCK_COMMAND_LINES = 5
+
+private val SHEET_COMMAND_MAX = 220.dp

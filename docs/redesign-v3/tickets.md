@@ -7,8 +7,9 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD1 | Design pass: options board for Home + Chat (3 compositions each, light/dark, Tweaks for Q172 conflicts), design notes mapped to Compose slots, slop score | — | DONE (845fa8f) |
 | RD2 | User picks on the phone/browser; one spec row with all picks; PM folds picks into `docs/design.md` (v3 sections) | RD1 | DONE (design.md v3 + P1–P10) |
 | RD3 | Foundation: theme tokens (shapes, spacing, type slots), shared block/row/bar components, design.md | RD2 | DONE (commit below; review on the commit runs in parallel with RD4/RD5) |
-| RD4 | Home restyle | RD3 | TODO |
-| RD5 | Chat restyle (transcript, steps line, composer, top bar, status stack) | RD3 | TODO |
+| RD4 | Home restyle | RD3 | DONE (commit below; review on commit) |
+| RD5 | Chat restyle (transcript, steps line, composer, top bar, status stack) | RD3 | DONE (commit below; review on commit) |
+| RD3b | Fix round: RD3 review MAJOR-1 + minors, P14 model-line string, P15 Stocks bar, P16 square button colours, remove `ComposerShape` + 2 unused strings, design.md sync | RD4, RD5 | BUILDING |
 | RD6 | On-device screenshots vs board, polish round | RD4, RD5 | TODO |
 | — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
@@ -30,3 +31,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   adding them is a user decision (install rule), asked. Builder deviations accepted and written into design.md §5: `defaultMinSize`
   instead of `height(48)` (Q67 / `TouchTargetTest`), no `.size(40)` on `FilledIconButton` (Material default), FloatingBar two
   weighted rows with explicit roles.
+- 2026-12-09 RD4 (std, 48 min) + RD5 (deep, 37 min) built in parallel; RD3 review APPROVE-WITH-FINDINGS (MAJOR-1 disabled ghost
+  square is grey; minors: source-scan tests, Send/Stop colours, barClearance doc, Surfaces default, FloatingBar duplication, icon
+  optional). Files inside whitelists. PM gate on the combined tree GREEN. PM mutants M3 (Home approval line off) KILLED by
+  HomeStatusTest, M4 (approval not docked) and M5 (withdrawn approval in the sheet) KILLED by ChatDockTest. Open questions decided
+  as P11–P16. Committed RD4 and RD5 separately; deep review of both commits + RD3b fix round dispatched in parallel.
