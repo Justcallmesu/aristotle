@@ -49,6 +49,23 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   Gate run 2 GREEN. PM mutants M8 (model sheet not covering) + M9 (covered approval not hidden) KILLED by ChatDockRd5bTest, M10
   (waiting set kept after link loss) KILLED by HomeApprovalViewModelTest. design.md §5 Approval dock + spec P12 amended (covered =
   disarmed, window list). Committed RD5b and RD4b; focused deep re-review on the commits (last allowed fix round).
+- 2026-12-10 RD45b re-review: RD4b APPROVE; RD5b CHANGES-REQUIRED, one new MAJOR-A (pre-existing since RD5): the approval block moves
+  (stack section collapse; host switch to the subagent page) without restarting the 600 ms arm, so the second tap of a double tap can
+  land on Deny / Allow once / For this session. PM re-read `PromptSheetState.kt:73-80` (`track` keeps the time while the key and
+  confirm step are unchanged) and `ChatScreen.kt:391-412` (approval drawn above the stack in `DockArea`): premise confirmed. Last
+  allowed fix round already used → put to the user as options; install on the phone held.
+- 2026-12-10 Decision form timed out (60 min, user away). Nothing dispatched; waiting for: (1) MAJOR-A handling, (2) UI test libraries.
+
+## RESUME POINT (2026-12-10)
+1. Ask the user U1 / U2 below; do not take the recommendations as answered.
+2. U1 = fix: RD5c brief (re-arm via existing `hide()` + `openSheet()` when the approval's host or position changes while waiting;
+   pure rule in `ChatDock` + test; fold RD45b MINOR-1/2), PM gate + mutant, then per U1 a short focused review or none.
+3. Then RD6: install on the phone (USB), screenshots light/dark vs the board.
+
+| Id | Open question | PM recommendation |
+|---|---|---|
+| U1 | MAJOR-A (approval moves under a double tap, arm not restarted): fix + short focused review / fix without review / install now and fix later | Fix + short focused review |
+| U2 | Add Robolectric + Compose UI test dependencies (test-only) | Yes, small step after U1 |
 
 ## Deferred
 | Id | Item | Target | Status |
