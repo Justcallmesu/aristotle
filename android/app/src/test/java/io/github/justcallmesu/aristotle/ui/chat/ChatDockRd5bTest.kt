@@ -78,8 +78,10 @@ class ChatDockRd5bTest {
 
     // Hide while covered, raise once uncovered.
 
+    private val still = DockLayout(DockHost.Chat, keyboard = false)
+
     private fun step(memory: DockMemory, current: Prompt?, waiting: Set<String>, open: Boolean, covered: Boolean, loaded: Boolean = true) =
-        ChatDock.step(memory, current, waiting, open, loaded, covered)
+        ChatDock.step(memory, current, waiting, open, loaded, covered, still)
 
     @Test
     fun aCoveredApprovalIsHiddenAndRaisedOnlyOnceNothingCoversIt() {
@@ -311,7 +313,7 @@ class ChatDockRd5bTest {
         val ui = uiState.value
         val chat = ui.feed.chat
         val waiting = chat.prompts.map { it.key }.filterTo(HashSet()) { it !in ui.sheet.answered }
-        val step = ChatDock.step(memory, ui.sheet.current(chat), waiting, ui.sheet.open, ui.feed.loaded, covered)
+        val step = ChatDock.step(memory, ui.sheet.current(chat), waiting, ui.sheet.open, ui.feed.loaded, covered, still)
         when (step.move) {
             DockMove.Hide, DockMove.Lower -> hideSheet()
             DockMove.Raise -> openSheet()

@@ -12,7 +12,10 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD3b | Fix round: RD3 review MAJOR-1 + minors, P14 model-line string, P15 Stocks bar, P16 square button colours, remove `ComposerShape` + 2 unused strings, design.md sync | RD4, RD5 | DONE (commit below) |
 | RD5b | RD5 fix round from the RD45 review: BLOCKER-1 approval armed under another window, MAJOR-1 composer dead during an approval, MAJOR-2 model line 48 dp, minors + survivor tests | RD3b | DONE (commit below; focused re-review on the commit) |
 | RD4b | RD4 fix round: MAJOR-3 one Switch PC sheet host, approval read minors 4–6, survivor tests | RD3b | DONE (commit below; same re-review) |
-| RD6 | On-device screenshots vs board, polish round | RD4, RD5 | TODO |
+| RD5c | Approval re-arms when it moves or changes host (RD45b MAJOR-A, P17) + RD45b MINOR-1/2 tests | RD5b | DONE (commit below) |
+| RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | BUILDING (deep) |
+| RD6 | On-device screenshots vs board, polish round | RD5c | TODO |
+| RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar | RD5c | TODO |
 | — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
 
@@ -56,7 +59,12 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   allowed fix round already used → put to the user as options; install on the phone held.
 - 2026-12-10 Decision form timed out (60 min, user away). Nothing dispatched; waiting for: (1) MAJOR-A handling, (2) UI test libraries.
 
-## RESUME POINT (2026-12-10)
+- 2026-12-10 User: U1 "up to you" → PM took (a) fix + short focused review (P17); U2 "sure" → RD7 UI test deps (P18). RD5c dispatched.
+- 2026-12-14 RD5c (deep, 71 min): layout-signature re-arm. PM gate GREEN; M11 (re-arm off) KILLED by 4 ChatDockRd5cTest cases.
+  Builder found the composer path (queued row ✕, slash menu close) also moves the approval: same class a third time → P19 (position
+  must be still 600 ms, any cause) as RD5d instead of adding inputs. RD5c committed; RD5d dispatched (deep).
+
+## RESUME POINT (2026-12-10, superseded: U1/U2 answered)
 1. Ask the user U1 / U2 below; do not take the recommendations as answered.
 2. U1 = fix: RD5c brief (re-arm via existing `hide()` + `openSheet()` when the approval's host or position changes while waiting;
    pure rule in `ChatDock` + test; fold RD45b MINOR-1/2), PM gate + mutant, then per U1 a short focused review or none.

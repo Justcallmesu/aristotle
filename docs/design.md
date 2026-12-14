@@ -391,8 +391,11 @@ status stack / composer, not dismissible (no swipe, no close button), gone when 
 P12 amended): while any window covers the chat (model sheet, model-confirm dialog, message long-press sheet, select-text screen,
 Stop-process dialog, a clarify / sudo / secret / on-PC sheet, the attach menu) the approval is hidden (disarmed, its buttons refuse
 taps, an open "Always allow" confirm step is cleared); when the last one closes it is raised again and the 600 ms arm restarts from
-zero (`ChatDock.covered` + `ChatDock.step`, only the existing `hide()` / `openSheet()`). The composer counts as covered only while a
-modal *sheet* shows, not while the dock shows: Stop, Queue and `/` commands work during an approval wait; Send and Steer stay off.
+zero (`ChatDock.covered` + `ChatDock.step`, only the existing `hide()` / `openSheet()`). **Moved = re-armed** (RD5c, P17): when the
+approval changes host (chat ↔ subagent page) or moves on screen while it waits (a status-stack section folds or unfolds, the stack or
+one of its lines comes or goes, the keyboard opens or closes), it re-arms from zero the same way (`ChatDock.rearm` in `ChatDock.step`).
+The composer counts as covered only while a modal *sheet* shows, not while the dock shows: Stop, Queue and `/` commands work during an
+approval wait; Send and Steer stay off.
 When the dock is too tall (large text, keyboard up) the status stack keeps its first row (cap 40 % or headers only) and the approval
 scrolls. Content top to bottom:
 1. "Needs your approval" (`error`, hand icon) with "Waits 4:32 more" (`tnum`, from `timeout_s`) at the end of the line;

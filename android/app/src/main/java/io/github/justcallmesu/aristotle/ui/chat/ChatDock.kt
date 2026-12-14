@@ -26,11 +26,24 @@ enum class DockHost { Chat, OverSubagent }
 enum class DockMove { None, Hide, Raise, Lower }
 
 /**
- * What the dock remembers between frames. [hidFor]: the approval it hid because a window covered it, so the next raise
- * restores the prompts rather than raising them from the user's Back. [raisedFor] / [lowered]: the approval it raised
- * from the user's Back, and the sheet prompts that were lowered then; they go down again when that approval leaves.
+ * Where the approval block sits on screen (P17), as [ChatDock.layout] builds it: its [host], the keyboard, and in the
+ * chat the lines the status stack under it draws: the live line, then per section its header plus the rows it shows
+ * (0: no section). No pixel positions: those change every frame while the keyboard or a fold animates.
  */
-data class DockMemory(val hidFor: String? = null, val raisedFor: String? = null, val lowered: Set<String> = emptySet())
+data class DockLayout(val host: DockHost, val keyboard: Boolean, val liveLine: Boolean = false, val subagentLines: Int = 0, val processLines: Int = 0)
+
+/**
+ * What the dock remembers between frames. [hidFor]: the approval it hid because a window covered it or it moved, so the
+ * next raise restores the prompts rather than raising them from the user's Back. [raisedFor] / [lowered]: the approval
+ * it raised from the user's Back, and the sheet prompts that were lowered then; they go down again when that approval
+ * leaves. [layout]: where the waiting approval was last settled; not kept across a rotation, which re-arms it anyway.
+ */
+data class DockMemory(
+    val hidFor: String? = null,
+    val raisedFor: String? = null,
+    val lowered: Set<String> = emptySet(),
+    val layout: DockLayout? = null,
+)
 
 /** The move to make now and the memory after it. */
 data class DockStep(val move: DockMove, val memory: DockMemory)
@@ -82,19 +95,32 @@ object ChatDock {
     /**
      * The dock cannot be lowered, so the screen moves the prompt state for it (P12): a covered approval is hidden
      * (disarmed); one left lowered, by a window or by Back on an earlier sheet, is raised once nothing covers it, which
-     * starts its arming time from zero. Sheet prompts the user had lowered stay lowered after that approval leaves
-     * (RD45 MINOR-3); ones lowered only because a window hid the approval come back. [waiting]: the keys of the prompts
-     * this phone has not answered; [loaded]: the chat has its first snapshot.
+     * starts its arming time from zero. An open approval whose [layout] changed ([rearm], P17) is hidden and raised the
+     * same way. Sheet prompts the user had lowered stay lowered after that approval leaves (RD45 MINOR-3); ones lowered
+     * only because the dock hid the approval come back. [waiting]: the keys of the prompts this phone has not answered;
+     * [loaded]: the chat has its first snapshot.
      */
-    fun step(memory: DockMemory, current: Prompt?, waiting: Set<String>, open: Boolean, loaded: Boolean, covered: Boolean): DockStep {
+    fun step(
+        memory: DockMemory,
+        current: Prompt?,
+        waiting: Set<String>,
+        open: Boolean,
+        loaded: Boolean,
+        covered: Boolean,
+        layout: DockLayout,
+    ): DockStep {
         if (!loaded) return DockStep(DockMove.None, memory)
         if (current == null) return DockStep(DockMove.None, DockMemory())
         if (current is Prompt.Approval) {
+            // A hide keeps the old layout, so a frame that still sees the approval open hides it again, not settles it.
+            val hide = DockStep(DockMove.Hide, memory.copy(hidFor = current.key))
+            val placed = memory.copy(layout = layout)
             return when {
-                covered -> if (open) DockStep(DockMove.Hide, memory.copy(hidFor = current.key)) else DockStep(DockMove.None, memory)
-                open -> DockStep(DockMove.None, memory.copy(hidFor = null))
-                memory.hidFor != null || memory.raisedFor == current.key -> DockStep(DockMove.Raise, memory)
-                else -> DockStep(DockMove.Raise, memory.copy(raisedFor = current.key, lowered = waiting - current.key))
+                covered -> if (open) hide else DockStep(DockMove.None, placed)
+                open && rearm(memory.layout, layout) -> hide
+                open -> DockStep(DockMove.None, placed.copy(hidFor = null))
+                memory.hidFor != null || memory.raisedFor == current.key -> DockStep(DockMove.Raise, placed)
+                else -> DockStep(DockMove.Raise, placed.copy(raisedFor = current.key, lowered = waiting - current.key))
             }
         }
         return when {
@@ -108,6 +134,39 @@ object ChatDock {
 
     /** While a subagent's page covers the chat the approval is drawn over that page (v2's sheet rose over it too). */
     fun host(subagentPage: Boolean): DockHost = if (subagentPage) DockHost.OverSubagent else DockHost.Chat
+
+    /**
+     * The approval moved under the finger since [before] (P17): a new host, the keyboard, or a stack line that came,
+     * went, folded or unfolded. Each is one change, not a frame of an animation. Nothing to compare yet: no move.
+     */
+    fun rearm(before: DockLayout?, now: DockLayout): Boolean = before != null && before != now
+
+    /**
+     * [DockLayout] from what the screen draws. [stack]: the status stack is drawn; [subagents] / [processes]: each
+     * section's rows, shown while it is open ([rowsShown]).
+     */
+    fun layout(
+        host: DockHost,
+        keyboard: Boolean,
+        stack: Boolean,
+        liveLine: Boolean,
+        subagents: Int,
+        subagentsOpen: Boolean,
+        processes: Int,
+        processesOpen: Boolean,
+    ): DockLayout {
+        // Over a subagent's page the block sits at the screen's bottom: the stack under the page does not move it.
+        if (host == DockHost.OverSubagent || !stack) return DockLayout(host, keyboard)
+        fun lines(rows: Int, open: Boolean) = when {
+            rows == 0 -> 0
+            rowsShown(open, keyboard) -> 1 + rows
+            else -> 1
+        }
+        return DockLayout(host, keyboard, liveLine, lines(subagents, subagentsOpen), lines(processes, processesOpen))
+    }
+
+    /** A stack section shows its rows while it is open and the keyboard is down; with the keyboard up only headers show. */
+    fun rowsShown(open: Boolean, keyboard: Boolean): Boolean = open && !keyboard
 
     /** [prompt]'s buttons as [sheet] has them; [answerable] as [ChatUiState.answerable] says. */
     fun buttons(prompt: Prompt.Approval, sheet: PromptSheetState, answerable: Boolean): ApprovalButtons {

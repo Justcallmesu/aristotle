@@ -56,7 +56,7 @@ class ChatRd5bSourceTest {
     @Test
     fun theDockMovesThePromptStateOnlyThroughItsStep() {
         val view = screen
-        assertTrue(view.contains("val dockStep = ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered)"))
+        assertTrue(view.contains("val dockStep = ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered, layout = layout)"))
         assertInOrder(
             view,
             "LaunchedEffect(dockStep) {",

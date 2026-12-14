@@ -1,0 +1,8 @@
+024aa38cf479dc9f2eb2fa2d9e38b416f3dd8317
+ M docs/redesign-v3/spec.md
+ M docs/redesign-v3/tickets.md
+?? docs/redesign-v3/runs/RD5c/
+cdff6065a2c7315c6ee3c86e550871fb1deec692dd6fcc74815878099058fd9c  docs/redesign-v3/spec.md
+9b5013bf6374ebb30f0acd568798064c5307c2f61715d70f298e5c221ce60a04  docs/redesign-v3/tickets.md
+a0a703f7cf89487daee41d3485197a7348f39534a6cf9bb2d94f8b4ebe10c52f  docs/redesign-v3/runs/RD5c/pre-tree.txt
+170c19b26c7a596ab76fdac31afed7d4365a4cdfbef8e194e066a211c98e1a49  docs/redesign-v3/runs/RD5c/build-brief.md

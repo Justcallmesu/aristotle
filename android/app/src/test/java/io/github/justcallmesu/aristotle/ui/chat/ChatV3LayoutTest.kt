@@ -35,7 +35,7 @@ class ChatV3LayoutTest {
         assertTrue(screen.contains("val sheetShows = ChatDock.sheetShows(current, withdrawn, state.sheet.open)"))
         assertTrue(screen.contains("if (sheetShows && dockStep.move != DockMove.Lower)"))
         assertFalse(screen.contains("state.sheet.visible(chat)"))
-        assertTrue(screen.contains("ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered)"))
+        assertTrue(screen.contains("ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered, layout = layout)"))
     }
 
     @Test

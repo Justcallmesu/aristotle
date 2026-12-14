@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +76,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -322,9 +325,26 @@ fun ChatContentView(
     val current = state.sheet.current(chat)
     val withdrawn = state.sheet.withdrawn
     val lead = ChatStatus.lead(linkDown = ChatDock.linkDown(state.link), live = live, waiting = current != null, running = chat.running)
-    val sections = BackgroundLogic.stackVisible(BackgroundLogic.subagentRows(chat.subagents.items), state.background.processes)
+    val subagentRows = BackgroundLogic.subagentRows(chat.subagents.items)
+    val sections = BackgroundLogic.stackVisible(subagentRows, state.background.processes)
     val dock = ChatDock.of(current, withdrawn, lead, sections)
     val host = ChatDock.host(subagentPage = child != null)
+    // The stack's folds live here, not in the stack: folding a section moves the approval above it (P17).
+    var subagentsOpen by rememberSaveable(chat.sessionId) { mutableStateOf(true) }
+    var processesOpen by rememberSaveable(chat.sessionId) { mutableStateOf(true) }
+    val keyboard = keyboardUp()
+    // The status stack is drawn only with its Stop actions.
+    val stackActions = background?.takeIf { dock.stack }
+    val layout = ChatDock.layout(
+        host = host,
+        keyboard = keyboard,
+        stack = stackActions != null,
+        liveLine = dock.liveLine != LiveLine.None,
+        subagents = subagentRows.size,
+        subagentsOpen = subagentsOpen,
+        processes = state.background.processes.size,
+        processesOpen = processesOpen,
+    )
     var attachMenu by remember { mutableStateOf(false) }
     val sheetShows = ChatDock.sheetShows(current, withdrawn, state.sheet.open)
     val covered = ChatDock.covered(
@@ -336,11 +356,11 @@ fun ChatContentView(
         promptSheet = sheetShows,
         attachMenu = attachMenu,
     )
-    // The dock cannot be lowered: the approval is hidden (disarmed) while a window covers it and raised again, from a
-    // fresh arming time, once nothing does (P12, RD45 BLOCKER-1). Only the existing hide() / openSheet() move it.
+    // The dock cannot be lowered: the approval is hidden (disarmed) while a window covers it or when it moves, and
+    // raised again from a fresh arming time (P12, P17, RD45 BLOCKER-1). Only the existing hide() / openSheet() move it.
     var dockMemory by rememberSaveable(stateSaver = dockMemorySaver) { mutableStateOf(DockMemory()) }
     val waiting = chat.prompts.mapNotNullTo(HashSet()) { prompt -> prompt.key.takeIf { it !in state.sheet.answered } }
-    val dockStep = ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered)
+    val dockStep = ChatDock.step(dockMemory, current, waiting, state.sheet.open, loaded = feed.loaded, covered = covered, layout = layout)
     LaunchedEffect(dockStep) {
         dockMemory = dockStep.memory
         when (dockStep.move) {
@@ -393,17 +413,21 @@ fun ChatContentView(
                                 approval?.let { ApprovalDock(it, state.sheet, actions, answerable = state.answerable(it), modifier = docked) }
                             },
                             stack = {
-                                if (dock.stack && background != null) {
+                                stackActions?.let { backgroundActions ->
                                     StatusStack(
-                                        sessionId = chat.sessionId,
                                         line = dock.liveLine,
                                         step = chat.step,
                                         link = state.link,
                                         children = chat.subagents.items,
                                         background = state.background,
                                         live = live,
+                                        keyboard = keyboard,
+                                        subagentsOpen = subagentsOpen,
+                                        processesOpen = processesOpen,
+                                        onToggleSubagents = { subagentsOpen = !subagentsOpen },
+                                        onToggleProcesses = { processesOpen = !processesOpen },
                                         onOpenSubagent = onOpenSubagent,
-                                        onStop = background::askStop,
+                                        onStop = backgroundActions::askStop,
                                         modifier = docked,
                                     )
                                 }
@@ -467,10 +491,19 @@ fun ChatContentView(
 }
 
 /** [DockMemory] across a rotation: hidFor, raisedFor ("" for none), then the lowered keys. */
-private val dockMemorySaver = listSaver<DockMemory, String>(
+internal val dockMemorySaver = listSaver<DockMemory, String>(
     save = { listOf(it.hidFor.orEmpty(), it.raisedFor.orEmpty()) + it.lowered },
     restore = { saved -> DockMemory(hidFor = saved[0].ifEmpty { null }, raisedFor = saved[1].ifEmpty { null }, lowered = saved.drop(2).toSet()) },
 )
+
+/** The keyboard is up; read through [derivedStateOf], so the chat recomposes when it opens or closes, not every frame. */
+@Composable
+private fun keyboardUp(): Boolean {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val up by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    return up
+}
 
 /**
  * The approval above the status stack, in the room the composer left. The stack is measured first (it caps itself

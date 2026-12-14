@@ -58,7 +58,7 @@ class ChatDockTest {
 
     @Test
     fun theDockRaisesALoweredApprovalOnly() {
-        fun move(current: Prompt?, open: Boolean) = ChatDock.step(DockMemory(), current, setOfNotNull(current?.key), open, loaded = true, covered = false).move
+        fun move(current: Prompt?, open: Boolean) = ChatDock.step(DockMemory(), current, setOfNotNull(current?.key), open, loaded = true, covered = false, layout = DockLayout(DockHost.Chat, keyboard = false)).move
         assertEquals(DockMove.Raise, move(approval, open = false))
         assertEquals(DockMove.None, move(approval, open = true))
         assertEquals(DockMove.None, move(clarify, open = false))

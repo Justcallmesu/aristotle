@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,13 +27,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -83,38 +79,42 @@ interface BackgroundActions {
  * line ([line]: "Running · step N" in verdigris with the spinner while a turn runs, or the link when it is not plain
  * online; v2 showed both in the top bar's subtitle), then "N Subagents" (this session's running children: goal,
  * current step; a tap opens the child's page) and "N Background" (its running processes: command, status, uptime,
- * Stop). Each section folds on its header; the open/closed state is per session and survives a rotation. "See all"
- * (the Running page, TY1) sits on the first line shown ([ChatDock.seeAll]). At most [BackgroundLogic.MAX_SHARE] of the
- * room left after the composer, scrolling inside; while the keyboard is up the sections fold to their headers (they
- * stay as a hint, and nothing there is worth hiding the field for). The caller shows it per [ChatDock.of].
+ * Stop). Each section folds on its header; the caller keeps the open/closed state (per session, kept across a rotation),
+ * since a fold moves the approval above the stack (P17). "See all" (the Running page, TY1) sits on the first line shown
+ * ([ChatDock.seeAll]). At most [BackgroundLogic.MAX_SHARE] of the room left after the composer, scrolling inside; while
+ * the [keyboard] is up the sections fold to their headers (they stay as a hint, and nothing there is worth hiding the
+ * field for). The caller shows it per [ChatDock.of].
  */
 @Composable
 internal fun StatusStack(
-    sessionId: String,
     line: LiveLine,
     step: Int?,
     link: LinkState,
     children: List<Subagent>,
     background: BackgroundState,
     live: Boolean,
+    keyboard: Boolean,
+    subagentsOpen: Boolean,
+    processesOpen: Boolean,
+    onToggleSubagents: () -> Unit,
+    onToggleProcesses: () -> Unit,
     onOpenSubagent: ((String) -> Unit)?,
     onStop: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val subagents = BackgroundLogic.subagentRows(children)
     val processes = background.processes
-    var subagentsOpen by rememberSaveable(sessionId) { mutableStateOf(true) }
-    var processesOpen by rememberSaveable(sessionId) { mutableStateOf(true) }
     val now = wallClockTicking(live)
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val seeAll: (() -> Unit)? = LocalRunningNav.current?.open
     val seeAllOn = ChatDock.seeAll(line, subagents.isNotEmpty(), processes.isNotEmpty())
+    val subagentRowsShown = ChatDock.rowsShown(subagentsOpen, keyboard)
+    val processRowsShown = ChatDock.rowsShown(processesOpen, keyboard)
     Block(
         modifier = modifier
             .fillMaxWidth()
             .layout { measurable, constraints ->
                 // The room the parent left after the composer, not the window (TB1b MAJOR-1).
-                val cap = if (constraints.hasBoundedHeight) BackgroundLogic.stackLayout(imeVisible, constraints.maxHeight).maxHeight else constraints.maxHeight
+                val cap = if (constraints.hasBoundedHeight) BackgroundLogic.stackLayout(keyboard, constraints.maxHeight).maxHeight else constraints.maxHeight
                 val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = minOf(constraints.maxHeight, cap)))
                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
             },
@@ -124,19 +124,20 @@ internal fun StatusStack(
             if (subagents.isNotEmpty()) {
                 val running = live && subagents.any { it.status == SubagentStatus.Running }
                 val subagentsSeeAll = seeAll.takeIf { seeAllOn == SeeAllPlace.Subagents }
-                SectionHeader(pluralStringResource(R.plurals.status_subagents, subagents.size, subagents.size), subagentsOpen && !imeVisible, running, subagentsSeeAll) { subagentsOpen = !subagentsOpen }
-                Fold(subagentsOpen && !imeVisible) {
+                SectionHeader(pluralStringResource(R.plurals.status_subagents, subagents.size, subagents.size), subagentRowsShown, running, subagentsSeeAll, onToggleSubagents)
+                Fold(subagentRowsShown) {
                     Column { subagents.forEach { child -> SubagentStatusRow(child, live, now, onOpenSubagent) } }
                 }
             }
             if (processes.isNotEmpty()) {
                 SectionHeader(
                     pluralStringResource(R.plurals.status_background, processes.size, processes.size),
-                    processesOpen && !imeVisible,
+                    processRowsShown,
                     running = live,
                     seeAll = seeAll.takeIf { seeAllOn == SeeAllPlace.Background },
-                ) { processesOpen = !processesOpen }
-                Fold(processesOpen && !imeVisible) {
+                    onToggle = onToggleProcesses,
+                )
+                Fold(processRowsShown) {
                     Column {
                         processes.forEach { process ->
                             ProcessRow(process, background.polledAt, now, live, enabled = live && background.stopping == null, onStop)
