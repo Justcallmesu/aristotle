@@ -8,6 +8,19 @@ file at build time and shows the `Phone:` entries only.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-14
+
+### Changed
+
+- Phone: A new look for Home and Chat: fewer boxes and lines, larger titles, and a few large blocks instead of many small cards. Colours and fonts stay the same.
+- Phone: Home shows your PC first (its name, battery, CPU, RAM, Claude limits and New chat), then the chats running now, then your history. Tap the PC name to switch PC.
+- Phone: A floating bar at the bottom of Home switches between Chats and Stocks. In Chats it opens Scheduled and More; in Stocks it holds News, Holdings, More and Add to watchlist, which replaces the old Stocks bar.
+- Phone: A running chat on Home that waits for you now says "Needs your approval".
+- Phone: In a chat, the model and reasoning level sit under the title; tap them to change the model.
+- Phone: A command waiting for your approval now appears as a block above the message field instead of a sheet, with the same buttons in the same order. Its buttons work only while nothing covers it and it has stayed still for a moment, so a stray or double tap cannot answer it.
+- Phone: While an approval waits you can still use Stop, Queue and slash commands.
+- Phone: The chat's status (running step, offline or reconnecting, subagents and background processes) sits in one block above the message field.
+
 ## [2.4.0] - 2026-12-07
 
 ### Added
