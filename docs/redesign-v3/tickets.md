@@ -65,6 +65,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
   must be still 600 ms, any cause) as RD5d instead of adding inputs. RD5c committed; RD5d dispatched (deep).
 - 2026-12-14 RD5d (deep, 54 min): position-still guard + tap-time check (accepted deviation: closes the same-frame gap). PM gate
   GREEN; M12 (599 ms accepted) KILLED by 4 ApprovalStillTest cases. Committed; short focused review RD5cd dispatched.
+- 2026-12-14 RD5cd review APPROVE-WITH-FINDINGS: no BLOCKER/MAJOR; no accidental-answer or unreachable path found. Minors → F4–F6
+  (into RD7). Wave 1 code complete; next RD6 on-device (needs USB).
 
 ## RESUME POINT (2026-12-10, superseded: U1/U2 answered)
 1. Ask the user U1 / U2 below; do not take the recommendations as answered.
@@ -83,3 +85,6 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | F1 | `HomeLimitsTest` "nothing is read while offline or hidden" fails under full-suite load (`settle()` sleep-based), passes 10/10 alone | flaky-test-triage ticket before wave 2 | OPEN |
 | F2 | String key `composer_model_chip` now describes the top-bar model line: rename (EN + ID) | wave 2 sweep | OPEN |
 | F3 | Home "See all" duplicates `SeeAllButton` in `ui/chat/StatusStack.kt`: move to `ui/components/` | wave 2 sweep | OPEN |
+| F4 | RD5cd MINOR-1: re-enable tick's two clock reads (`ApprovalDock.kt:68`, `:71`) unpinned; one shared `ApprovalStill.now()` + test | RD7 | OPEN |
+| F5 | RD5cd MINOR-2: content can shift inside a height-capped approval block without the block moving (countdown unwrap at large text) | RD7 | OPEN |
+| F6 | RD5cd NIT-2: first real UI test = tap a stack header, then Allow once 100 ms later → dropped | RD7 | OPEN |
