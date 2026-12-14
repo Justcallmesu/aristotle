@@ -14,7 +14,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD4b | RD4 fix round: MAJOR-3 one Switch PC sheet host, approval read minors 4–6, survivor tests | RD3b | DONE (commit below; same re-review) |
 | RD5c | Approval re-arms when it moves or changes host (RD45b MAJOR-A, P17) + RD45b MINOR-1/2 tests | RD5b | DONE (commit below) |
 | RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | DONE (commit below; review RD5cd running) |
-| RD6 | On-device screenshots vs board, polish round | RD5c | TODO |
+| RD6 | On-device screenshots vs board, polish round | RD5c | DONE (first pass; findings R1–R3 below) |
 | RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar | RD5c | TODO |
 | — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
@@ -93,3 +93,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | F4 | RD5cd MINOR-1: re-enable tick's two clock reads (`ApprovalDock.kt:68`, `:71`) unpinned; one shared `ApprovalStill.now()` + test | RD7 | OPEN |
 | F5 | RD5cd MINOR-2: content can shift inside a height-capped approval block without the block moving (countdown unwrap at large text) | RD7 | OPEN |
 | F6 | RD5cd NIT-2: first real UI test = tap a stack header, then Allow once 100 ms later → dropped | RD7 | OPEN |
+| R1 | RD6 device: Claude limits row absent from the PC block (no data reached it on 2.5.0; `PcBlock.kt:82` hides it without data). Check whether 2.4.0 showed limits for this profile | RD6b | OPEN |
+| R2 | RD6 device: chat status stack reads "Running" without "· step N" while the turn ran tools | RD6b | OPEN |
+| R3 | RD6 device: Live now lists live-but-idle chats ("307 messages · 11 Dec") with no status word; looks like history | user call | OPEN |
+| R4 | Tray on this PC shows red "ServerStopped" while the server runs 2.5.0 (tray started by the PM from a non-session shell after the installer stopped it) | check after the user's next login | OPEN |
