@@ -84,7 +84,7 @@ class ChatRd5bSourceTest {
     fun theDockDrawsWhatItsButtonsSay() {
         val dock = function("ApprovalDock.kt", "ApprovalDock")
         assertTrue(dock.contains("fun ApprovalDock(prompt: Prompt.Approval,"))
-        assertTrue(dock.contains("ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable), actions)"))
+        assertTrue(dock.contains("ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded)"))
         assertFalse("no empty block for a prompt that is not an approval", dock.contains("else if"))
         val content = function("ApprovalDock.kt", "ApprovalContent")
         assertTrue(content.contains("if (buttons.main.isNotEmpty()) DenyAllowRow(prompt.key, buttons, actions)"))
@@ -96,7 +96,7 @@ class ChatRd5bSourceTest {
         val later = function("ApprovalDock.kt", "LaterChoices")
         assertTrue(later.contains("val offers = buttons.later"))
         assertEquals(2, count(later, "enabled = !buttons.off,"))
-        assertTrue(source("ChatDock.kt").contains("val off = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable)"))
+        assertTrue(source("ChatDock.kt").contains("val off = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable) || !still"))
     }
 
     @Test

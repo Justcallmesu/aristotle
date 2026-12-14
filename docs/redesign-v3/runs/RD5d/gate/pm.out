@@ -1,0 +1,15 @@
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M12 still rule off-by-one (599 accepted)
+ApprovalStillTest > theFirstPlacementStartsTheTime FAILED
+    java.lang.AssertionError at ApprovalStillTest.kt:41
+ApprovalStillTest > theGuardAsksTheClockAtTapTime FAILED
+    java.lang.AssertionError at ApprovalStillTest.kt:147
+ApprovalStillTest > aTapCountsFrom600msAfterTheLastMove FAILED
+    java.lang.AssertionError at ApprovalStillTest.kt:31
+ApprovalStillTest > anAnimationKeepsTheButtonsOffUntil600msAfterItSettles FAILED
+    java.lang.AssertionError at ApprovalStillTest.kt:86
+KILLED: tests failed (exit 1); restored sha256 match
+restored: 0

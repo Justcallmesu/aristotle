@@ -197,28 +197,28 @@ class ChatDockRd5bTest {
 
     @Test
     fun theButtonsAreOnOnlyWhenArmedAnswerableAndNotBusy() {
-        assertFalse(ChatDock.buttons(all, armed(all.key), answerable = true).off)
-        assertTrue("not armed yet", ChatDock.buttons(all, PromptSheetState(open = true, shown = Shown(all.key, false, at = 0)), answerable = true).off)
-        assertTrue("not answerable", ChatDock.buttons(all, armed(all.key), answerable = false).off)
-        assertTrue("its answer is on its way", ChatDock.buttons(all, armed(all.key).copy(sending = all.key), answerable = true).off)
-        assertTrue("waits for the app lock", ChatDock.buttons(all, armed(all.key).copy(authorizing = all.key), answerable = true).off)
+        assertFalse(ChatDock.buttons(all, armed(all.key), answerable = true, still = true).off)
+        assertTrue("not armed yet", ChatDock.buttons(all, PromptSheetState(open = true, shown = Shown(all.key, false, at = 0)), answerable = true, still = true).off)
+        assertTrue("not answerable", ChatDock.buttons(all, armed(all.key), answerable = false, still = true).off)
+        assertTrue("its answer is on its way", ChatDock.buttons(all, armed(all.key).copy(sending = all.key), answerable = true, still = true).off)
+        assertTrue("waits for the app lock", ChatDock.buttons(all, armed(all.key).copy(authorizing = all.key), answerable = true, still = true).off)
     }
 
     @Test
     fun alwaysAllowsSecondStepShowsOnlyConfirm() {
-        val confirming = ChatDock.buttons(all, armed(all.key, confirming = true).copy(confirmAlways = all.key), answerable = true)
+        val confirming = ChatDock.buttons(all, armed(all.key, confirming = true).copy(confirmAlways = all.key), answerable = true, still = true)
         assertTrue(confirming.confirming)
         assertEquals(emptyList<ApprovalChoice>(), confirming.main)
         assertEquals(emptyList<ApprovalChoice>(), confirming.later)
-        assertFalse(ChatDock.buttons(all, armed(all.key).copy(confirmAlways = "other"), answerable = true).confirming)
+        assertFalse(ChatDock.buttons(all, armed(all.key).copy(confirmAlways = "other"), answerable = true, still = true).confirming)
     }
 
     @Test
     fun onlyOfferedChoicesShowInQ41sOrder() {
-        val buttons = ChatDock.buttons(all, armed(all.key), answerable = true)
+        val buttons = ChatDock.buttons(all, armed(all.key), answerable = true, still = true)
         assertEquals(listOf(ApprovalChoice.Deny, ApprovalChoice.Once), buttons.main)
         assertEquals(listOf(ApprovalChoice.Session, ApprovalChoice.Always), buttons.later)
-        val onceOnly = ChatDock.buttons(next, armed(next.key), answerable = true)
+        val onceOnly = ChatDock.buttons(next, armed(next.key), answerable = true, still = true)
         assertEquals("Deny was not offered", listOf(ApprovalChoice.Once), onceOnly.main)
         assertEquals(emptyList<ApprovalChoice>(), onceOnly.later)
     }

@@ -50,9 +50,9 @@ data class DockStep(val move: DockMove, val memory: DockMemory)
 
 /**
  * The approval dock's buttons (design.md §5 Approval dock, Q41). [off]: every button is off (the answer is on its way,
- * or the prompt has not been on screen [PromptSheetLogic.ARM_MS]). [confirming]: "Always allow" waits for its second
- * step, so only Confirm / Back show. [main]: Deny then Allow once, [later]: For this session then Always allow, each
- * only when offered and both empty while confirming.
+ * the prompt has not been on screen [PromptSheetLogic.ARM_MS], or the block has not held still that long, P19).
+ * [confirming]: "Always allow" waits for its second step, so only Confirm / Back show. [main]: Deny then Allow once,
+ * [later]: For this session then Always allow, each only when offered and both empty while confirming.
  */
 data class ApprovalButtons(val off: Boolean, val confirming: Boolean, val main: List<ApprovalChoice>, val later: List<ApprovalChoice>)
 
@@ -168,10 +168,10 @@ object ChatDock {
     /** A stack section shows its rows while it is open and the keyboard is down; with the keyboard up only headers show. */
     fun rowsShown(open: Boolean, keyboard: Boolean): Boolean = open && !keyboard
 
-    /** [prompt]'s buttons as [sheet] has them; [answerable] as [ChatUiState.answerable] says. */
-    fun buttons(prompt: Prompt.Approval, sheet: PromptSheetState, answerable: Boolean): ApprovalButtons {
+    /** [prompt]'s buttons as [sheet] has them; [answerable] as [ChatUiState.answerable] says, [still] as [ApprovalStill.accepts]. */
+    fun buttons(prompt: Prompt.Approval, sheet: PromptSheetState, answerable: Boolean, still: Boolean): ApprovalButtons {
         val confirming = sheet.confirmAlways == prompt.key
-        val off = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable)
+        val off = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable) || !still
         // During the "Always allow" confirmation Deny and Allow once would arm and then be dropped (D38).
         val offered = if (confirming) emptyList() else prompt.choices
         return ApprovalButtons(

@@ -43,7 +43,7 @@ class ChatV3LayoutTest {
         val dock = function("ApprovalDock.kt", "ApprovalDock")
         assertTrue(dock.contains("Block("))
         assertTrue(dock.contains("verticalScroll("))
-        assertTrue(dock.contains("ChatDock.buttons(prompt, sheet, answerable)"))
+        assertTrue(dock.contains("ChatDock.buttons(prompt, sheet, answerable, still)"))
         assertTrue(source("ChatDock.kt").contains("promptArmed(sheet, prompt.key, answerable)"))
         assertTrue(dock.contains("Withdrawn(prompt, actions, docked = true)"))
         assertInOrder(

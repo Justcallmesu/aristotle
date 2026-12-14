@@ -1,5 +1,6 @@
 package io.github.justcallmesu.aristotle.ui.chat
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,13 +20,23 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.roundToIntRect
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
 import io.github.justcallmesu.aristotle.data.chat.Prompt
@@ -35,6 +46,7 @@ import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.LargeButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
+import kotlinx.coroutines.delay
 
 /**
  * design.md §5 approval dock (v3, Q174 (6)): the approval as a [Block] above the status stack and the composer, in Q41's
@@ -42,11 +54,32 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
  * [ChatDock.docked]: the waiting approval, or the one answered elsewhere, which shows "Answered elsewhere"; the chat
  * screen closes that one after a while ([CloseWithdrawnLater]). Arming, sending and the withdrawn state are the sheet's
  * own ([PromptSheetState], [ChatDock.buttons], [Withdrawn]). The block scrolls when the room left is short (large text,
- * keyboard up).
+ * keyboard up). Its answer buttons also wait until the block has held its place in the window for
+ * [PromptSheetLogic.ARM_MS], whatever moved it ([ApprovalStill], P19).
  */
 @Composable
 internal fun ApprovalDock(prompt: Prompt.Approval, sheet: PromptSheetState, actions: PromptActions, answerable: Boolean, modifier: Modifier = Modifier) {
-    Block(modifier = modifier.fillMaxWidth()) {
+    var placed by remember { mutableStateOf<ApprovalStill.Placed?>(null) }
+    val movedAt = placed?.at
+    // Redraws the buttons as on once the block has held still; nothing runs while it stays put.
+    var checkedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(movedAt) {
+        movedAt ?: return@LaunchedEffect
+        var now = SystemClock.uptimeMillis()
+        while (!ApprovalStill.accepts(movedAt, now)) {
+            delay(movedAt + PromptSheetLogic.ARM_MS - now)
+            now = SystemClock.uptimeMillis()
+        }
+        checkedAt = now
+    }
+    val still = ApprovalStill.accepts(movedAt, checkedAt)
+    // The buttons redraw as off only on the frame after a move, so a tap is checked against the clock as well.
+    val guarded = remember(actions) { ApprovalStill.Guard(actions) { ApprovalStill.accepts(placed?.at, SystemClock.uptimeMillis()) } }
+    Block(
+        modifier = modifier.fillMaxWidth().onGloballyPositioned {
+            placed = ApprovalStill.place(placed, it.boundsInWindow().roundToIntRect(), SystemClock.uptimeMillis())
+        },
+    ) {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.blockPadding),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -54,8 +87,40 @@ internal fun ApprovalDock(prompt: Prompt.Approval, sheet: PromptSheetState, acti
             if (prompt == sheet.withdrawn) {
                 Withdrawn(prompt, actions, docked = true)
             } else {
-                ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable), actions)
+                ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded)
             }
+        }
+    }
+}
+
+/**
+ * P19: the approval's answer buttons take a tap only once the block's bounds in the window have not changed for
+ * [PromptSheetLogic.ARM_MS], on top of the prompt's own arm. Any cause counts: a fold, the composer's rows, the
+ * keyboard, a host switch.
+ */
+internal object ApprovalStill {
+    /** The block's window bounds in whole px, and the uptime they were first seen at. */
+    data class Placed(val bounds: IntRect, val at: Long)
+
+    /** A layout pass put the block at [bounds]: the same bounds keep [before] and its time, new ones start at [now]. */
+    fun place(before: Placed?, bounds: IntRect, now: Long): Placed =
+        if (before != null && before.bounds == bounds) before else Placed(bounds, now)
+
+    /** A tap counts: the block was placed and has not moved since [lastMovedAt] for [PromptSheetLogic.ARM_MS]. */
+    fun accepts(lastMovedAt: Long?, now: Long): Boolean = lastMovedAt != null && now - lastMovedAt >= PromptSheetLogic.ARM_MS
+
+    /** [actions] with the dock buttons' taps dropped while [still] is false: no send, no state change. */
+    class Guard(private val actions: PromptActions, private val still: () -> Boolean) : PromptActions by actions {
+        override fun choose(key: String, choice: ApprovalChoice) {
+            if (still()) actions.choose(key, choice)
+        }
+
+        override fun confirmAlways(key: String) {
+            if (still()) actions.confirmAlways(key)
+        }
+
+        override fun cancelAlways() {
+            if (still()) actions.cancelAlways()
         }
     }
 }

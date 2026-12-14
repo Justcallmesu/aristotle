@@ -13,7 +13,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD5b | RD5 fix round from the RD45 review: BLOCKER-1 approval armed under another window, MAJOR-1 composer dead during an approval, MAJOR-2 model line 48 dp, minors + survivor tests | RD3b | DONE (commit below; focused re-review on the commit) |
 | RD4b | RD4 fix round: MAJOR-3 one Switch PC sheet host, approval read minors 4–6, survivor tests | RD3b | DONE (commit below; same re-review) |
 | RD5c | Approval re-arms when it moves or changes host (RD45b MAJOR-A, P17) + RD45b MINOR-1/2 tests | RD5b | DONE (commit below) |
-| RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | BUILDING (deep) |
+| RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | DONE (commit below; review RD5cd running) |
 | RD6 | On-device screenshots vs board, polish round | RD5c | TODO |
 | RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar | RD5c | TODO |
 | — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
@@ -63,6 +63,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 - 2026-12-14 RD5c (deep, 71 min): layout-signature re-arm. PM gate GREEN; M11 (re-arm off) KILLED by 4 ChatDockRd5cTest cases.
   Builder found the composer path (queued row ✕, slash menu close) also moves the approval: same class a third time → P19 (position
   must be still 600 ms, any cause) as RD5d instead of adding inputs. RD5c committed; RD5d dispatched (deep).
+- 2026-12-14 RD5d (deep, 54 min): position-still guard + tap-time check (accepted deviation: closes the same-frame gap). PM gate
+  GREEN; M12 (599 ms accepted) KILLED by 4 ApprovalStillTest cases. Committed; short focused review RD5cd dispatched.
 
 ## RESUME POINT (2026-12-10, superseded: U1/U2 answered)
 1. Ask the user U1 / U2 below; do not take the recommendations as answered.
