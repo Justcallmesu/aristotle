@@ -93,7 +93,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | F4 | RD5cd MINOR-1: re-enable tick's two clock reads (`ApprovalDock.kt:68`, `:71`) unpinned; one shared `ApprovalStill.now()` + test | RD7 | OPEN |
 | F5 | RD5cd MINOR-2: content can shift inside a height-capped approval block without the block moving (countdown unwrap at large text) | RD7 | OPEN |
 | F6 | RD5cd NIT-2: first real UI test = tap a stack header, then Allow once 100 ms later → dropped | RD7 | OPEN |
-| R1 | RD6 device: Claude limits row absent from the PC block (no data reached it on 2.5.0; `PcBlock.kt:82` hides it without data). Check whether 2.4.0 showed limits for this profile | RD6b | OPEN |
-| R2 | RD6 device: chat status stack reads "Running" without "· step N" while the turn ran tools | RD6b | OPEN |
-| R3 | RD6 device: Live now lists live-but-idle chats ("307 messages · 11 Dec") with no status word; looks like history | RD6b (Q176: user picked a, idle → History) | IN RD6b |
+| R1 | RD6 device: Claude limits row absent from the PC block | RD6b | CLOSED: not a regression; `data/HomeLimits.kt` + `data/chat/PlanUsage.kt` identical to v2.4.0 (PM-verified, 0 diff lines); row needs usage windows < 15 min old |
+| R2 | RD6 device: chat status stack reads "Running" without "· step N" while the turn ran tools | RD6b | CLOSED as same-as-v2 (resume carries no step; next `agent.step` fills it). Instant step on open = optional data work, asked |
+| R3 | RD6 device: Live now lists live-but-idle chats ("307 messages · 11 Dec") with no status word; looks like history | RD6b (Q176) | DONE (commit below) |
 | R4 | Tray on this PC shows red "ServerStopped" while the server runs 2.5.0 (tray started by the PM from a non-session shell after the installer stopped it) | check after the user's next login | OPEN |

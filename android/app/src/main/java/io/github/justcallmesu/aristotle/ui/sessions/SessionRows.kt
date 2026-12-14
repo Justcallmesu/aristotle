@@ -83,9 +83,11 @@ fun sessionListItems(input: ListInput, now: ZonedDateTime, locale: Locale): List
     val live = input.live
         .sortedWith(compareByDescending<SessionSummary> { it.running }.thenByDescending { it.lastActivitySeconds ?: Double.NEGATIVE_INFINITY })
         .filter(::matches)
-        .map { sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins) }
-    val stored = input.stored.filter(::matches).map { sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins, stored = true) }
-    val pinned = (live + stored).filter { it.pinned }
+        .map { it to sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins) }
+    val stored = input.stored.filter(::matches)
+        .map { it to sessionRow(it, now, today, locale, input.waiting).copy(pinned = it.key in input.pins, stored = true) }
+    val pinned = (live + stored).map { it.second }.filter { it.pinned }
+    val (liveNow, idle) = live.filterNot { it.second.pinned }.partition { inLiveNow(it.second) }
     val items = mutableListOf<SessionListItem>()
     fun section(section: ListSection, rows: List<SessionRow>) {
         if (rows.isEmpty()) return
@@ -93,13 +95,29 @@ fun sessionListItems(input: ListInput, now: ZonedDateTime, locale: Locale): List
         rows.mapTo(items) { SessionListItem.Row(it) }
     }
     section(ListSection.Pinned, pinned)
-    section(ListSection.Live, live.filterNot { it.pinned })
-    section(ListSection.History, stored.filterNot { it.pinned })
+    section(ListSection.Live, liveNow.map { it.second })
+    section(ListSection.History, mergeByActivity(stored.filterNot { it.second.pinned }, idle))
     if (search.isNotEmpty() && items.isEmpty()) items += SessionListItem.NoMatch
     val footer = input.end != HistoryEnd.All &&
         (search.isEmpty() || input.end == HistoryEnd.More || input.end == HistoryEnd.Loading || input.end == HistoryEnd.Failed)
     if (footer) items += SessionListItem.Footer(input.end)
     return items
+}
+
+/**
+ * [idle] live chats (newest activity first) slotted into [stored] (Hermes' order) by last activity. Idle chats older than
+ * everything loaded so far end the list rather than vanish.
+ */
+private fun mergeByActivity(stored: List<Pair<SessionSummary, SessionRow>>, idle: List<Pair<SessionSummary, SessionRow>>): List<SessionRow> {
+    fun at(entry: Pair<SessionSummary, SessionRow>) = entry.first.lastActivitySeconds ?: Double.NEGATIVE_INFINITY
+    val out = mutableListOf<SessionRow>()
+    var next = 0
+    for (entry in stored) {
+        while (next < idle.size && at(idle[next]) >= at(entry)) out += idle[next++].second
+        out += entry.second
+    }
+    while (next < idle.size) out += idle[next++].second
+    return out
 }
 
 fun sessionRow(

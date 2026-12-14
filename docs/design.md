@@ -231,6 +231,7 @@ while offline). Search mode replaces the head. Under the head, in a scrolling li
    (`bodyLarge`, 1 line, ellipsis), time trailing; row min 56 dp (P5). Status line: spinner + "Running" (`tertiary`) · "443 messages" (`onSurfaceVariant`);
    **"Needs your approval" (`error`, hand icon) replaces Running when the chat waits** (v3, Q175; same priority as v2's session row: approval >
    running). No cards, no horizontal scroll. "Running · step N" is never drawn on Home (the list has no step).
+   **(v3, Q176) Only chats that run or wait for an approval are listed here; a live but idle chat files under History by its last activity (pinned rules unchanged), and with none running or waiting the block is not drawn.**
 3. **History**: Pinned / Today / Yesterday / Earlier as `labelMedium` labels inside one block; rows = a 52 dp time column + the title, min 56 dp (P5).
 **Floating bar (on)**: `FloatingBar` with Chats / Stocks as the modes (active = filled `primary` square) and the actions of the active mode
 (P15). Chats: Scheduled opens Cron, More opens the existing menu. Stocks: News, Holdings, More (Alerts, AI track record, Broker fees,

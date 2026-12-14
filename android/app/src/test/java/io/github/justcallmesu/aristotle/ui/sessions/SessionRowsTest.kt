@@ -21,15 +21,15 @@ class SessionRowsTest {
     private fun shape(items: List<SessionListItem>): List<String> = items.map {
         when (it) {
             is SessionListItem.Header -> "#${it.section}"
-            is SessionListItem.Row -> it.row.key + if (it.row.stored) "(stored)" else ""
+            is SessionListItem.Row -> it.row.key + if (it.row.stored) "(stored)" else if (it.row.running || it.row.pinned) "" else "(live)"
             is SessionListItem.Footer -> "footer:${it.end}"
             SessionListItem.NoMatch -> "no-match"
         }
     }
 
-    // Q48: live sessions on top (running first, then newest), stored history below in Hermes' order.
+    // Q48 + Q176: running chats on top; idle live chats join the history by last activity, which stays in Hermes' order.
     @Test
-    fun liveOnTopThenHistoryInHermesOrder() {
+    fun runningOnTopThenIdleLiveChatsJoinTheHistoryByActivity() {
         val live = listOf(
             session("idle-new", at(2026, 11, 3, 21, 40)),
             session("old-running", at(2026, 10, 1, 9, 0), running = true),
@@ -38,7 +38,7 @@ class SessionRowsTest {
         val stored = listOf(session("h2", at(2026, 10, 1, 9, 0)), session("h1", at(2026, 11, 1, 9, 0)))
         val items = sessionListItems(ListInput(live, stored, end = HistoryEnd.More), now, Locale.ENGLISH)
         assertEquals(
-            listOf("#Live", "old-running", "idle-new", "idle-old", "#History", "h2(stored)", "h1(stored)", "footer:More"),
+            listOf("#Live", "old-running", "#History", "idle-new(live)", "idle-old(live)", "h2(stored)", "h1(stored)", "footer:More"),
             shape(items),
         )
     }
@@ -48,7 +48,7 @@ class SessionRowsTest {
         val live = listOf(session("a", at(2026, 11, 3, 21, 0)), session("b", at(2026, 11, 3, 20, 0)))
         val stored = listOf(session("h", at(2026, 10, 1, 9, 0)))
         val items = sessionListItems(ListInput(live, stored, pins = setOf("h", "b")), now, Locale.ENGLISH)
-        assertEquals(listOf("#Pinned", "b", "h(stored)", "#Live", "a"), shape(items))
+        assertEquals(listOf("#Pinned", "b", "h(stored)", "#History", "a(live)"), shape(items))
         assertEquals(listOf(true, true, false), items.rows().map { it.pinned })
     }
 
@@ -58,7 +58,7 @@ class SessionRowsTest {
         val live = listOf(session("a", null, title = "Fix flaky relay test"), session("b", null, title = "IDX calendar"))
         val stored = listOf(session("c", null, title = "Review RELAY listener"), session("d", null, title = " "))
         val hit = sessionListItems(ListInput(live, stored, query = " relay ", end = HistoryEnd.More), now, Locale.ENGLISH)
-        assertEquals(listOf("#Live", "a", "#History", "c(stored)", "footer:More"), shape(hit))
+        assertEquals(listOf("#History", "a(live)", "c(stored)", "footer:More"), shape(hit))
         val miss = sessionListItems(ListInput(live, stored, query = "untitled", end = HistoryEnd.Capped), now, Locale.ENGLISH)
         assertEquals(listOf("no-match"), shape(miss))
     }
@@ -66,7 +66,7 @@ class SessionRowsTest {
     // T14b: a failed history shows its Retry row, searching or not (the live rows above are good).
     @Test
     fun aFailedHistoryKeepsItsRetryRowEvenWhileSearching() {
-        val live = listOf(session("a", null, title = "relay"))
+        val live = listOf(session("a", null, title = "relay", running = true))
         assertEquals(listOf("#Live", "a", "footer:Failed"), shape(sessionListItems(ListInput(live, emptyList(), end = HistoryEnd.Failed), now, Locale.ENGLISH)))
         assertEquals(listOf("#Live", "a", "footer:Failed"), shape(sessionListItems(ListInput(live, emptyList(), query = "rel", end = HistoryEnd.Failed), now, Locale.ENGLISH)))
     }

@@ -1,0 +1,18 @@
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/chat/PlanUsage.kt
+android/app/src/main/java/io/github/justcallmesu/aristotle/data/HomeLimits.kt
+diff lines vs v2.4.0: 0
+SKIP server (0)
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M13 idle live chats back in Live now (Q176)
+LiveNowQ176Test > theProjectViewShowsAnIdleLiveChatInItsProjectAndNotARunningOne FAILED
+    java.lang.AssertionError at LiveNowQ176Test.kt:215
+LiveNowQ176Test > aRowIsInLiveNowOnlyWhenItRunsOrWaits FAILED
+    java.lang.AssertionError at LiveNowQ176Test.kt:68
+LiveNowQ176Test > anIdleLiveChatLeavesLiveNowAndFilesInHistoryByItsLastActivity FAILED
+    java.lang.AssertionError at LiveNowQ176Test.kt:75
+LiveNowQ176Test > aWaitingChatStaysInLiveNowAfterTheRunningOnes FAILED
+    java.lang.AssertionError at LiveNowQ176Test.kt:81
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

@@ -45,8 +45,8 @@ import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /**
- * Live now (design.md §5 Home, block 2): a `labelMedium` header with "See all" (opens the Running page), then one row per live
- * chat: status line, title, time. No cards and no horizontal scroll.
+ * Live now (design.md §5 Home, block 2): a `labelMedium` header with "See all" (opens the Running page), then one row per chat
+ * that runs or waits for an approval ([inLiveNow], Q176): status line, title, time. No cards and no horizontal scroll.
  */
 @Composable
 internal fun LiveNowBlock(rows: List<SessionRow>, staleAt: String?, actions: ListActions, modifier: Modifier = Modifier) {

@@ -43,9 +43,9 @@ class HomeListTest {
         assertNull(day(session("n", null)))
     }
 
-    // Q75: live sessions become the cards; pinned and history fill the ledger, history by day with the date.
+    // Q75 + Q176: running chats become the cards; an idle live chat is a history row; pinned and history fill the ledger, history by day.
     @Test
-    fun liveBecomesCardsAndHistoryGroupsByDay() {
+    fun runningBecomesCardsAndHistoryGroupsByDay() {
         val live = listOf(session("idle", at(2026, 11, 3, 21, 0)), session("run", at(2026, 11, 1, 9, 0), running = true))
         val stored = listOf(
             session("t1", at(2026, 11, 3, 20, 0)),
@@ -55,9 +55,9 @@ class HomeListTest {
             session("pin", at(2026, 10, 1, 9, 0)),
         )
         val home = home(ListInput(live, stored, pins = setOf("pin"), end = HistoryEnd.More))
-        assertEquals(listOf("run", "idle"), home.live.map { it.key })
+        assertEquals(listOf("run"), home.live.map { it.key })
         assertEquals(
-            listOf("#Pinned", "pin", "#Today Tue 3 Nov", "t1", "t2", "#Yesterday Mon 2 Nov", "y1", "#Earlier", "e1", "footer:More"),
+            listOf("#Pinned", "pin", "#Today Tue 3 Nov", "idle", "t1", "t2", "#Yesterday Mon 2 Nov", "y1", "#Earlier", "e1", "footer:More"),
             shape(home.ledger),
         )
     }
@@ -65,7 +65,7 @@ class HomeListTest {
     // A pinned live session stays in the ledger under Pinned, never as a card too.
     @Test
     fun pinnedLiveRowIsNotACard() {
-        val home = home(ListInput(listOf(session("a", null, running = true), session("b", null)), emptyList(), pins = setOf("a")))
+        val home = home(ListInput(listOf(session("a", null, running = true), session("b", null, running = true)), emptyList(), pins = setOf("a")))
         assertEquals(listOf("b"), home.live.map { it.key })
         assertEquals(listOf("#Pinned", "a"), shape(home.ledger))
     }

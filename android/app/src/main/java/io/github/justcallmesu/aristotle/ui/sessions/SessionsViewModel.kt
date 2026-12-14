@@ -575,8 +575,12 @@ class SessionsViewModel(
         val sort = effectiveSort(ui.view, tree)
         val facts = HistoryFacts(current.stored, current.live, tree, projects.hydrated.values) { drafts?.get(pc.pcId, it)?.isNotBlank() == true }
         val searching = ui.query.isNotBlank()
-        val excluded = current.live.flatMap { it.ids }.toSet() + current.stored.filter { it.key in pinned }.flatMap { it.ids }
-        val ledger = arrangeHistory(homeList(items), ui.view, sort, facts::facts, searching) {
+        val home = homeList(items)
+        val aboveHistory = home.live.mapTo(HashSet()) { it.key }
+        // Rows already shown above the history (Live now, pinned) are left out of the project sections; an idle live chat is history.
+        val excluded = current.live.filter { it.key in aboveHistory || it.key in pinned }.flatMap { it.ids }.toSet() +
+            current.stored.filter { it.key in pinned }.flatMap { it.ids }
+        val ledger = arrangeHistory(home, ui.view, sort, facts::facts, searching) {
             projectSections(projects, ui.view, sort, facts, excluded, ui.query, at, locale())
         }
         state.update { it.copy(items = items, ledger = ledger, costSort = costSortShown(tree)) }

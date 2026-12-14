@@ -16,6 +16,13 @@ fun liveLead(row: SessionRow, stale: Boolean): LiveLead = when {
     else -> LiveLead.None
 }
 
+/**
+ * Q176: Live now holds only chats that run or wait for an approval. A live chat that does neither files under History by its
+ * last activity. A stale list has no waiting rows (the view model drops the reading when the link drops), so a running
+ * row stays in Live ("Was running at …") and an idle one goes to History.
+ */
+fun inLiveNow(row: SessionRow): Boolean = row.running || row.waiting
+
 /** New chat (design.md §5, P7): drawn whenever the PC block is (the list is showing), but enabled only on a live link with no create under way. */
 fun newChatEnabled(link: LinkState, creating: Boolean): Boolean =
     link is LinkState.Online && !creating
