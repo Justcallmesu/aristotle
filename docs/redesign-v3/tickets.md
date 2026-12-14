@@ -70,7 +70,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 - 2026-12-14 User: "install it". Phone has release 2.4.0 (release key), debug APK refused (INSTALL_FAILED_UPDATE_INCOMPATIBLE). User
   chose: make a real release 2.5.0 with `scripts/release.sh` and install that (over options: release-signed 2.4.0-labelled build,
   or uninstall + debug). Version bumped, CHANGELOG 2.5.0 Phone bullets written by PM; release.sh --tag 2.5.0 running; then adb install
-  on the phone. Tag stays local (tags are not pushed in this repo). PC install of the bundle not requested yet.
+  on the phone. Tag stays local (tags are not pushed in this repo). PC install: user "sure" → after the bundle, `install.sh --no-pair
+  --no-gateway` on this PC (no-gateway: never touch Hermes, PROJECT.md hard rule).
 
 ## RESUME POINT (2026-12-10, superseded: U1/U2 answered)
 1. Ask the user U1 / U2 below; do not take the recommendations as answered.
