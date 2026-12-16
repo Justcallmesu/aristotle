@@ -15,8 +15,9 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD5c | Approval re-arms when it moves or changes host (RD45b MAJOR-A, P17) + RD45b MINOR-1/2 tests | RD5b | DONE (commit below) |
 | RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | DONE (commit below; review RD5cd running) |
 | RD6 | On-device screenshots vs board, polish round | RD5c | DONE (first pass; findings R1–R3 below) |
-| RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar | RD5c | TODO |
-| — | Wave 2 (Settings, sheets, Stocks, pair, error pages, Cron): planned after RD6 | RD6 | LATER |
+| RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar; + F1, F4–F6 | RD5c | RUNNING |
+| W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | RUNNING |
+| — | Wave 2 build tickets: cut after the user's W2D picks | W2D | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
 
 ## Log
