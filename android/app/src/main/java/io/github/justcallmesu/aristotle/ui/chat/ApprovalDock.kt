@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
@@ -63,21 +64,22 @@ internal fun ApprovalDock(prompt: Prompt.Approval, sheet: PromptSheetState, acti
     val movedAt = placed?.at
     // Redraws the buttons as on once the block has held still; nothing runs while it stays put.
     var checkedAt by remember { mutableLongStateOf(0L) }
+    val clock = LocalApprovalClock.current
     LaunchedEffect(movedAt) {
         movedAt ?: return@LaunchedEffect
-        var now = SystemClock.uptimeMillis()
+        var now = clock()
         while (!ApprovalStill.accepts(movedAt, now)) {
             delay(movedAt + PromptSheetLogic.ARM_MS - now)
-            now = SystemClock.uptimeMillis()
+            now = clock()
         }
         checkedAt = now
     }
     val still = ApprovalStill.accepts(movedAt, checkedAt)
     // The buttons redraw as off only on the frame after a move, so a tap is checked against the clock as well.
-    val guarded = remember(actions) { ApprovalStill.Guard(actions) { ApprovalStill.accepts(placed?.at, SystemClock.uptimeMillis()) } }
+    val guarded = remember(actions, clock) { ApprovalStill.Guard(actions) { ApprovalStill.accepts(placed?.at, clock()) } }
     Block(
         modifier = modifier.fillMaxWidth().onGloballyPositioned {
-            placed = ApprovalStill.place(placed, it.boundsInWindow().roundToIntRect(), SystemClock.uptimeMillis())
+            placed = ApprovalStill.place(placed, it.boundsInWindow().roundToIntRect(), clock())
         },
     ) {
         Column(
@@ -92,6 +94,12 @@ internal fun ApprovalDock(prompt: Prompt.Approval, sheet: PromptSheetState, acti
         }
     }
 }
+
+/**
+ * The one clock every P19 read in [ApprovalDock] goes through (F4): uptime, as before. A test provides its own, so
+ * where the block was placed, when the buttons redraw as on and whether a tap counts all follow the same time.
+ */
+internal val LocalApprovalClock = staticCompositionLocalOf<() -> Long> { SystemClock::uptimeMillis }
 
 /**
  * P19: the approval's answer buttons take a tap only once the block's bounds in the window have not changed for

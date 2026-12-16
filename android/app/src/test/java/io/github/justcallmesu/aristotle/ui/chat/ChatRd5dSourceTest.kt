@@ -80,7 +80,7 @@ class ChatRd5dSourceTest {
         assertContains(
             dock,
             "val still = ApprovalStill.accepts(movedAt, checkedAt)",
-            "val guarded = remember(actions) { ApprovalStill.Guard(actions) { ApprovalStill.accepts(placed?.at, SystemClock.uptimeMillis()) } }",
+            "val guarded = remember(actions, clock) { ApprovalStill.Guard(actions) { ApprovalStill.accepts(placed?.at, clock()) } }",
             "ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded)",
         )
         assertEquals("one ApprovalContent, the guarded one", 1, Regex("""ApprovalContent\(""").findAll(code(source("ApprovalDock.kt"))).count() - 1)
@@ -96,7 +96,7 @@ class ChatRd5dSourceTest {
         assertContains(
             block,
             "modifier = modifier.fillMaxWidth().onGloballyPositioned {",
-            "placed = ApprovalStill.place(placed, it.boundsInWindow().roundToIntRect(), SystemClock.uptimeMillis())",
+            "placed = ApprovalStill.place(placed, it.boundsInWindow().roundToIntRect(), clock())",
         )
     }
 
@@ -109,8 +109,10 @@ class ChatRd5dSourceTest {
             "val movedAt = placed?.at",
             "LaunchedEffect(movedAt) {",
             "movedAt ?: return@LaunchedEffect",
+            "var now = clock()",
             "while (!ApprovalStill.accepts(movedAt, now)) {",
             "delay(movedAt + PromptSheetLogic.ARM_MS - now)",
+            "now = clock()",
             "checkedAt = now",
         )
         assertFalse("no loop while the block is still", dock.contains("while (true)") || dock.contains("withFrameNanos"))

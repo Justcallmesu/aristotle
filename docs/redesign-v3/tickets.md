@@ -16,7 +16,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | DONE (commit below; review RD5cd running) |
 | RD6 | On-device screenshots vs board, polish round | RD5c | DONE (first pass; findings R1–R3 below) |
 | RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar; + F1, F4–F6 | RD5c | RUNNING |
-| W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | RUNNING |
+| W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | DONE (board `docs/design/v3-redesign/wave2-mockups.html`; picks W2-Q1..Q4 asked, waiting) |
 | — | Wave 2 build tickets: cut after the user's W2D picks | W2D | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
 
@@ -98,3 +98,16 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | R2 | RD6 device: chat status stack reads "Running" without "· step N" while the turn ran tools | RD6b | CLOSED as same-as-v2 (resume carries no step; next `agent.step` fills it). Instant step on open = optional data work, asked |
 | R3 | RD6 device: Live now lists live-but-idle chats ("307 messages · 11 Dec") with no status word; looks like history | RD6b (Q176) | DONE (commit below) |
 | R4 | Tray on this PC shows red "ServerStopped" while the server runs 2.5.0 (tray started by the PM from a non-session shell after the installer stopped it) | check after the user's next login | OPEN |
+| F7 | RD7 review MINOR-2: `PcStatusPollerTest.nothingIsReadUntilBothHold` = same race as F1 (Default dispatcher + sleeps); same fix (StandardTestDispatcher) | next test ticket | OPEN |
+| F8 | RD7 review NIT-1: Robolectric SDK jars not a declared input of the test task (stale UP-TO-DATE on a jar-only bump) | suggestions | OPEN |
+| F9 | RD7 review FYI: `HomeLimits.kt:95-97` can still read once on a stale online+visible pair in production (one cancelled RPC) | suggestions | OPEN |
+
+## Open user questions (wave 2 picks, asked 2026-12-16, no answer yet)
+| Id | Question | Options (recommended first) |
+|---|---|---|
+| W2-Q1 | Settings layout | A grouped blocks + sub-pages (today's structure) · B one long page (navigation change) |
+| W2-Q2 | Stocks home order | A Watchlist first · B Holdings first |
+| W2-Q3 | Stock detail chart | A inside a block · B edge to edge |
+| W2-Q4 | Bottom sheets | A floating, 28 dp corners · B full width + grab handle |
+| — | 2.5.1 release (Live now fix + RD7) | PM plan: after RD7/RD7b commit |
+| — | Step number right when a running chat opens (R2) | PM rec: leave as v2 |

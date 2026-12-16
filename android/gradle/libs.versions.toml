@@ -19,6 +19,12 @@ termux = "v0.118.3"
 # fragment dependency (1.2.5) predates activity 1.13, so the current fragment is pinned beside it.
 biometric = "1.1.0"
 fragment = "1.9.1"
+# P18 (RD7), test-only: 4.18.1 is the newest stable Robolectric and runs SDK 36, the app's compileSdk and targetSdk.
+robolectric = "4.18.1"
+# The SDK 36 jar Robolectric 4.18.1 runs on, resolved by Gradle so tests make no network call of their own.
+robolectricAndroidAll = "16-robolectric-13921718-2-i7"
+# Test-only, the version Compose ui-test already brings: F1's poller tests run on its virtual-time dispatcher.
+kotlinxCoroutinesTest = "1.9.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -39,6 +45,11 @@ termux-terminal-view = { module = "com.github.termux.termux-app:terminal-view", 
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 junit = { module = "junit:junit", version.ref = "junit" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-android-all = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

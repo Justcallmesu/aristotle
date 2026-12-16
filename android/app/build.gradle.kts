@@ -117,6 +117,27 @@ android {
     packaging {
         jniLibs.excludes += "**/libtermux.so"
     }
+
+    // P18: Compose UI tests run on Robolectric in src/test and read the app's strings and drawables.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// P18: Robolectric's SDK jar comes through Gradle (cached, works with --offline) instead of Robolectric's own download.
+val robolectricRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val robolectricJars = layout.buildDirectory.dir("robolectric-deps")
+val syncRobolectricJars = tasks.register<Sync>("syncRobolectricJars") {
+    from(robolectricRuntime)
+    into(robolectricJars)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
 }
 
 dependencies {
@@ -139,4 +160,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.tls)
     testImplementation(libs.okhttp.mockwebserver3)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.kotlinx.coroutines.test)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    robolectricRuntime(libs.robolectric.android.all)
 }
