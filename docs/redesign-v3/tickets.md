@@ -19,8 +19,15 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD7b | P20 still-check on the answer rows; ui-test-manifest out of the debug APK (P21); clock pin; nits | RD7 | DONE (with RD7c, commit below) |
 | RD7c | RD7b review MAJOR-1: unclipped rows position; real old-position tap test; nits | RD7b | DONE (review APPROVE-WITH-FINDINGS, nits → F10) |
 | W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | DONE (board `docs/design/v3-redesign/wave2-mockups.html`; user: all A) |
-| REL251 | Release 2.5.1 (RD6b + RD7 + RD7b/c) and install on the phone; PC untouched (no server change) | RD7c | RUNNING |
-| — | Wave 2 build tickets: cut after the user's W2D picks | W2D | LATER |
+| REL251 | Release 2.5.1 (RD6b + RD7 + RD7b/c) and install on the phone; PC untouched (no server change) | RD7c | BUILT (`dist/aristotle-2.5.1`, local tag v2.5.1); phone install waits: phone not connected to adb |
+| W2a | Shared floating sheet (W2-Q4 A: 8 dp inset, 28 dp corners, no dividers) + Theme, Switch PC, Model, session View/Profile/Row actions/Rename, message actions sheets onto it | W2D | RUNNING |
+| W2b | Remaining sheets onto W2a (stock code search, watchlist actions, holding form, scoring, screener list, sudo/secret prompt — look only, approval/prompt logic untouched) + dialogs (Unpair, Delete address, Allow notifications, Delete job) | W2a | TODO |
+| W2c | Settings (W2-Q1 A): list as 4 blocks + every sub page (Connection & PCs, Notifications, Appearance, Language, Security, Stocks settings, About, Battery guide, Connection history, Licences, What's new) | W2a | TODO |
+| W2d | Stocks home (W2-Q2 A, order kept) + stock detail (W2-Q3 A, chart inside a block), analysis, verdict | W2a | TODO |
+| W2e | Stocks secondary: Alerts, AI track record, Screener, 08:30 brief; undrawn pages (Holdings, News, Fees, Screener settings) follow the same block-and-rows pattern | W2d | TODO |
+| W2f | Pair + fingerprint + state pages (Offline, 4503, 4505, certificate changed, chat list failed, can't open pairing) | W2a | TODO |
+| W2g | Cron: list, job page, form ("New job" in the floating bar) | W2a | TODO |
+| W2R | Device check of wave 2 vs board (light/dark, large text) + one release | W2b–W2g | TODO |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
 
 ## Log
