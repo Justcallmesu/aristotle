@@ -1,0 +1,15 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+ComponentActivity in debug apk manifest: 0
+== M16 position ignored: rows can move without re-arming
+ApprovalDockFontScaleTest > F5 at font scale 2 the 10-00 to 9-59 tick shifts the buttons inside a capped block that does not move, which re-arms the 600 ms FAILED
+    java.lang.AssertionError at ApprovalDockFontScaleTest.kt:108
+ApprovalDockUiTest > a tap on the frame the block moved, before the buttons redraw as off, is dropped by the clock check FAILED
+    java.lang.AssertionError at ApprovalDockUiTest.kt:139
+ApprovalDockUiTest > F6 tapping a stack header moves the block, so Allow once 100 ms later is dropped until it held still again FAILED
+    java.lang.AssertionError at ApprovalDockUiTest.kt:173
+ApprovalDockUiTest > a layout change below the block moves it and re-arms the 600 ms FAILED
+    java.lang.AssertionError at ApprovalDockUiTest.kt:109
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

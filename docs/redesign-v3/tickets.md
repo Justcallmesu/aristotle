@@ -15,7 +15,9 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD5c | Approval re-arms when it moves or changes host (RD45b MAJOR-A, P17) + RD45b MINOR-1/2 tests | RD5b | DONE (commit below) |
 | RD5d | Approval buttons need a still position for 600 ms, any cause (P19); then one short review of RD5c + RD5d | RD5c | DONE (commit below; review RD5cd running) |
 | RD6 | On-device screenshots vs board, polish round | RD5c | DONE (first pass; findings R1–R3 below) |
-| RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar; + F1, F4–F6 | RD5c | RUNNING |
+| RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar; + F1, F4–F6 | RD5c | DONE (`800634c`) |
+| RD7b | P20 still-check on the answer rows; ui-test-manifest out of the debug APK (P21); clock pin; nits | RD7 | DONE (with RD7c, commit below) |
+| RD7c | RD7b review MAJOR-1: unclipped rows position; real old-position tap test; nits | RD7b | DONE (review APPROVE-WITH-FINDINGS, nits → F10) |
 | W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | DONE (board `docs/design/v3-redesign/wave2-mockups.html`; picks W2-Q1..Q4 asked, waiting) |
 | — | Wave 2 build tickets: cut after the user's W2D picks | W2D | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
@@ -101,6 +103,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | F7 | RD7 review MINOR-2: `PcStatusPollerTest.nothingIsReadUntilBothHold` = same race as F1 (Default dispatcher + sleeps); same fix (StandardTestDispatcher) | next test ticket | OPEN |
 | F8 | RD7 review NIT-1: Robolectric SDK jars not a declared input of the test task (stale UP-TO-DATE on a jar-only bump) | suggestions | OPEN |
 | F9 | RD7 review FYI: `HomeLimits.kt:95-97` can still read once on a stale online+visible pair in production (one cancelled RPC) | suggestions | OPEN |
+| F10 | RD7c review NIT-1..3: `ChatRd5dSourceTest.kt:33-34` `braced` returns "" silently (should `error()`); `:114` file-wide `boundsIn` ban is broader than needed; `ChatDock.kt:53` comment still says "block" (now answer rows). Leftover from RD7b review: stored still-position not reset per prompt (FYI, no impact today) | next approval touch | OPEN |
 
 ## Open user questions (wave 2 picks, asked 2026-12-16, no answer yet)
 | Id | Question | Options (recommended first) |

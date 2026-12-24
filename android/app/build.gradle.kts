@@ -163,6 +163,8 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // P21: its only effect is ComponentActivity in the merged unit-test manifest, which Robolectric does not read
+    // (RegisterComposeActivityRule registers the activity); as testImplementation it stays out of every APK.
+    testImplementation(libs.androidx.compose.ui.test.manifest)
     robolectricRuntime(libs.robolectric.android.all)
 }

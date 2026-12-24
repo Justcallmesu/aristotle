@@ -84,7 +84,7 @@ class ChatRd5bSourceTest {
     fun theDockDrawsWhatItsButtonsSay() {
         val dock = function("ApprovalDock.kt", "ApprovalDock")
         assertTrue(dock.contains("fun ApprovalDock(prompt: Prompt.Approval,"))
-        assertTrue(dock.contains("ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded)"))
+        assertTrue(dock.contains("ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded, measured)"))
         assertFalse("no empty block for a prompt that is not an approval", dock.contains("else if"))
         val content = function("ApprovalDock.kt", "ApprovalContent")
         assertTrue(content.contains("if (buttons.main.isNotEmpty()) DenyAllowRow(prompt.key, buttons, actions)"))

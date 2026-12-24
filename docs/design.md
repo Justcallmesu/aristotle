@@ -395,8 +395,10 @@ taps, an open "Always allow" confirm step is cleared); when the last one closes 
 zero (`ChatDock.covered` + `ChatDock.step`, only the existing `hide()` / `openSheet()`). **Moved = re-armed** (RD5c, P17): when the
 approval changes host (chat ↔ subagent page) or moves on screen while it waits (a status-stack section folds or unfolds, the stack or
 one of its lines comes or goes, the keyboard opens or closes), it re-arms from zero the same way (`ChatDock.rearm` in `ChatDock.step`).
-**Still = tappable** (RD5d, P19): on top of both, the answer buttons (Deny, Allow once, For this session, Always allow and its Confirm /
-Cancel) show off and drop taps until the block's bounds in the window have not changed for 600 ms, whatever moved it (`ApprovalStill`).
+**Still = tappable** (RD5d, P19; RD7b, P20): on top of both, the answer buttons (Deny, Allow once, For this session, Always allow and
+its Confirm / Cancel) show off and drop taps until their rows' bounds in the window have not changed for 600 ms, whatever moved them:
+the block, or a shift inside it such as the header re-wrapping (`ApprovalStill`). Cost: after a keyboard or fold animation the buttons
+wait ~600 ms after it settles; transcript scroll does not move the dock, but scrolling inside a height-capped approval re-arms it too.
 The composer counts as covered only while a modal *sheet* shows, not while the dock shows: Stop, Queue and `/` commands work during an
 approval wait; Send and Steer stay off.
 When the dock is too tall (large text, keyboard up) the status stack keeps its first row (cap 40 % or headers only) and the approval

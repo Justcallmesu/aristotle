@@ -15,7 +15,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
+import io.github.justcallmesu.aristotle.testutil.registeredFirst
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,8 +28,10 @@ import org.robolectric.RobolectricTestRunner
 /** P9's floating bar as TalkBack and a finger meet it: labels, roles, the selected mode, and which callback a tap reaches. */
 @RunWith(RobolectricTestRunner::class)
 class FloatingBarUiTest {
-    @get:Rule
     val rule = createComposeRule()
+
+    @get:Rule
+    val ordered = registeredFirst(rule)
 
     private enum class Mode { Chats, Stocks }
 
@@ -54,9 +58,12 @@ class FloatingBarUiTest {
         show()
         for (mode in listOf("Chats", "Stocks")) {
             rule.onNodeWithContentDescription(mode).assert(hasRole(Role.Tab)).assert(isSelectable()).assert(hasClickAction())
+            // The group is what lets TalkBack say "tab 1 of 2".
+            rule.onNodeWithContentDescription(mode).onParent().assert(selectableGroup)
         }
         for (action in listOf("Scheduled", "More")) {
             rule.onNodeWithContentDescription(action).assert(hasRole(Role.Button)).assert(!isSelectable()).assert(hasClickAction())
+            rule.onNodeWithContentDescription(action).onParent().assert(!selectableGroup)
         }
     }
 
@@ -84,4 +91,6 @@ class FloatingBarUiTest {
     }
 
     private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
+    private val selectableGroup = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 }

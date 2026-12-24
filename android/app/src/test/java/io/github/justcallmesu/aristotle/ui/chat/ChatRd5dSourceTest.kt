@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * RD5d (P19): every answer button of the approval dock goes through the still rule, and the position it reads is the
- * block's own. The rule itself is tested in [ApprovalStillTest].
+ * RD5d (P19, P20): every answer button of the approval dock goes through the still rule, and the position it reads is the
+ * answer rows' own. The rule itself is tested in [ApprovalStillTest].
  */
 class ChatRd5dSourceTest {
     private val dir = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
@@ -28,6 +28,19 @@ class ChatRd5dSourceTest {
         .replace(Regex(""""(?:\\.|[^"\\\n])*""""), "\"\"")
         .replace(Regex("""/\*[\s\S]*?\*/"""), "")
         .replace(Regex("""//[^\n]*"""), "")
+
+    /** What lies between the `{` that ends [opening] in [text] and its matching `}`; empty if [opening] is missing. */
+    private fun braced(text: String, opening: String): String {
+        val start = text.indexOf(opening).takeIf { it >= 0 && opening.endsWith("{") } ?: return ""
+        var depth = 1
+        for (i in start + opening.length until text.length) {
+            when (text[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return text.substring(start + opening.length, i)
+            }
+        }
+        return ""
+    }
 
     private fun assertContains(text: String, vararg parts: String) {
         for (part in parts) assertTrue("missing: $part", text.contains(part))
@@ -81,23 +94,45 @@ class ChatRd5dSourceTest {
             dock,
             "val still = ApprovalStill.accepts(movedAt, checkedAt)",
             "val guarded = remember(actions, clock) { ApprovalStill.Guard(actions) { ApprovalStill.accepts(placed?.at, clock()) } }",
-            "ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded)",
+            "ApprovalContent(prompt, ChatDock.buttons(prompt, sheet, answerable, still), guarded, measured)",
         )
         assertEquals("one ApprovalContent, the guarded one", 1, Regex("""ApprovalContent\(""").findAll(code(source("ApprovalDock.kt"))).count() - 1)
         assertContains(source("ChatDock.kt"), "val off = promptBusy(sheet, prompt.key) || !promptArmed(sheet, prompt.key, answerable) || !still")
     }
 
     @Test
-    fun theBlockItselfIsMeasuredInTheWindow() {
+    fun theAnswerRowsAreMeasuredInTheWindowNotTheBlock() {
         val text = code(source("ApprovalDock.kt"))
-        assertEquals("one position reading", 1, Regex("""onGloballyPositioned\s*[({]""").findAll(text).count())
+        assertEquals("one position reading: two would alternate and never arm", 1, Regex("""onGloballyPositioned\s*[({]""").findAll(text).count())
         val dock = function(text, "ApprovalDock")
-        val block = dock.substringAfter("Block(", "").substringBefore(") {\n        Column(")
         assertContains(
-            block,
-            "modifier = modifier.fillMaxWidth().onGloballyPositioned {",
-            "placed = ApprovalStill.place(placed, it.boundsInWindow().roundToIntRect(), clock())",
+            dock,
+            "Block(modifier = modifier.fillMaxWidth()) {",
+            "val measured = Modifier.onGloballyPositioned {",
+            "placed = ApprovalStill.place(placed, IntRect(it.positionInWindow().round(), it.size), clock())",
         )
+        assertFalse("the reading is unclipped (MAJOR-1): a clipped rect hides a scroll of rows taller than the block", text.contains("boundsIn"))
+        val content = function(text, "ApprovalContent")
+        assertEquals("measured is used once, on the answer rows' column", 2, Regex("""\bmeasured\b""").findAll(content).count())
+        val offered = braced(content, "if (buttons.main.isNotEmpty() || buttons.confirming || buttons.later.isNotEmpty()) {")
+        val rows = braced(offered, "Column(measured, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {")
+        assertContains(
+            rows,
+            "if (buttons.main.isNotEmpty()) DenyAllowRow(prompt.key, buttons, actions)",
+            "if (buttons.confirming) AlwaysConfirm(prompt.key, buttons.off, actions)",
+            "if (buttons.later.isNotEmpty()) LaterChoices(prompt.key, buttons, actions)",
+        )
+    }
+
+    @Test
+    fun theProductionClockIsUptimeAndNoAppCodeProvidesAnother() {
+        assertContains(code(source("ApprovalDock.kt")), "internal val LocalApprovalClock = staticCompositionLocalOf<() -> Long> { SystemClock::uptimeMillis }")
+        // Every source set that can ship (main, debug, release, flavours), so not test* or androidTest*.
+        val src = listOf(File("src"), File("app/src")).first { it.resolve("main").exists() }
+        val shipped = src.walkTopDown().filter { it.isFile && it.relativeTo(src).invariantSeparatorsPath.substringBefore('/').let { set -> !set.startsWith("test") && !set.startsWith("androidTest") } }
+        val provides = Regex("""LocalApprovalClock\s*(\.\s*)?provides""")
+        val offenders = shipped.filter { it.extension in setOf("kt", "java") && provides.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals("only tests may provide LocalApprovalClock", emptyList<String>(), offenders)
     }
 
     @Test
