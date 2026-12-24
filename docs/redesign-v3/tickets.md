@@ -18,7 +18,8 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | RD7 | Robolectric + Compose UI test deps (test-only, P18); first real UI tests: approval arming, FloatingBar; + F1, F4–F6 | RD5c | DONE (`800634c`) |
 | RD7b | P20 still-check on the answer rows; ui-test-manifest out of the debug APK (P21); clock pin; nits | RD7 | DONE (with RD7c, commit below) |
 | RD7c | RD7b review MAJOR-1: unclipped rows position; real old-position tap test; nits | RD7b | DONE (review APPROVE-WITH-FINDINGS, nits → F10) |
-| W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | DONE (board `docs/design/v3-redesign/wave2-mockups.html`; picks W2-Q1..Q4 asked, waiting) |
+| W2D | Wave 2 design board (mockups + A/B questions) for Settings, sheets, Stocks, Pair, state pages, Cron; user picks | RD6 | DONE (board `docs/design/v3-redesign/wave2-mockups.html`; user: all A) |
+| REL251 | Release 2.5.1 (RD6b + RD7 + RD7b/c) and install on the phone; PC untouched (no server change) | RD7c | RUNNING |
 | — | Wave 2 build tickets: cut after the user's W2D picks | W2D | LATER |
 | — | Wave 3 animation (Q170): own design pass | wave 2 | LATER |
 
@@ -105,7 +106,7 @@ Spec: `docs/redesign-v3/spec.md` (Q165–Q172). Binding design today: `docs/desi
 | F9 | RD7 review FYI: `HomeLimits.kt:95-97` can still read once on a stale online+visible pair in production (one cancelled RPC) | suggestions | OPEN |
 | F10 | RD7c review NIT-1..3: `ChatRd5dSourceTest.kt:33-34` `braced` returns "" silently (should `error()`); `:114` file-wide `boundsIn` ban is broader than needed; `ChatDock.kt:53` comment still says "block" (now answer rows). Leftover from RD7b review: stored still-position not reset per prompt (FYI, no impact today) | next approval touch | OPEN |
 
-## Open user questions (wave 2 picks, asked 2026-12-16, no answer yet)
+## User questions (wave 2 picks answered 2026-12-24: all A → spec W2-Q1..Q4; 2.5.1 release: go)
 | Id | Question | Options (recommended first) |
 |---|---|---|
 | W2-Q1 | Settings layout | A grouped blocks + sub-pages (today's structure) · B one long page (navigation change) |

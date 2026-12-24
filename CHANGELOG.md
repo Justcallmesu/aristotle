@@ -8,6 +8,16 @@ file at build time and shows the `Phone:` entries only.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-24
+
+### Changed
+
+- Phone: Home's "Live now" shows only chats that are running or waiting for your approval. Idle chats move to your history.
+
+### Fixed
+
+- Phone: The approval buttons now wait until the buttons themselves have stayed still for a moment, also with very large text and when you scroll inside a long approval, so a tap cannot land on a button that just moved under your finger.
+
 ## [2.5.0] - 2026-12-14
 
 ### Changed

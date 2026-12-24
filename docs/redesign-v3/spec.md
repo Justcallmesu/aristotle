@@ -27,6 +27,10 @@ is good, but redesign the UI."
 | Q174 | Board choices 3–9 (RD1 report), all as recommended: (3) corners **Soft**, no pills (Q39/Q75 stand; Q172a closed); (4) block radius **28 dp** (Q172c); (5) Home **floating bottom bar on**, Chats / Stocks as its tabs (supersedes Q92's title words and Q75's bottom app bar); (6) approval request in chat = **block docked above the composer**, keeping Q41's button order and not dismissible; clarify / sudo / secret prompts stay sheets (supersedes the approval *sheet* form of Q41, not its order); (7) model name **under the chat title** (composer chip goes); (9) Home B order **PC block first** (with New chat), then Live now, then History. | User 2026-12-08 ("accept all recommended"). |
 | Q175 | (8) Home's live chats show **"Needs your approval"**: Home fetches the approval state it lacks today (the session list carries none, `android/app/src/main/java/io/github/justcallmesu/aristotle/ui/sessions/SessionsScreen.kt:638`; the Running page gets it from `session.active_list`). A data change inside the Home ticket. | User 2026-12-08. |
 | Q176 | Home's **Live now** shows only chats that are running or need the user (approval waiting). Live-but-idle chats (open in Hermes, no turn running) go to History with the others (RD6 R3, option a). | User 2026-12-14 ("R3. A"). |
+| W2-Q1 | (user "all A" 2026-12-24) Settings keeps grouped blocks with sub-pages (today's structure, restyled). | No navigation change; B (one long page) rejected. |
+| W2-Q2 | (user "all A") Stocks home: Watchlist first, then Screener, Holdings, News. | Reorder-free; today's order kept. |
+| W2-Q3 | (user "all A") Stock detail chart sits inside a block like every other section. | Keeps the block rhythm; chart a little narrower than edge to edge. |
+| W2-Q4 | (user "all A") Bottom sheets float with 28 dp corners, matching the floating bar; dialogs unchanged. | One shared sheet shape for all sheets; more code than full-width B. |
 
 ## PM decisions (P-rows: technical / design consistency, from the RD2 gaps)
 | Id | Decision | Why |
