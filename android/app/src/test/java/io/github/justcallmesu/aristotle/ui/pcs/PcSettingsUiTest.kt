@@ -55,6 +55,7 @@ class PcSettingsUiTest {
         assertTrue(settings.contains("MaterialTheme.shapes.extraSmall"))
         val section = PcUi.between(connection, "internal fun ConnectionSection", "title = stringResource(R.string.settings_saved_addresses)")
         assertTrue("PCs list, then the fingerprint, then the addresses", section.indexOf("PcListSection(pcs, link)") < section.indexOf("FingerprintBlock(pin)"))
+        assertTrue("the slice ends at the saved-addresses title, not at the end of the file", section.length < connection.substringAfter("internal fun ConnectionSection").length)
     }
 
     @Test

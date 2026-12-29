@@ -1,0 +1,27 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M48
+SettingsPagesBlocksUiTest > fee fields are filled with no notch under the label FAILED
+    java.lang.AssertionError at SettingsPagesBlocksUiTest.kt:141
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 56s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M49
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0
+== M50
+SettingsPagesBlocksUiTest > battery guide steps are inset items of one block and keep the I have done this checkboxes FAILED
+    java.lang.AssertionError at SettingsPagesBlocksUiTest.kt:160
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 57s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M51
+SettingsPagesBlocksUiTest > connection history lines are drawn as slices of one block and Clear history stays a row below the bar FAILED
+    java.lang.AssertionError at SettingsPagesBlocksUiTest.kt:185
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 58s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

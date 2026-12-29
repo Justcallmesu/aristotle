@@ -46,6 +46,7 @@ import io.github.justcallmesu.aristotle.data.AppSettings
 import io.github.justcallmesu.aristotle.data.GuideStep
 import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -79,15 +80,19 @@ fun BatteryGuideScreen(settings: AppSettings, xiaomi: Boolean, onBack: () -> Uni
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Spacing.blockPadding),
                 )
-                StepRow(1, stringResource(R.string.guide_step_optimisation), stringResource(R.string.guide_step_optimisation_body), optimisationOff) {
-                    if (optimisationOff) DoneLine() else OpenSettingsButton { SystemSettings.openBatteryOptimisation(context) }
-                }
-                if (xiaomi) {
-                    HyperOsStep(2, R.string.guide_step_saver, R.string.guide_step_saver_body, GuideStep.BatterySaver, marks, settings) {
-                        SystemSettings.openBatterySaver(context)
-                    }
-                    HyperOsStep(3, R.string.guide_step_autostart, R.string.guide_step_autostart_body, GuideStep.Autostart, marks, settings) {
-                        SystemSettings.openAutostart(context)
+                Block(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.blockGap)) {
+                        StepRow(1, stringResource(R.string.guide_step_optimisation), stringResource(R.string.guide_step_optimisation_body), optimisationOff) {
+                            if (optimisationOff) DoneLine() else OpenSettingsButton { SystemSettings.openBatteryOptimisation(context) }
+                        }
+                        if (xiaomi) {
+                            HyperOsStep(2, R.string.guide_step_saver, R.string.guide_step_saver_body, GuideStep.BatterySaver, marks, settings) {
+                                SystemSettings.openBatterySaver(context)
+                            }
+                            HyperOsStep(3, R.string.guide_step_autostart, R.string.guide_step_autostart_body, GuideStep.Autostart, marks, settings) {
+                                SystemSettings.openAutostart(context)
+                            }
+                        }
                     }
                 }
             }
@@ -112,11 +117,11 @@ private fun HyperOsStep(
     }
 }
 
-/** One step, one block (the board's wave-2 look); the badge, texts and actions are as before. */
+/** One step: an inset item of the steps block (the board's `.w-blk.inset`); the badge, texts and actions are as before. */
 @Composable
 private fun StepRow(number: Int, title: String, body: String, done: Boolean, actions: @Composable () -> Unit) {
-    Block(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding)) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = AristotleSurfaces.onBlock) {
+        Row(modifier = Modifier.fillMaxWidth().padding(Spacing.l)) {
             StepBadge(number, done)
             Column(modifier = Modifier.padding(start = Spacing.m).weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall)

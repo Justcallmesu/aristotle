@@ -34,3 +34,7 @@ Reported once, at the end of the feature.
 | S27 | W2c2 review NIT-5 | Same top padding on every settings page (4 dp on some, 0 on others) | Look polish |
 | S28 | W2c2 builder + review | Licences list subline "2.001 · Licence: SIL OFL 1.1" per board (list today omits "Licence:") | Text; user's call |
 | S29 | W2c2 review FYI | Clear history has no confirm (before and after); one tap empties the 7-day log | Behaviour; user's call |
+| S30 | W2c4 review FYI (`SessionsScreen.kt:533-537`, `:671`) | Sessions search keeps its own copy of the field frame; `FieldFrame` could take a colour parameter | Duplication |
+| S31 | W2c4 review2 NIT-1 (`StocksSettings.kt:146`, `:158`) | Invalid fee: TalkBack may read the range sentence twice (help + error); hide the help text from TalkBack while bad. Unconfirmed without a device (W2R) | A11y polish |
+| S32 | W2c4 review2 NIT-2/3 (`StocksSettings.kt:119`, `:126-127`, `:145`, `:160`) | Drop the unneeded `@OptIn`; one focus source (`collectIsFocusedAsState`); drop default `modifier = Modifier` | Cleanup |
+| S33 | W2c4 review2 NIT-4 (`SettingsPagesBlocksUiTest.kt:167-186`) | Tests: valid field has no semantic error; `isError` red label/help; disabled-but-invalid look (`FeesBlock(online = false)`) | Test precision |

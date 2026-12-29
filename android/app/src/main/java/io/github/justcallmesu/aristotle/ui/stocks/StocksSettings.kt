@@ -1,7 +1,11 @@
 package io.github.justcallmesu.aristotle.ui.stocks
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Switch
 import io.github.justcallmesu.aristotle.data.stocks.AutoRuns
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
@@ -15,12 +19,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,13 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.R
@@ -44,11 +52,10 @@ import io.github.justcallmesu.aristotle.data.stocks.FieldProblem
 import io.github.justcallmesu.aristotle.data.stocks.StockFees
 import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.components.FieldFrame
 import io.github.justcallmesu.aristotle.ui.settings.RowGroup
 import io.github.justcallmesu.aristotle.ui.settings.SettingRow
-import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
-import io.github.justcallmesu.aristotle.ui.theme.FieldShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /**
@@ -109,29 +116,50 @@ internal fun FeesBlock(fees: StockFees?, online: Boolean, saving: Boolean, probl
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeeField(value: String, onValue: (String) -> Unit, label: String, problem: FieldProblem?, enabled: Boolean) {
     val bad = problem != null && value.isNotEmpty()
-    OutlinedTextField(
+    val flagged = bad && enabled
+    val help = stringResource(if (bad) R.string.stocks_fee_range else R.string.stocks_fee_support, StockFormat.fee(StockFees.MAX_PCT))
+    val colors = TextFieldDefaults.colors()
+    val interaction = remember { MutableInteractionSource() }
+    var focused by remember { mutableStateOf(false) }
+    val textColor = when {
+        !enabled -> colors.disabledTextColor
+        flagged -> colors.errorTextColor
+        focused -> colors.focusedTextColor
+        else -> colors.unfocusedTextColor
+    }
+    BasicTextField(
         value = value,
         onValueChange = { onValue(it.take(MAX_FEE_CHARS)) },
-        label = { Text(label) },
-        suffix = { Text("%") },
-        supportingText = { Text(stringResource(if (bad) R.string.stocks_fee_range else R.string.stocks_fee_support, StockFormat.fee(StockFees.MAX_PCT))) },
-        isError = bad,
         enabled = enabled,
         singleLine = true,
+        textStyle = LocalTextStyle.current.merge(TextStyle(color = textColor)),
+        cursorBrush = SolidColor(if (flagged) colors.errorCursorColor else colors.cursorColor),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-        shape = FieldShape,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = AristotleSurfaces.onBlock,
-            unfocusedContainerColor = AristotleSurfaces.onBlock,
-            errorContainerColor = AristotleSurfaces.onBlock,
-            disabledContainerColor = AristotleSurfaces.onBlock,
-            unfocusedBorderColor = Color.Transparent,
-            disabledBorderColor = Color.Transparent,
-        ),
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interaction,
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .semantics { if (bad) error(help) },
+        decorationBox = { field ->
+            TextFieldDefaults.DecorationBox(
+                value = value,
+                innerTextField = field,
+                enabled = enabled,
+                singleLine = true,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interaction,
+                isError = flagged,
+                label = { Text(label) },
+                suffix = { Text("%") },
+                supportingText = { Text(help) },
+                colors = colors,
+                container = { FieldFrame(focused = focused, error = flagged, modifier = Modifier) {} },
+            )
+        },
     )
 }
 

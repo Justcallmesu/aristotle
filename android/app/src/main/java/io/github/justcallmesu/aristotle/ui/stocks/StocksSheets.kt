@@ -1,6 +1,5 @@
 package io.github.justcallmesu.aristotle.ui.stocks
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,12 +62,11 @@ import io.github.justcallmesu.aristotle.data.stocks.StockFees
 import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.data.stocks.WatchlistOrder
 import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FieldFrame
 import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
-import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
-import io.github.justcallmesu.aristotle.ui.theme.FieldShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
@@ -140,7 +138,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.stocks_search_hint)
-    Surface(shape = FieldShape, color = AristotleSurfaces.onBlock, border = if (focused) BorderStroke(FOCUS_RING, colors.primary) else null, modifier = modifier.fillMaxWidth()) {
+    FieldFrame(focused = focused, modifier = modifier.fillMaxWidth()) {
         Row(modifier = Modifier.heightIn(min = Sizes.minTouchTarget).padding(start = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
             Icon(painter = painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(Sizes.fieldIcon))
             BasicTextField(
@@ -415,5 +413,4 @@ private fun PreviewLine(label: String, value: String) {
     }
 }
 
-private val FOCUS_RING = 2.dp
 private val CODE_COLUMN = 56.dp

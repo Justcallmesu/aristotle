@@ -82,6 +82,7 @@ fun ConnectionHistoryScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
 @Composable
 private fun HistoryRow(entry: LogEntry) {
     ListItem(
+        modifier = Modifier.padding(horizontal = Spacing.xs),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
             Icon(painterResource(iconOf(entry.kind)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
