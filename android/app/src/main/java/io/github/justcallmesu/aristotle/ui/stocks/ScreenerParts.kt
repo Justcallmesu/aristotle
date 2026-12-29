@@ -2,7 +2,6 @@ package io.github.justcallmesu.aristotle.ui.stocks
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,13 +20,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.stocks.ScreenerKind
@@ -38,9 +40,8 @@ import io.github.justcallmesu.aristotle.data.stocks.SetupLabel
 import io.github.justcallmesu.aristotle.data.stocks.SetupLabels
 import io.github.justcallmesu.aristotle.data.stocks.StockChanges
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
 import io.github.justcallmesu.aristotle.ui.theme.AristotleStockColors
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -140,7 +141,15 @@ fun LabelLine(labels: List<SetupLabel>, max: Int, muted: Boolean, locale: Locale
  * row opens the stock; there is no Analyze here (a stray tap must not start an AI run).
  */
 @Composable
-fun CandidateRow(row: ScreenerRow, flag: Boolean, muted: Boolean, locale: Locale, onOpen: (String) -> Unit) {
+fun CandidateRow(
+    row: ScreenerRow,
+    flag: Boolean,
+    muted: Boolean,
+    locale: Locale,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    inset: Dp = Spacing.l,
+) {
     val labels = SetupLabels.of(row)
     val change = StockChanges.percent(row.changePct)
     val score = SetupLabels.score(row.score)
@@ -153,12 +162,12 @@ fun CandidateRow(row: ScreenerRow, flag: Boolean, muted: Boolean, locale: Locale
     val description = listOf(base, marks.takeIf { it.isNotEmpty() }?.let { "$it." }, if (flag) null else stringResource(R.string.screener_row_score, score))
         .filterNotNull().joinToString(" ")
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(role = Role.Button) { onOpen(row.code) }
             .semantics(mergeDescendants = true) { contentDescription = description }
             .heightIn(min = ROW_HEIGHT)
-            .padding(horizontal = Spacing.l, vertical = ROW_PADDING),
+            .padding(horizontal = inset, vertical = ROW_PADDING),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Text(row.code, style = AristotleTextStyles.stockCode, maxLines = 1, modifier = Modifier.widthIn(min = CODE_WIDTH))
@@ -200,39 +209,50 @@ fun CandidateList(rows: List<ScreenerRow>, flag: Boolean, muted: Boolean, locale
 }
 
 /**
- * The Stocks home section (screener-notes §2-§3, under the watchlist): "Screener · scanned 10:45", See all (N) or Open,
- * then the top 3 candidates, or the one state line (building history, no setups, stale, offline).
+ * The Stocks home section (screener-notes §2-§3, under the watchlist) as one block: "Screener · scanned 10:45", See all (N)
+ * or Open, then the top 3 candidates, or the one state line (building history, no setups, stale, offline).
  */
 @Composable
 fun ScreenerHomeSection(screen: ScreenerState, locale: Locale, onOpenPage: () -> Unit, onOpenStock: (String) -> Unit) {
     val body = screen.body
     val count = body?.candidates?.size ?: 0
     val listed = screen.kind == ScreenerKind.List
-    Row(modifier = Modifier.fillMaxWidth().padding(end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f)) {
-            SectionHeader(listOfNotNull(stringResource(R.string.screener_title), headerNote(screen, locale)).joinToString(" "))
-        }
-        val description = if (listed) stringResource(R.string.screener_see_all_description, count) else stringResource(R.string.screener_open_description)
-        TextButton(onClick = onOpenPage, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = description }) {
-            Text(if (listed) stringResource(R.string.screener_see_all, count) else stringResource(R.string.screener_open))
-            Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-        }
-    }
-    when (screen.kind) {
-        ScreenerKind.Loading -> QuietLine(stringResource(R.string.stocks_loading))
-        ScreenerKind.NotLoaded -> QuietLine(stringResource(R.string.stocks_not_loaded))
-        ScreenerKind.NoBars -> StateBlock(
-            stringResource(R.string.screener_building),
-            stringResource(R.string.screener_building_home, StockTimes.clock(body?.scan?.nextRun) ?: BARS_TIME, body?.universe?.count ?: 0),
-        )
-        ScreenerKind.NoScanYet -> StateBlock(stringResource(R.string.screener_no_scan), noScanBody(screen))
-        ScreenerKind.Empty -> StateBlock(
-            stringResource(R.string.screener_none),
-            stringResource(R.string.screener_none_home, body?.scan?.codesOk ?: 0, StockTimes.clock(body?.scan?.lastRun) ?: "-"),
-        )
-        ScreenerKind.List -> {
-            whyLine(screen)?.let { Note(it) }
-            CandidateList(body?.candidates.orEmpty().take(HOME_ROWS), flag = false, muted = screen.muted, locale = locale, onOpen = onOpenStock)
+    val inset = Spacing.m
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Spacing.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = listOfNotNull(stringResource(R.string.screener_title), headerNote(screen, locale)).joinToString(" "),
+                    style = AristotleTextStyles.blockTitle,
+                    modifier = Modifier.weight(1f).padding(horizontal = inset, vertical = Spacing.xs).semantics { heading() },
+                )
+                val description = if (listed) stringResource(R.string.screener_see_all_description, count) else stringResource(R.string.screener_open_description)
+                TextButton(onClick = onOpenPage, shape = ButtonShape, modifier = Modifier.semantics { contentDescription = description }) {
+                    Text(if (listed) stringResource(R.string.screener_see_all, count) else stringResource(R.string.screener_open))
+                    Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                }
+            }
+            when (screen.kind) {
+                ScreenerKind.Loading -> QuietRow(stringResource(R.string.stocks_loading))
+                ScreenerKind.NotLoaded -> QuietRow(stringResource(R.string.stocks_not_loaded))
+                ScreenerKind.NoBars -> StateBlock(
+                    stringResource(R.string.screener_building),
+                    stringResource(R.string.screener_building_home, StockTimes.clock(body?.scan?.nextRun) ?: BARS_TIME, body?.universe?.count ?: 0),
+                    gutter = inset,
+                )
+                ScreenerKind.NoScanYet -> StateBlock(stringResource(R.string.screener_no_scan), noScanBody(screen), gutter = inset)
+                ScreenerKind.Empty -> StateBlock(
+                    stringResource(R.string.screener_none),
+                    stringResource(R.string.screener_none_home, body?.scan?.codesOk ?: 0, StockTimes.clock(body?.scan?.lastRun) ?: "-"),
+                    gutter = inset,
+                )
+                ScreenerKind.List -> {
+                    whyLine(screen)?.let { Note(it, gutter = inset) }
+                    body?.candidates.orEmpty().take(HOME_ROWS).forEach { row ->
+                        CandidateRow(row, flag = false, muted = screen.muted, locale = locale, onOpen = onOpenStock, inset = inset, modifier = Modifier.clip(MaterialTheme.shapes.medium))
+                    }
+                }
+            }
         }
     }
 }
@@ -273,8 +293,8 @@ internal fun noScanBody(screen: ScreenerState): String =
 
 /** A state's title and one muted paragraph (board `.empty`). */
 @Composable
-internal fun StateBlock(title: String, body: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.s)) {
+internal fun StateBlock(title: String, body: String, modifier: Modifier = Modifier, gutter: Dp = Spacing.listGutter) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = gutter, vertical = Spacing.s)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
     }
@@ -282,12 +302,12 @@ internal fun StateBlock(title: String, body: String, modifier: Modifier = Modifi
 
 /** One muted `bodySmall` line on the gutter. */
 @Composable
-internal fun Note(text: String, modifier: Modifier = Modifier) {
+internal fun Note(text: String, modifier: Modifier = Modifier, gutter: Dp = Spacing.listGutter) {
     Text(
         text,
         style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.xs),
+        modifier = modifier.fillMaxWidth().padding(horizontal = gutter, vertical = Spacing.xs),
     )
 }
 

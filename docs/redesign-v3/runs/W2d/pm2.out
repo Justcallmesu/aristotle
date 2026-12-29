@@ -1,0 +1,27 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M54
+StocksHomeBlocksUiTest > a live watch row draws its sparkline and its change in the gain colour FAILED
+    java.lang.AssertionError at StocksHomeBlocksUiTest.kt:291
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 6s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M57
+StocksHomeBlocksUiTest > a live watch row draws its sparkline and its change in the gain colour FAILED
+    java.lang.AssertionError at StocksHomeBlocksUiTest.kt:281
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 6s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M59
+StocksHomeBlocksUiTest > the empty watchlist keeps its title, its text and a working Add button FAILED
+    java.lang.AssertionError at StocksHomeBlocksUiTest.kt:251
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 3s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M60
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0

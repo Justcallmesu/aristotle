@@ -62,6 +62,8 @@ import io.github.justcallmesu.aristotle.ui.chat.ChatLinks
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
 import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -76,25 +78,20 @@ import java.util.Locale
 internal fun BriefHomeCard(card: BriefCard, briefAt: String?, locale: Locale, onOpen: () -> Unit) {
     if (card == BriefCard.Unknown) return
     val line = briefCardLine(card, briefAt, locale, withLast = true)
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.s),
-    ) {
-        Row(
-            modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Spacing.l, vertical = Spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+    RowGroup(
+        rows = listOf {
+            SettingRowLayout(
+                modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
+                trailing = { Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            ) {
                 Text(stringResource(R.string.stocks_brief_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (card is BriefCard.Ready) {
                     Text(card.headline, style = AristotleTextStyles.newsHeadline, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.xs))
                 }
                 line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs)) }
             }
-            Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+        },
+    )
 }
 
 /**

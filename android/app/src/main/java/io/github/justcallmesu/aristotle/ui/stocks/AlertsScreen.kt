@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -36,8 +35,9 @@ import io.github.justcallmesu.aristotle.data.stocks.StockOpen
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
-import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import java.time.LocalDate
 import java.util.Locale
@@ -105,13 +105,14 @@ private fun AlertRow(alert: StockAlert, today: LocalDate, locale: Locale, onOpen
 internal fun AlertsHomeRow(feed: AlertFeed, locale: Locale, onOpen: () -> Unit) {
     val newest = feed.items.firstOrNull() ?: return
     val today = StockTimes.today(System.currentTimeMillis())
-    GroupedRows(1, modifier = Modifier.padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.s)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = Sizes.listRowHeight).padding(horizontal = Spacing.l, vertical = Spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painter = painterResource(R.drawable.ic_notifications), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(modifier = Modifier.weight(1f).padding(horizontal = Spacing.m).semantics(mergeDescendants = true) {}) {
+    RowGroup(
+        rows = listOf {
+            SettingRowLayout(
+                modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
+                twoLine = true,
+                leading = { Icon(painter = painterResource(R.drawable.ic_notifications), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                trailing = { Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            ) {
                 Text(
                     if (feed.unseen > 0) pluralStringResource(R.plurals.stocks_alerts_new, feed.unseen, feed.unseen) else stringResource(R.string.stocks_alerts),
                     style = MaterialTheme.typography.bodyLarge,
@@ -125,7 +126,6 @@ internal fun AlertsHomeRow(feed: AlertFeed, locale: Locale, onOpen: () -> Unit) 
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+        },
+    )
 }

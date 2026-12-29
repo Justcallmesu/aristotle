@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,12 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -43,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -50,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.serverEndpoint
+import io.github.justcallmesu.aristotle.data.stocks.BriefCard
 import io.github.justcallmesu.aristotle.data.stocks.HoldingsBody
 import io.github.justcallmesu.aristotle.data.stocks.MarketLine
 import io.github.justcallmesu.aristotle.data.stocks.MarketStatus
@@ -71,14 +70,16 @@ import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.data.stocks.StocksError
 import io.github.justcallmesu.aristotle.data.stocks.WatchEntry
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
+import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.components.LargePrimaryButton
 import io.github.justcallmesu.aristotle.ui.sessions.LocalStocksBarSink
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
 import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
 import io.github.justcallmesu.aristotle.ui.sessions.StocksBarActions
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
-import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import java.util.Locale
 
@@ -157,39 +158,45 @@ private fun StocksHomeList(
     val muted = !state.reachable
     val nowMillis by rememberMinuteClock()
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.l)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = Spacing.l),
+            verticalArrangement = Arrangement.spacedBy(Spacing.blockGap),
+        ) {
             // TBA2: today's brief and the alerts this phone missed, above the watchlist.
             brief?.let { b ->
-                item(key = "brief") {
-                    val card = b.card(StockTimes.today(nowMillis), StockTimes.timeOfDay(nowMillis))
-                    BriefHomeCard(card, b.briefAt, locale, onOpen = nav.openBrief)
-                }
+                val card = b.card(StockTimes.today(nowMillis), StockTimes.timeOfDay(nowMillis))
+                if (card != BriefCard.Unknown) item(key = "brief") { BlockItem { BriefHomeCard(card, b.briefAt, locale, onOpen = nav.openBrief) } }
             }
-            alerts?.let { a -> item(key = "alerts") { AlertsHomeRow(a.feed, locale, onOpen = nav.openAlerts) } }
+            // An empty item would still take a block gap, so the two that draw nothing are left out here.
+            alerts?.let { a -> if (a.feed.items.isNotEmpty()) item(key = "alerts") { BlockItem { AlertsHomeRow(a.feed, locale, onOpen = nav.openAlerts) } } }
             val watch = state.watchlist
-            item(key = "watch-header") {
-                SectionHeader(if (watch.isNullOrEmpty()) stringResource(R.string.stocks_watchlist) else stringResource(R.string.stocks_watchlist_count, watch.size))
-            }
             item(key = "watch") {
-                when {
-                    watch == null -> QuietLine(stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
-                    watch.isEmpty() -> EmptyWatchlist(enabled = state.reachable, onAdd = viewModel::openWatchSearch)
-                    else -> GroupedRows(watch.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index ->
-                        val entry = watch[index]
-                        WatchRow(entry, state.quotes, muted, screen?.labelsFor(entry.code).orEmpty(), muted || screen?.labelsMuted == true, locale, onOpen = nav.openStock, onActions = viewModel::openWatchActions)
+                BlockItem {
+                    when {
+                        watch == null -> RowGroup(
+                            rows = listOf { QuietRow(stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded)) },
+                            title = stringResource(R.string.stocks_watchlist),
+                        )
+                        watch.isEmpty() -> EmptyWatchlist(enabled = state.reachable, onAdd = viewModel::openWatchSearch)
+                        else -> WatchlistBlock(watch, state.quotes, muted, { screen?.labelsFor(it).orEmpty() }, muted || screen?.labelsMuted == true, locale, nav.openStock, viewModel::openWatchActions)
                     }
                 }
             }
             if (screen != null) {
-                item(key = "screener") { ScreenerHomeSection(screen.homeState, locale, onOpenPage = nav.openScreener, onOpenStock = nav.openStock) }
+                item(key = "screener") { BlockItem { ScreenerHomeSection(screen.homeState, locale, onOpenPage = nav.openScreener, onOpenStock = nav.openStock) } }
             }
-            item(key = "hold-header") { SectionHeader(stringResource(R.string.stocks_holdings)) }
             item(key = "hold") {
-                val holdings = state.holdings
-                when {
-                    holdings == null -> if (watch != null) QuietLine(stringResource(R.string.stocks_loading))
-                    holdings.holdings.isEmpty() -> NoHoldingsRow(enabled = state.reachable, onAdd = viewModel::addHolding)
-                    else -> HoldingsCard(holdings, muted, onOpen = nav.openHoldings)
+                BlockItem {
+                    val holdings = state.holdings
+                    when {
+                        holdings == null -> if (watch != null) RowGroup(
+                            rows = listOf { QuietRow(stringResource(R.string.stocks_loading)) },
+                            title = stringResource(R.string.stocks_holdings),
+                        )
+                        holdings.holdings.isEmpty() -> NoHoldingsRow(enabled = state.reachable, onAdd = viewModel::addHolding)
+                        else -> HoldingsCard(holdings, muted, onOpen = nav.openHoldings)
+                    }
                 }
             }
             item(key = "news-header") { NewsHeader(nav.openNews) }
@@ -198,8 +205,20 @@ private fun StocksHomeList(
     }
 }
 
+/** A block sits [Spacing.blockGutter] from the screen edge; the news strip scrolls to the edge, so it does not use this. */
+@Composable
+private fun BlockItem(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = Spacing.blockGutter), content = content)
+}
+
+/** One muted line as a row of a block (a loading or not-loaded state). */
+@Composable
+internal fun QuietRow(text: String) {
+    SettingRowLayout(twoLine = false) { Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
 /**
- * The market line (stocks-notes §3 `MarketStatusLine`): the session state, then "Prices ~10 min delayed · as of 10:42".
+ * The market line (stocks-notes §3 `MarketStatusLine`) as a caption: the session state, then "Prices ~10 min delayed · as of 10:42".
  * Offline it becomes Retry now and the time the prices are from; "Offline since" is the PC chip's (MP6c, said once).
  */
 @Composable
@@ -207,7 +226,9 @@ private fun MarketStatusLine(link: LinkState, quotes: QuotesBody?, problem: Stoc
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val small = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)
     val today = StockTimes.today(System.currentTimeMillis())
-    Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+    // Same inset as the text of a block row: the block's gutter plus its padding.
+    val inset = Spacing.blockGutter + Spacing.blockPadding
+    Column(modifier = Modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = Spacing.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         if (link is LinkState.Offline) {
             // "Offline since" is the PC chip's status text (polite live region, §5); said here too it would show and be announced
             // twice. This line keeps what the chip does not say: Retry now and the time the prices are from.
@@ -219,7 +240,7 @@ private fun MarketStatusLine(link: LinkState, quotes: QuotesBody?, problem: Stoc
             }
             return@Column
         }
-        Text(text = marketText(quotes?.market, today, locale, link), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = marketText(quotes?.market, today, locale, link), style = small, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         quotes?.let {
             val line = if (it.market.state == MarketStatus.CLOSED) R.string.stocks_closing_prices else R.string.stocks_prices_delayed
             Text(stringResource(line, asOfText(it, today, locale)), style = small, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -245,6 +266,24 @@ private fun marketText(market: MarketStatus?, today: java.time.LocalDate, locale
 private fun asOfText(quotes: QuotesBody, today: java.time.LocalDate, locale: Locale): String =
     StockTimes.dayClock(quotes.asOf, today, locale) ?: StockFormat.missing
 
+/** The watchlist as one block of two-line rows, titled "Watchlist · N". */
+@Composable
+internal fun WatchlistBlock(
+    watch: List<WatchEntry>,
+    quotes: QuotesBody?,
+    offline: Boolean,
+    labelsFor: (String) -> List<SetupLabel>,
+    labelsMuted: Boolean,
+    locale: Locale,
+    onOpen: (String) -> Unit,
+    onActions: (String) -> Unit,
+) {
+    RowGroup(
+        rows = watch.map { entry -> { WatchRow(entry, quotes, offline, labelsFor(entry.code), labelsMuted, locale, onOpen, onActions) } },
+        title = stringResource(R.string.stocks_watchlist_count, watch.size),
+    )
+}
+
 /**
  * Two-line watchlist row (Q93, 64 dp): code + name, sparkline, last price + change. Tap opens; long press moves or removes.
  * TSC3: when a setup fired on it, a label line under the name (the best label and "+N"; Q106 bearish in loss colours), and
@@ -261,104 +300,112 @@ private fun WatchRow(entry: WatchEntry, quotes: QuotesBody?, offline: Boolean, l
     // Plain digits for speech: a grouped "9.875" is read as a decimal by an English voice.
     val spoken = if (labels.isEmpty()) "" else ". " + labelsSpoken(labels, locale)
     val description = stringResource(R.string.stocks_row_description, entry.code, name, quote?.price?.toString() ?: StockFormat.missing, changeWords(change)) + spoken
-    Row(
+    SettingRowLayout(
         modifier = Modifier
-            .fillMaxWidth()
             .combinedClickable(onClick = { onOpen(entry.code) }, onLongClick = { onActions(entry.code) }, role = Role.Button)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
                 onLongClick(label = actionsLabel) { onActions(entry.code); true }
+            },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                quote?.let { Sparkline(it.spark, it.prevClose, change.direction, muted) }
+                Column(modifier = Modifier.width(PRICE_COLUMN), horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = priceText(quote?.price),
+                        style = AristotleTextStyles.stockPrice,
+                        color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    ChangeText(change, muted = muted)
+                }
             }
-            .heightIn(min = WATCH_ROW_HEIGHT)
-            .padding(horizontal = Spacing.l, vertical = WATCH_ROW_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        },
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = entry.code, style = AristotleTextStyles.stockCode, maxLines = 1)
-            Text(text = name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (labels.isNotEmpty()) LabelLine(labels, max = 1, muted = labelsMuted, locale = locale, modifier = Modifier.padding(top = Spacing.xs))
-        }
-        quote?.let { Sparkline(it.spark, it.prevClose, change.direction, muted) }
-        Column(modifier = Modifier.width(PRICE_COLUMN), horizontalAlignment = Alignment.End) {
+        Text(text = entry.code, style = AristotleTextStyles.stockCode, maxLines = 1)
+        Text(text = name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (labels.isNotEmpty()) LabelLine(labels, max = 1, muted = labelsMuted, locale = locale, modifier = Modifier.padding(top = Spacing.xs))
+    }
+}
+
+/** The empty watchlist as one block: the "Watchlist" title, the empty text and the Add button (board `home_empty`). */
+@Composable
+internal fun EmptyWatchlist(enabled: Boolean, onAdd: () -> Unit) {
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Spacing.s)) {
             Text(
-                text = priceText(quote?.price),
-                style = AristotleTextStyles.stockPrice,
-                color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                text = stringResource(R.string.stocks_watchlist),
+                style = AristotleTextStyles.blockTitle,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs).semantics { heading() },
             )
-            ChangeText(change, muted = muted)
+            Column(modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+                Text(text = stringResource(R.string.stocks_watchlist_empty), style = AristotleTextStyles.blockTitle, modifier = Modifier.semantics { heading() })
+                Text(
+                    text = stringResource(R.string.stocks_watchlist_empty_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.m),
+                )
+                LargePrimaryButton(text = stringResource(R.string.stocks_add_stock), onClick = onAdd, icon = painterResource(R.drawable.ic_add), enabled = enabled)
+            }
         }
     }
 }
 
+/** No holdings: one row of a block with + (board `home_empty`). */
 @Composable
-private fun EmptyWatchlist(enabled: Boolean, onAdd: () -> Unit) {
-    Column(modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.s)) {
-        Text(text = stringResource(R.string.stocks_watchlist_empty), style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = stringResource(R.string.stocks_watchlist_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.m),
-        )
-        FilledTonalButton(onClick = onAdd, enabled = enabled, shape = ButtonShape) {
-            Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(Spacing.s))
-            Text(stringResource(R.string.stocks_add_stock))
-        }
-    }
-}
-
-/** No holdings: one grouped row with + (board "Empty"). */
-@Composable
-private fun NoHoldingsRow(enabled: Boolean, onAdd: () -> Unit) {
-    GroupedRows(1, modifier = Modifier.padding(horizontal = Spacing.listGutter)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onAdd).heightIn(min = Sizes.listRowHeight).padding(horizontal = Spacing.l, vertical = Spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+internal fun NoHoldingsRow(enabled: Boolean, onAdd: () -> Unit) {
+    RowGroup(
+        rows = listOf {
+            SettingRowLayout(
+                modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onAdd),
+                trailing = { Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            ) {
                 Text(stringResource(R.string.stocks_no_holdings), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.stocks_no_holdings_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+        },
+        title = stringResource(R.string.stocks_holdings),
+    )
 }
 
-/** The holdings card (`large`, `surfaceContainerLow`): "N stocks · value", the value, P/L after fees and today. Opens Holdings. */
+/** The holdings block: "N stocks · value", the value, P/L after fees and today, a chevron. The body under the title opens Holdings. */
 @Composable
-private fun HoldingsCard(holdings: HoldingsBody, offline: Boolean, onOpen: () -> Unit) {
+internal fun HoldingsCard(holdings: HoldingsBody, offline: Boolean, onOpen: () -> Unit) {
     val total = holdings.total
     val muted = offline || holdings.holdings.any { it.stale }
     val count = holdings.holdings.size
     val value = StockFormat.orDash(total.value, StockFormat::rupiah)
     val description = stringResource(R.string.stocks_holdings_card_description, pluralStringResource(R.plurals.stocks_count, count, count), value)
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter),
-    ) {
-        Column(
-            modifier = Modifier
-                .clickable(role = Role.Button, onClick = onOpen)
-                .semantics { contentDescription = description }
-                .padding(horizontal = Spacing.l, vertical = Spacing.m),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.stocks_holdings_value_label, pluralStringResource(R.plurals.stocks_count, count, count)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(CHEVRON))
-            }
-            Text(text = value, style = AristotleTextStyles.stockValue, color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-            Row(modifier = Modifier.padding(top = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
-                LabelledChange(stringResource(R.string.stocks_pl_after_fees), StockChanges.profit(total.pl, total.plPct), muted)
-                LabelledChange(stringResource(R.string.stocks_today), StockChanges.today(total.today), muted)
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Spacing.s)) {
+            Text(
+                text = stringResource(R.string.stocks_holdings),
+                style = AristotleTextStyles.blockTitle,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs).semantics { heading() },
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(role = Role.Button, onClick = onOpen)
+                    .semantics { contentDescription = description }
+                    .padding(horizontal = Spacing.m, vertical = Spacing.s),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.stocks_holdings_value_label, pluralStringResource(R.plurals.stocks_count, count, count)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(CHEVRON))
+                }
+                Text(text = value, style = AristotleTextStyles.stockValue, color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                Row(modifier = Modifier.padding(top = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
+                    LabelledChange(stringResource(R.string.stocks_pl_after_fees), StockChanges.profit(total.pl, total.plPct), muted)
+                    LabelledChange(stringResource(R.string.stocks_today), StockChanges.today(total.today), muted)
+                }
             }
         }
     }
@@ -375,7 +422,7 @@ internal fun LabelledChange(label: String, change: io.github.justcallmesu.aristo
 @Composable
 private fun NewsHeader(onAll: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f)) { SectionHeader(stringResource(R.string.stocks_news)) }
+        Box(modifier = Modifier.weight(1f)) { SectionHeader(stringResource(R.string.stocks_news), gutter = Spacing.blockGutter + Spacing.blockPadding) }
         TextButton(onClick = onAll, shape = ButtonShape) {
             Text(stringResource(R.string.stocks_all_news))
             Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
@@ -387,18 +434,19 @@ private fun NewsHeader(onAll: () -> Unit) {
 @Composable
 private fun NewsStrip(state: StocksUiState, muted: Boolean, nav: StocksNav, locale: Locale) {
     val news = state.news
+    val gutter = Spacing.blockGutter + Spacing.blockPadding
     when {
-        news == null -> state.newsProblem?.let { QuietLine(stringResource(R.string.stocks_news_failed, stocksErrorText(it))) }
-            ?: if (state.reachable) QuietLine(stringResource(R.string.stocks_loading)) else Unit
-        news.items.isEmpty() -> QuietLine(stringResource(R.string.stocks_news_empty))
+        news == null -> state.newsProblem?.let { QuietLine(stringResource(R.string.stocks_news_failed, stocksErrorText(it)), gutter) }
+            ?: if (state.reachable) QuietLine(stringResource(R.string.stocks_loading), gutter) else Unit
+        news.items.isEmpty() -> QuietLine(stringResource(R.string.stocks_news_empty), gutter)
         else -> {
             val cards = rememberLazyListState()
             val openLink = rememberLinkOpener()
             LazyRow(
                 state = cards,
                 flingBehavior = rememberSnapFlingBehavior(cards, SnapPosition.Start),
-                contentPadding = PaddingValues(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.xs, bottom = Spacing.s),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                contentPadding = PaddingValues(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.xs, bottom = Spacing.s),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.blockGap),
             ) {
                 items(news.items.take(NEWS_STRIP_SIZE), key = { "news-${it.id}-${it.link}" }) { item ->
                     NewsCard(item, state, muted, locale, onOpen = { openLink(item.link) }, onStock = nav.openStock)
@@ -411,13 +459,9 @@ private fun NewsStrip(state: StocksUiState, muted: Boolean, nav: StocksNav, loca
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewsCard(item: NewsItem, state: StocksUiState, muted: Boolean, locale: Locale, onOpen: () -> Unit, onStock: (String) -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.width(NEWS_CARD_WIDTH).heightIn(min = NEWS_CARD_MIN_HEIGHT),
-    ) {
+    Block(modifier = Modifier.width(NEWS_CARD_WIDTH).heightIn(min = NEWS_CARD_MIN_HEIGHT)) {
         Column(
-            modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Spacing.l, vertical = Spacing.m),
+            modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Spacing.blockPadding, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(NEWS_GAP),
         ) {
             Text(text = newsMeta(item, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -464,8 +508,6 @@ internal fun StocksMessages(message: StocksMessage?, snackbar: SnackbarHostState
 internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.ENGLISH
 
 private val CHEVRON = 20.dp
-private val WATCH_ROW_HEIGHT = 64.dp
-private val WATCH_ROW_PADDING = 10.dp
 private val PRICE_COLUMN = 112.dp
 private val NEWS_CARD_WIDTH = 272.dp
 private val NEWS_CARD_MIN_HEIGHT = 140.dp

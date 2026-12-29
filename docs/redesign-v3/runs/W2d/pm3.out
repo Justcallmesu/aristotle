@@ -1,0 +1,10 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M60
+StocksHomeBlocksUiTest > the empty watchlist keeps its title, its text and a working Add button FAILED
+    java.lang.AssertionError at StocksHomeBlocksUiTest.kt:248
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 44s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
