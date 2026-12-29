@@ -53,7 +53,7 @@ class PcSettingsUiTest {
         assertTrue(settings.contains("rememberSaveable { mutableStateOf(pcs.active?.pcId) }"))
         assertTrue(settings.contains("secondaryContainer"))
         assertTrue(settings.contains("MaterialTheme.shapes.extraSmall"))
-        val section = PcUi.between(connection, "internal fun ConnectionSection", "SubHeader(stringResource(R.string.settings_saved_addresses))")
+        val section = PcUi.between(connection, "internal fun ConnectionSection", "title = stringResource(R.string.settings_saved_addresses)")
         assertTrue("PCs list, then the fingerprint, then the addresses", section.indexOf("PcListSection(pcs, link)") < section.indexOf("FingerprintBlock(pin)"))
     }
 

@@ -120,11 +120,9 @@ fun SettingsScreen(
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             // The list shows its own hero title, so its bar is the back button alone.
             SubPageTopBar(if (page == null) "" else stringResource(page.title), actions.onBack)
-            // Stocks settings keep their own gutter and gaps until W2c2 moves them onto blocks.
-            val blocks = page != SettingsPage.Stocks
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (blocks) Spacing.blockGutter else Spacing.listGutter),
-                verticalArrangement = Arrangement.spacedBy(if (blocks) Spacing.blockGap else Spacing.l),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.blockGutter),
+                verticalArrangement = Arrangement.spacedBy(Spacing.blockGap),
             ) {
                 when (page) {
                     null -> SettingsList(

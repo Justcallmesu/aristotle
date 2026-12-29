@@ -3,7 +3,6 @@ package io.github.justcallmesu.aristotle.ui.stocks
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
-import androidx.compose.ui.Alignment
 import io.github.justcallmesu.aristotle.data.stocks.AutoRuns
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -45,8 +43,12 @@ import io.github.justcallmesu.aristotle.data.stocks.FeeInput
 import io.github.justcallmesu.aristotle.data.stocks.FieldProblem
 import io.github.justcallmesu.aristotle.data.stocks.StockFees
 import io.github.justcallmesu.aristotle.data.stocks.StockFormat
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
+import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRow
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+import io.github.justcallmesu.aristotle.ui.theme.FieldShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /**
@@ -67,15 +69,15 @@ fun StocksSettingsSection(viewModel: StocksViewModel, onOpenScreener: (() -> Uni
 }
 
 @Composable
-private fun FeesBlock(fees: StockFees?, online: Boolean, saving: Boolean, problem: String?, onSave: (StockFees) -> Unit) {
+internal fun FeesBlock(fees: StockFees?, online: Boolean, saving: Boolean, problem: String?, onSave: (StockFees) -> Unit) {
     var buy by rememberSaveable(fees) { mutableStateOf(fees?.let { FeeInput.text(it.buyPct) }.orEmpty()) }
     var sell by rememberSaveable(fees) { mutableStateOf(fees?.let { FeeInput.text(it.sellPct) }.orEmpty()) }
     val buyParsed = FeeInput.parse(buy)
     val sellParsed = FeeInput.parse(sell)
     val changed = fees != null && (buyParsed.value != fees.buyPct || sellParsed.value != fees.sellPct)
-    GroupedRows(1) {
-        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Text(stringResource(R.string.stocks_fees_title), style = MaterialTheme.typography.bodyLarge)
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text(stringResource(R.string.stocks_fees_title), style = AristotleTextStyles.blockTitle)
             Text(
                 text = problem ?: stringResource(if (fees == null) R.string.stocks_fees_loading else R.string.stocks_fees_body),
                 style = MaterialTheme.typography.bodyMedium,
@@ -120,7 +122,15 @@ private fun FeeField(value: String, onValue: (String) -> Unit, label: String, pr
         enabled = enabled,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-        shape = MaterialTheme.shapes.small,
+        shape = FieldShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = AristotleSurfaces.onBlock,
+            unfocusedContainerColor = AristotleSurfaces.onBlock,
+            errorContainerColor = AristotleSurfaces.onBlock,
+            disabledContainerColor = AristotleSurfaces.onBlock,
+            unfocusedBorderColor = Color.Transparent,
+            disabledBorderColor = Color.Transparent,
+        ),
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -145,87 +155,81 @@ private fun AlertsBlock(viewModel: StockAlertsViewModel, snackbar: SnackbarHostS
     }
     val runs = state.autoRuns
     val on = state.alertsOn
-    GroupedRows(1) {
-        Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, top = Spacing.s, bottom = Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().toggleable(
-                    value = on == true,
-                    enabled = on != null && state.reachable && !state.saving,
-                    role = Role.Switch,
-                    onValueChange = viewModel::setAlertsOn,
-                ).padding(vertical = Spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.stocks_alerts_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = on == true, onCheckedChange = null, enabled = on != null && state.reachable && !state.saving)
-            }
-            Text(
-                stringResource(R.string.stocks_alerts_switch_body, runs?.cap ?: AutoRuns.DEFAULT_CAP),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val status = when {
-                state.jobsProblem != null && state.jobs == null -> stocksErrorText(state.jobsProblem!!)
-                state.jobs == null && state.reachable -> stringResource(R.string.stocks_loading)
-                state.jobs == null -> stringResource(R.string.stocks_not_loaded)
-                else -> null
-            }
-            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            runs?.let {
-                Text(
-                    stringResource(R.string.stocks_auto_runs_today, it.used, it.cap),
-                    style = AristotleTextStyles.tabular(MaterialTheme.typography.bodyMedium),
-                    modifier = Modifier.padding(top = Spacing.s),
+    RowGroup(
+        listOf(
+            {
+                SettingRow(
+                    title = stringResource(R.string.stocks_alerts_switch),
+                    body = stringResource(R.string.stocks_alerts_switch_body, runs?.cap ?: AutoRuns.DEFAULT_CAP),
+                    modifier = Modifier.toggleable(
+                        value = on == true,
+                        enabled = on != null && state.reachable && !state.saving,
+                        role = Role.Switch,
+                        onValueChange = viewModel::setAlertsOn,
+                    ),
+                    trailing = { Switch(checked = on == true, onCheckedChange = null, enabled = on != null && state.reachable && !state.saving) },
                 )
-            }
-            Text(stringResource(R.string.stocks_alerts_q109), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.s))
-        }
-    }
+            },
+            {
+                Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.m, end = Spacing.m, top = Spacing.xs, bottom = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    val status = when {
+                        state.jobsProblem != null && state.jobs == null -> stocksErrorText(state.jobsProblem!!)
+                        state.jobs == null && state.reachable -> stringResource(R.string.stocks_loading)
+                        state.jobs == null -> stringResource(R.string.stocks_not_loaded)
+                        else -> null
+                    }
+                    status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    runs?.let {
+                        Text(
+                            stringResource(R.string.stocks_auto_runs_today, it.used, it.cap),
+                            style = AristotleTextStyles.tabular(MaterialTheme.typography.bodyMedium),
+                            modifier = Modifier.padding(top = Spacing.s),
+                        )
+                    }
+                    Text(stringResource(R.string.stocks_alerts_q109), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.s))
+                }
+            },
+        ),
+    )
 }
 
 /** "Screener": setups, liquidity floor, scan interval and the stock list, on its own page. */
 @Composable
-private fun ScreenerBlock(onOpen: () -> Unit) {
-    GroupedRows(1) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text(stringResource(R.string.screener_settings_row), style = MaterialTheme.typography.bodyLarge) },
-            supportingContent = {
-                Text(stringResource(R.string.screener_settings_row_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            trailingContent = { Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
-        )
-    }
+internal fun ScreenerBlock(onOpen: () -> Unit) {
+    RowGroup(
+        listOf {
+            SettingRow(
+                title = stringResource(R.string.screener_settings_row),
+                body = stringResource(R.string.screener_settings_row_body),
+                modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
+                trailing = { Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            )
+        },
+    )
 }
 
 /** "Broker app · Ajaib": Open when installed; otherwise it says so and offers nothing (Q94). Checked again on resume. */
 @Composable
-private fun BrokerBlock() {
+internal fun BrokerBlock() {
     val context = LocalContext.current
     var installed by remember { mutableStateOf(BrokerApp.launchIntent(context) != null) }
     LifecycleResumeEffect(Unit) {
         installed = BrokerApp.launchIntent(context) != null
         onPauseOrDispose { }
     }
-    GroupedRows(1) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text(stringResource(R.string.stocks_broker_app, BrokerApp.NAME), style = MaterialTheme.typography.bodyLarge) },
-            supportingContent = {
-                Text(
-                    stringResource(if (installed) R.string.stocks_broker_installed else R.string.stocks_broker_missing, BrokerApp.NAME),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            trailingContent = if (installed) {
-                { TextButton(onClick = { BrokerApp.open(context) }, shape = ButtonShape) { Text(stringResource(R.string.stocks_broker_open)) } }
-            } else {
-                null
-            },
-        )
-    }
+    RowGroup(
+        listOf {
+            SettingRow(
+                title = stringResource(R.string.stocks_broker_app, BrokerApp.NAME),
+                body = stringResource(if (installed) R.string.stocks_broker_installed else R.string.stocks_broker_missing, BrokerApp.NAME),
+                trailing = if (installed) {
+                    { TextButton(onClick = { BrokerApp.open(context) }, shape = ButtonShape) { Text(stringResource(R.string.stocks_broker_open)) } }
+                } else {
+                    null
+                },
+            )
+        },
+    )
 }
 
 private const val MAX_FEE_CHARS = 8

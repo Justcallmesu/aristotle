@@ -36,9 +36,8 @@ import io.github.justcallmesu.aristotle.data.LogEntry
 import io.github.justcallmesu.aristotle.data.LogKind
 import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.OfflineReason
-import io.github.justcallmesu.aristotle.ui.components.GroupedRowGap
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
-import io.github.justcallmesu.aristotle.ui.components.groupedRowShape
+import io.github.justcallmesu.aristotle.ui.sessions.BlockSlice
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import java.util.Date
@@ -58,25 +57,21 @@ fun ConnectionHistoryScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                     text = stringResource(R.string.history_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.l),
+                    modifier = Modifier.padding(horizontal = Spacing.blockGutter + Spacing.blockPadding, vertical = Spacing.l),
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = Spacing.listGutter, end = Spacing.listGutter, bottom = Spacing.xxl),
-                    verticalArrangement = Arrangement.spacedBy(GroupedRowGap),
+                    contentPadding = PaddingValues(start = Spacing.blockGutter, end = Spacing.blockGutter, bottom = Spacing.xxl),
                 ) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = viewModel::clearHistory, shape = ButtonShape) { Text(stringResource(R.string.history_clear)) }
                         }
                     }
+                    // One block drawn in slices, so the list stays lazy (as Home's History).
                     itemsIndexed(entries) { index, entry ->
-                        Surface(
-                            shape = groupedRowShape(index, entries.size),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { HistoryRow(entry) }
+                        BlockSlice(first = index == 0, last = index == entries.lastIndex) { HistoryRow(entry) }
                     }
                 }
             }

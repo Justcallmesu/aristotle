@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
@@ -20,6 +21,9 @@ import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /** Longer titles drop to the block-title size (the board's `.w-top`); at large font scale either size wraps rather than cuts. */
 private const val SUB_PAGE_LONG_TITLE = 14
+
+/** A title can be user text (a cron job's name): it wraps, then is cut at this many lines. */
+private const val SUB_PAGE_TITLE_LINES = 3
 
 /**
  * Top bar of a page below the session list: the square back button and the page title in Literata. A blank [title] draws
@@ -37,6 +41,8 @@ fun SubPageTopBar(title: String, onBack: () -> Unit) {
             Text(
                 text = title,
                 style = if (title.length > SUB_PAGE_LONG_TITLE) AristotleTextStyles.blockTitle else AristotleTextStyles.pcName,
+                maxLines = SUB_PAGE_TITLE_LINES,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
         }

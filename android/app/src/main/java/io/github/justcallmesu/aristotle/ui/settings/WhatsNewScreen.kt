@@ -3,6 +3,7 @@ package io.github.justcallmesu.aristotle.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.ui.chat.ChatMarkdown
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +45,7 @@ fun WhatsNewScreen(onBack: () -> Unit) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xs, bottom = Spacing.xxl),
+                    .padding(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.xs, bottom = Spacing.xxl),
             ) {
                 when {
                     loaded == null -> Unit
@@ -51,8 +53,11 @@ fun WhatsNewScreen(onBack: () -> Unit) {
                         text = stringResource(R.string.whats_new_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Spacing.blockPadding),
                     )
-                    else -> ChatMarkdown(loaded, streaming = false)
+                    else -> Block(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding)) { ChatMarkdown(loaded, streaming = false) }
+                    }
                 }
             }
         }

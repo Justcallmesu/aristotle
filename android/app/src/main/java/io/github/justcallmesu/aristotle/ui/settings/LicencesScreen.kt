@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +34,9 @@ import io.github.justcallmesu.aristotle.data.LicenceCatalog
 import io.github.justcallmesu.aristotle.data.LicenceComponent
 import io.github.justcallmesu.aristotle.data.LicenceDetail
 import io.github.justcallmesu.aristotle.data.Licences
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
+import io.github.justcallmesu.aristotle.ui.sessions.BlockSlice
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
@@ -90,28 +93,31 @@ private fun Message(text: String) {
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
+        modifier = Modifier.padding(horizontal = Spacing.blockGutter + Spacing.blockPadding, vertical = Spacing.xs),
     )
 }
 
 @Composable
 private fun LicenceList(catalog: LicenceCatalog, onOpen: (LicenceComponent) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(catalog.components, key = ::componentKey) { component ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Sizes.listRowHeight)
-                    .clickable { onOpen(component) }
-                    .padding(horizontal = Spacing.xxl, vertical = Spacing.s),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(component.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    Licences.subline(catalog, component),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Spacing.blockGutter, end = Spacing.blockGutter, bottom = Spacing.xxl)) {
+        // One block drawn in slices, so the long list stays lazy (as Home's History).
+        itemsIndexed(catalog.components, key = { _, c -> componentKey(c) }) { index, component ->
+            BlockSlice(first = index == 0, last = index == catalog.components.lastIndex) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Sizes.listRowHeight)
+                        .clickable { onOpen(component) }
+                        .padding(horizontal = Spacing.blockPadding, vertical = Spacing.s),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(component.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        Licences.subline(catalog, component),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -124,24 +130,28 @@ private fun LicenceText(detail: LicenceDetail) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xs, bottom = Spacing.xxl),
+            .padding(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.xs, bottom = Spacing.xxl),
     ) {
-        Text(c.name + " " + c.version, style = MaterialTheme.typography.titleMedium)
-        if (c.copyright.isNotBlank()) Text(c.copyright, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.xs))
-        Text(
-            stringResource(R.string.licences_licence_label, detail.licenceName ?: c.licence),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.l),
-        )
-        detail.notice?.let { notice ->
-            Text(stringResource(R.string.licences_notice_heading), style = MaterialTheme.typography.titleSmall)
-            Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.l))
+        Block(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding)) {
+                Text(c.name + " " + c.version, style = MaterialTheme.typography.titleMedium)
+                if (c.copyright.isNotBlank()) Text(c.copyright, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.xs))
+                Text(
+                    stringResource(R.string.licences_licence_label, detail.licenceName ?: c.licence),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.l),
+                )
+                detail.notice?.let { notice ->
+                    Text(stringResource(R.string.licences_notice_heading), style = MaterialTheme.typography.titleSmall)
+                    Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.l))
+                }
+                Text(
+                    detail.text ?: stringResource(R.string.licences_text_missing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (detail.text == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
-        Text(
-            detail.text ?: stringResource(R.string.licences_text_missing),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (detail.text == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
     }
 }

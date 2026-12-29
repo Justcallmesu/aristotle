@@ -31,7 +31,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -202,15 +201,45 @@ class SettingsBlocksUiTest {
         rule.onNode(hasText("192.168.1.20:8443") and hasText("Wi-Fi (LAN) · typed · worked 2 min ago")).assertExists()
     }
 
-    @Test
-    fun `the longest Indonesian sub page title wraps at font scale 1_5 instead of being cut`() {
-        val title = "Biarkan Aristotle tetap berjalan"
-        content(fontScale = 1.5f) { SubPageTopBar(title = title, onBack = {}) }
+    private fun titleLayout(title: String): TextLayoutResult {
         val node = rule.onNodeWithText(title).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-        val layout = results.first()
-        assertEquals("no line limit", Int.MAX_VALUE, layout.layoutInput.maxLines)
-        assertTrue("not cut with an ellipsis", layout.layoutInput.overflow != TextOverflow.Ellipsis)
+        return results.first()
+    }
+
+    @Test
+    fun `the longest Indonesian sub page title wraps onto more than one line at font scale 1_5 and fits its bar`() {
+        val title = "Biarkan Aristotle tetap berjalan"
+        content(fontScale = 1.5f) { Box(Modifier.testTag("bar")) { SubPageTopBar(title = title, onBack = {}) } }
+        val layout = titleLayout(title)
+        assertTrue("wraps: ${layout.lineCount} lines", layout.lineCount >= 2)
+        assertTrue("every line is shown", !layout.hasVisualOverflow)
+        val bar = rule.onNodeWithTag("bar").fetchSemanticsNode().boundsInRoot
+        val text = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+        assertTrue("the bar is at least as tall as the title: ${bar.height} < ${text.height}", bar.height >= text.height)
+    }
+
+    @Test
+    fun `a very long sub page title is cut at three lines`() {
+        val title = "Morning check of every disk on the home server and the backup box ".repeat(6).trim()
+        content { SubPageTopBar(title = title, onBack = {}) }
+        val layout = titleLayout(title)
+        assertEquals("three lines", 3, layout.lineCount)
+        assertTrue("the rest is cut", layout.hasVisualOverflow)
+    }
+
+    @Test
+    fun `at font scale 0_5 a row with a body is exactly 64 dp and one without exactly 56 dp`() {
+        content(fontScale = 0.5f) {
+            RowGroup(
+                listOf(
+                    { SettingRow(title = "Two", body = "lines", modifier = Modifier.testTag("two")) },
+                    { SettingRow(title = "One", body = "", modifier = Modifier.testTag("one")) },
+                ),
+            )
+        }
+        assertEquals("with a body", px(64), rule.onNodeWithTag("two").fetchSemanticsNode().boundsInRoot.height, 1f)
+        assertEquals("without a body", px(56), rule.onNodeWithTag("one").fetchSemanticsNode().boundsInRoot.height, 1f)
     }
 }

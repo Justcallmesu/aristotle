@@ -29,3 +29,8 @@ Reported once, at the end of the feature.
 | S22 | W2c3 review NIT-2 (`SubPageTopBar.kt:31-32`) | Wrapped title: back button top-aligned, vertical padding on the text | Look at large font only |
 | S23 | W2c3 review NIT-3 (`SettingsBlocksUiTest.kt:191-203`) | Merged-node test on the real About / saved-address rows; assert a switch row's role | Test precision |
 | S24 | W2c3 review FYI | `ic_arrow_back` not auto-mirrored for RTL (pre-existing; app ships en/id only) | Only matters for an RTL language |
+| S25 | W2c2 review NIT-2/3 (`SettingsBlocksUiTest.kt:224-230`, `SubPageTopBar.kt:22`) | Three-line title test asserts the ellipsis; KDoc says "cut at 3 lines" | Test precision / stale comment |
+| S26 | W2c2 review NIT-4 | Broker "Open" tonal per board (text today); fees block title marked as heading | Look / a11y polish |
+| S27 | W2c2 review NIT-5 | Same top padding on every settings page (4 dp on some, 0 on others) | Look polish |
+| S28 | W2c2 builder + review | Licences list subline "2.001 · Licence: SIL OFL 1.1" per board (list today omits "Licence:") | Text; user's call |
+| S29 | W2c2 review FYI | Clear history has no confirm (before and after); one tap empties the 7-day log | Behaviour; user's call |

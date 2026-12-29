@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +44,7 @@ import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.background.SystemSettings
 import io.github.justcallmesu.aristotle.data.AppSettings
 import io.github.justcallmesu.aristotle.data.GuideStep
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
@@ -70,14 +70,15 @@ fun BatteryGuideScreen(settings: AppSettings, xiaomi: Boolean, onBack: () -> Uni
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xs, bottom = Spacing.xxl),
+                    .padding(start = Spacing.blockGutter, end = Spacing.blockGutter, top = Spacing.xs, bottom = Spacing.xxl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.blockGap),
             ) {
                 Text(
                     text = stringResource(if (xiaomi) R.string.guide_body_xiaomi else R.string.guide_body_other),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.blockPadding),
                 )
-                Spacer(Modifier.height(Spacing.m))
                 StepRow(1, stringResource(R.string.guide_step_optimisation), stringResource(R.string.guide_step_optimisation_body), optimisationOff) {
                     if (optimisationOff) DoneLine() else OpenSettingsButton { SystemSettings.openBatteryOptimisation(context) }
                 }
@@ -105,22 +106,24 @@ private fun HyperOsStep(
     onOpen: () -> Unit,
 ) {
     val marked = step in marks
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     StepRow(number, stringResource(title), stringResource(body), done = marked) {
         OpenSettingsButton(onOpen)
         MarkedCheck(marked) { settings.markGuide(step, it) }
     }
 }
 
+/** One step, one block (the board's wave-2 look); the badge, texts and actions are as before. */
 @Composable
 private fun StepRow(number: Int, title: String, body: String, done: Boolean, actions: @Composable () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.l)) {
-        StepBadge(number, done)
-        Column(modifier = Modifier.padding(start = Spacing.m).weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
-            Text(text = body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(Spacing.xs))
-            actions()
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding)) {
+            StepBadge(number, done)
+            Column(modifier = Modifier.padding(start = Spacing.m).weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall)
+                Text(text = body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(Spacing.xs))
+                actions()
+            }
         }
     }
 }
