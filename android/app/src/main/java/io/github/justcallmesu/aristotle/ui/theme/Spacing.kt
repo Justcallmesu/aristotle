@@ -48,6 +48,9 @@ object Spacing {
 object Sizes {
     val sessionRowHeight: Dp = 72.dp
     val listRowHeight: Dp = 56.dp
+
+    /** A row with a second line (P22), also Settings' category rows. */
+    val twoLineRowHeight: Dp = 64.dp
     val topBarHeight: Dp = 64.dp
     val minTouchTarget: Dp = 48.dp
     val runningSpinner: Dp = 14.dp

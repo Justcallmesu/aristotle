@@ -24,13 +24,18 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+import io.github.justcallmesu.aristotle.ui.theme.LocalDarkTheme
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /**
@@ -67,6 +72,7 @@ fun FloatingDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        DialogBarIcons(overScrim = true)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -104,6 +110,23 @@ fun FloatingDialog(
                 }
             }
         }
+    }
+}
+
+/**
+ * A dialog window is edge to edge, so the platform draws its bar icons from the system night mode. [overScrim]: the
+ * window is dimmed (60 %), so the bars sit over a darkened app and take light icons in both themes (dark icons would
+ * be about 2.4:1 in Light). Otherwise the window is opaque and the icons follow the in-app theme: dark on Light.
+ */
+@Composable
+internal fun DialogBarIcons(overScrim: Boolean) {
+    val view = LocalView.current
+    val light = !overScrim && !LocalDarkTheme.current
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = light
+        controller.isAppearanceLightNavigationBars = light
     }
 }
 

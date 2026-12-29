@@ -25,3 +25,7 @@ Reported once, at the end of the feature.
 | S18 | W2b4 review NIT-2 (`FloatingDialogUiTest.kt:248-261`) | Rename the keyboard-inset test as a smoke check (passes on old code too) | Test name overclaims |
 | S19 | W2b4 review NIT-3/4 (`AppLockSecure.kt:7`, `FloatingDialog.kt:44`) | KDoc why `staticCompositionLocalOf`; wrap 150-char line | Docs |
 | S20 | W2b4 review FYI | DropdownMenu popups: on Android 10–12 a menu still open when the app leaves is not secure in recents (labels only; activity window is) | Small residual of Q-AL1 |
+| S21 | W2c3 review NIT-1 (`DialogBarIconsTest.kt:23`) | Class KDoc: only Select text follows the theme | Stale comment |
+| S22 | W2c3 review NIT-2 (`SubPageTopBar.kt:31-32`) | Wrapped title: back button top-aligned, vertical padding on the text | Look at large font only |
+| S23 | W2c3 review NIT-3 (`SettingsBlocksUiTest.kt:191-203`) | Merged-node test on the real About / saved-address rows; assert a switch row's role | Test precision |
+| S24 | W2c3 review FYI | `ic_arrow_back` not auto-mirrored for RTL (pre-existing; app ships en/id only) | Only matters for an RTL language |

@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -95,9 +96,9 @@ internal fun PcListSection(pcs: SettingsPcs, link: LinkState) {
         unpairNext = UnpairRules.next(target, pcs.actions.nextAfterRemoving(target.pcId), pcs.labels)
     }
     var addMessage by rememberSaveable { mutableStateOf(false) }
-    SubHeader(stringResource(R.string.settings_pcs_header))
     RowGroup(
-        pcs.entries.map { entry ->
+        title = stringResource(R.string.settings_pcs_header),
+        rows = pcs.entries.map { entry ->
             {
                 val label = pcs.labels[entry.pcId] ?: PcLabel(entry.name, null, entry.fullName)
                 PcListRow(
@@ -191,10 +192,11 @@ private fun PcListRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = Sizes.listRowHeight)
+                .heightIn(min = Sizes.twoLineRowHeight)
+                .clip(MaterialTheme.shapes.medium)
                 .clickable(onClickLabel = showActions, role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = state }
-                .padding(horizontal = Spacing.l, vertical = Spacing.m),
+                .padding(horizontal = Spacing.m, vertical = Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {

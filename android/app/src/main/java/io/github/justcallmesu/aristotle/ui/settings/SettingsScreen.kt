@@ -2,30 +2,21 @@ package io.github.justcallmesu.aristotle.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -36,10 +27,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.BuildConfig
@@ -56,7 +53,9 @@ import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.PcCredentials
 import io.github.justcallmesu.aristotle.data.TextSize
 import io.github.justcallmesu.aristotle.data.ThemeChoice
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
+import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -87,7 +86,6 @@ class SettingsActions(
  * The settings screen (Q60, TS1), grouped like Android's own: connection, notifications, appearance, language, security,
  * about. Each category is its own page; its top bar names it, so the page repeats no header (TS3).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -118,24 +116,16 @@ fun SettingsScreen(
         language = actions.currentLanguage()
         onPauseOrDispose { }
     }
-    val listBar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).nestedScroll(listBar.nestedScrollConnection)) {
-            if (page == null) {
-                LargeTopAppBar(
-                    title = { Text(stringResource(R.string.settings_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = actions.onBack) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.nav_back), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, scrolledContainerColor = MaterialTheme.colorScheme.surface),
-                    scrollBehavior = listBar,
-                )
-            } else {
-                SubPageTopBar(stringResource(page.title), actions.onBack)
-            }
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.listGutter), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            // The list shows its own hero title, so its bar is the back button alone.
+            SubPageTopBar(if (page == null) "" else stringResource(page.title), actions.onBack)
+            // Stocks settings keep their own gutter and gaps until W2c2 moves them onto blocks.
+            val blocks = page != SettingsPage.Stocks
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (blocks) Spacing.blockGutter else Spacing.listGutter),
+                verticalArrangement = Arrangement.spacedBy(if (blocks) Spacing.blockGap else Spacing.l),
+            ) {
                 when (page) {
                     null -> SettingsList(
                         link = link,
@@ -204,9 +194,9 @@ fun SettingsScreen(
     }
 }
 
-/** The category list in three grouped blocks, a one-line summary each (Q72); no section headers. */
+/** The category list as the board's four blocks, a one-line summary each (Q72); no section headers. */
 @Composable
-private fun SettingsList(
+internal fun SettingsList(
     link: LinkState,
     notifications: NotificationsSummary,
     theme: ThemeChoice,
@@ -216,46 +206,61 @@ private fun SettingsList(
     lockTimeout: LockTimeout,
     onOpen: (SettingsPage) -> Unit,
 ) {
-    val two = R.string.settings_summary_two
+    Text(
+        text = stringResource(R.string.settings_title),
+        style = MaterialTheme.typography.displaySmall,
+        modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.s).semantics { heading() },
+    )
     settingsBlocks.forEach { block ->
-        GroupedRows(block.size) { index ->
-        val page = block[index]
-        val summary = when (page) {
-            SettingsPage.Connection -> {
-                val word = stringResource(
-                    when (SettingsSummaries.linkWord(link)) {
-                        LinkWord.Connected -> R.string.settings_summary_connected
-                        LinkWord.Connecting -> R.string.settings_summary_connecting
-                        LinkWord.Offline -> R.string.settings_summary_offline
-                        LinkWord.HermesDown -> R.string.settings_summary_hermes_down
-                        LinkWord.HermesUpdated -> R.string.settings_summary_hermes_updated
-                        LinkWord.Stopped -> R.string.settings_summary_stopped
-                        LinkWord.Revoked -> R.string.settings_summary_revoked
-                    },
-                )
-                when (SettingsSummaries.linkNetwork(link)) {
-                    null -> word
-                    Network.Lan -> stringResource(two, word, stringResource(R.string.settings_summary_wifi))
-                    Network.Tailscale -> stringResource(two, word, stringResource(R.string.settings_address_tailscale))
-                }
-            }
-            SettingsPage.Notifications -> stringResource(
-                when (notifications) {
-                    NotificationsSummary.On -> R.string.settings_summary_notifications_on
-                    NotificationsSummary.Off -> R.string.settings_summary_notifications_off
-                    NotificationsSummary.SomeOff -> R.string.settings_summary_notifications_some_off
+        RowGroup(block.map { page -> { CategoryRow(page, categorySummary(page, link, notifications, theme, textSize, language, appLock, lockTimeout)) { onOpen(page) } } })
+    }
+}
+
+@Composable
+private fun categorySummary(
+    page: SettingsPage,
+    link: LinkState,
+    notifications: NotificationsSummary,
+    theme: ThemeChoice,
+    textSize: TextSize,
+    language: AppLanguage,
+    appLock: Boolean,
+    lockTimeout: LockTimeout,
+): String {
+    val two = R.string.settings_summary_two
+    return when (page) {
+        SettingsPage.Connection -> {
+            val word = stringResource(
+                when (SettingsSummaries.linkWord(link)) {
+                    LinkWord.Connected -> R.string.settings_summary_connected
+                    LinkWord.Connecting -> R.string.settings_summary_connecting
+                    LinkWord.Offline -> R.string.settings_summary_offline
+                    LinkWord.HermesDown -> R.string.settings_summary_hermes_down
+                    LinkWord.HermesUpdated -> R.string.settings_summary_hermes_updated
+                    LinkWord.Stopped -> R.string.settings_summary_stopped
+                    LinkWord.Revoked -> R.string.settings_summary_revoked
                 },
             )
-            SettingsPage.Appearance -> stringResource(two, themeLabel(theme), textSizeLabel(textSize))
-            SettingsPage.Language -> languageLabel(language)
-            SettingsPage.Security ->
-                if (appLock) stringResource(R.string.settings_summary_lock_on, lockTimeoutLabel(lockTimeout))
-                else stringResource(R.string.settings_summary_lock_off)
-            SettingsPage.About -> stringResource(R.string.settings_summary_about, BuildConfig.VERSION_NAME)
-            SettingsPage.Stocks -> stringResource(R.string.settings_summary_stocks_screener)
+            when (SettingsSummaries.linkNetwork(link)) {
+                null -> word
+                Network.Lan -> stringResource(two, word, stringResource(R.string.settings_summary_wifi))
+                Network.Tailscale -> stringResource(two, word, stringResource(R.string.settings_address_tailscale))
+            }
         }
-        CategoryRow(page, summary) { onOpen(page) }
-        }
+        SettingsPage.Notifications -> stringResource(
+            when (notifications) {
+                NotificationsSummary.On -> R.string.settings_summary_notifications_on
+                NotificationsSummary.Off -> R.string.settings_summary_notifications_off
+                NotificationsSummary.SomeOff -> R.string.settings_summary_notifications_some_off
+            },
+        )
+        SettingsPage.Appearance -> stringResource(two, themeLabel(theme), textSizeLabel(textSize))
+        SettingsPage.Language -> languageLabel(language)
+        SettingsPage.Security ->
+            if (appLock) stringResource(R.string.settings_summary_lock_on, lockTimeoutLabel(lockTimeout))
+            else stringResource(R.string.settings_summary_lock_off)
+        SettingsPage.About -> stringResource(R.string.settings_summary_about, BuildConfig.VERSION_NAME)
+        SettingsPage.Stocks -> stringResource(R.string.settings_summary_stocks_screener)
     }
 }
 
@@ -306,7 +311,7 @@ private fun NotificationsSection(appAllowed: Boolean, channels: Map<AppChannel, 
 }
 
 @Composable
-private fun AppearanceSection(theme: ThemeChoice, textSize: TextSize, onOpen: (SettingsSheet) -> Unit) {
+internal fun AppearanceSection(theme: ThemeChoice, textSize: TextSize, onOpen: (SettingsSheet) -> Unit) {
     RowGroup(
         listOf(
             {
@@ -429,13 +434,57 @@ private fun AboutSection(
     )
 }
 
-/** One grouped block of settings rows: `surfaceContainerLow` rows 2 dp apart, outer corners 20, inner 4. */
+/**
+ * One block of settings rows: a [Block] with [Spacing.blockGutter] inside, so row text sits [Spacing.blockPadding] from
+ * its edge. [title] is the block's own heading, in the block-title font.
+ */
 @Composable
-internal fun RowGroup(rows: List<@Composable () -> Unit>) {
-    if (rows.isNotEmpty()) GroupedRows(rows.size) { index -> rows[index]() }
+internal fun RowGroup(rows: List<@Composable () -> Unit>, title: String? = null) {
+    if (rows.isEmpty()) return
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Spacing.s)) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = AristotleTextStyles.blockTitle,
+                    modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.xs, bottom = Spacing.xs).semantics { heading() },
+                )
+            }
+            rows.forEach { it() }
+        }
+    }
 }
 
-/** One settings row (56 dp list row, transparent: it sits in a [RowGroup]). [quiet]: a placeholder with nothing to do yet, its title dimmed. */
+/**
+ * The frame of one row in a [RowGroup]: [Sizes.listRowHeight] for one line, [Sizes.twoLineRowHeight] for two (P22),
+ * transparent on the block, clipped so a press stays inside it. [modifier] carries the click or toggle.
+ */
+@Composable
+internal fun SettingRowLayout(
+    modifier: Modifier = Modifier,
+    twoLine: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    text: @Composable ColumnScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .semantics(mergeDescendants = true) {}
+            .then(modifier)
+            .heightIn(min = if (twoLine) Sizes.twoLineRowHeight else Sizes.listRowHeight)
+            .padding(horizontal = Spacing.m, vertical = Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.l),
+    ) {
+        leading?.invoke()
+        Column(modifier = Modifier.weight(1f), content = text)
+        trailing?.invoke()
+    }
+}
+
+/** One settings row, transparent: it sits in a [RowGroup]. [quiet]: a placeholder with nothing to do yet, its title dimmed. */
 @Composable
 internal fun SettingRow(
     title: String,
@@ -447,21 +496,14 @@ internal fun SettingRow(
     bodyStyle: TextStyle? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    ListItem(
-        modifier = modifier.heightIn(min = Sizes.listRowHeight),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = {
-            Text(
-                title,
-                style = titleStyle ?: MaterialTheme.typography.bodyLarge,
-                color = titleColor ?: if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
-        },
-        supportingContent = {
-            Text(body, style = bodyStyle ?: MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        trailingContent = trailing,
-    )
+    SettingRowLayout(modifier = modifier, twoLine = body.isNotEmpty(), trailing = trailing) {
+        Text(
+            title,
+            style = titleStyle ?: MaterialTheme.typography.bodyLarge,
+            color = titleColor ?: if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
+        if (body.isNotEmpty()) Text(body, style = bodyStyle ?: MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** A switch row for one of the app's own settings (not Android's). */

@@ -1,0 +1,44 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M37 two-line rows lose 64 dp (P22)
+SettingsBlocksUiTest > SettingRow is two-line only when it has a body FAILED
+    java.lang.AssertionError at SettingsBlocksUiTest.kt:165
+SettingsBlocksUiTest > the list is four blocks, rows of one block touch and blocks are apart FAILED
+    java.lang.AssertionError at SettingsBlocksUiTest.kt:115
+SettingsBlocksUiTest > a sub page is one block, its rows 64 dp with a summary and 56 dp without FAILED
+    java.lang.AssertionError at SettingsBlocksUiTest.kt:131
+SettingsBlocksUiTest > a two-line row is exactly 64 dp and a one-line row exactly 56 dp when the text is shorter FAILED
+    java.lang.AssertionError at SettingsBlocksUiTest.kt:149
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M38 RowGroup no longer a block
+SettingsBlocksUiTest > a RowGroup paints the block surface behind its rows FAILED
+    java.lang.AssertionError at SettingsBlocksUiTest.kt:188
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 6s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M39 rows no longer one TalkBack node
+SettingsBlocksUiTest > rows that cannot be clicked are one TalkBack node with title and body FAILED
+    java.lang.AssertionError at SettingsBlocksUiTest.kt:201
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M40 dialog bar icons follow the theme again
+DialogBarIconsTest > FloatingDialog has light bar icons on Light too, over its 60 percent scrim FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:59
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M41 Select text bar icons always light
+DialogBarIconsTest > switching the theme under Select text follows, both ways FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:86
+DialogBarIconsTest > Select text on Light has dark bar icons FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:74
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 59s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

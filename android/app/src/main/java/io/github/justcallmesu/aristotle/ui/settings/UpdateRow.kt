@@ -1,19 +1,14 @@
 package io.github.justcallmesu.aristotle.ui.settings
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import io.github.justcallmesu.aristotle.R
@@ -83,23 +78,16 @@ internal fun UpdateRow(view: UpdateView, ownVersion: String, actions: UpdateRowA
         else -> stringResource(R.string.update_up_to_date_body)
     }
     val progress = UpdateRowLogic.progress(step)
-    ListItem(
-        modifier = Modifier.heightIn(min = Sizes.listRowHeight),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface) },
-        supportingContent = {
-            Column {
-                Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (progress != null) {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s).height(Sizes.progressLine),
-                    )
-                }
-            }
-        },
-        trailingContent = { UpdateButton(UpdateRowLogic.action(view), view.checking, actions) },
-    )
+    SettingRowLayout(trailing = { UpdateButton(UpdateRowLogic.action(view), view.checking, actions) }) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (progress != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s).height(Sizes.progressLine),
+            )
+        }
+    }
 }
 
 @Composable

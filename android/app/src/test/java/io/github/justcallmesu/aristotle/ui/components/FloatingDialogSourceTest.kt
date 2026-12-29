@@ -49,6 +49,25 @@ class FloatingDialogSourceTest {
     }
 
     @Test
+    fun `AristotleApp is called inside the LocalAppLockOn provider block`() {
+        val main = code("MainActivity.kt")
+        val open = Regex("CompositionLocalProvider\\(LocalAppLockOn provides appLock\\)\\s*\\{").find(main)
+        assertTrue("the provider block is in MainActivity", open != null)
+        var depth = 1
+        var end = open!!.range.last + 1
+        while (depth > 0 && end < main.length) {
+            when (main[end]) {
+                '{' -> depth++
+                '}' -> depth--
+            }
+            end++
+        }
+        val block = main.substring(open.range.last + 1, end)
+        assertTrue("AristotleApp( is inside the provider's braces", Regex("(?<!\\w)AristotleApp\\(").containsMatchIn(block))
+        assertEquals("and only there", 1, Regex("(?<!\\w)AristotleApp\\(").findAll(main).count())
+    }
+
+    @Test
     fun `the only ModalBottomSheet is FloatingSheet, and it follows the app lock`() {
         assertEquals(setOf("ui/components/FloatingSheet.kt"), callers("ModalBottomSheet"))
         val text = code("ui/components/FloatingSheet.kt")

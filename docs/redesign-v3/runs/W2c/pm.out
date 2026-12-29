@@ -1,0 +1,20 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M36 dialog status bar icons inverted
+DialogBarIconsTest > switching the theme while a dialog is open follows FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:83
+DialogBarIconsTest > Select text on Light has dark bar icons FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:74
+DialogBarIconsTest > FloatingDialog on Light has dark bar icons FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:59
+DialogBarIconsTest > Select text on Dark has light bar icons FAILED
+    java.lang.AssertionError at DialogBarIconsTest.kt:67
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M37 two-line rows lose 64 dp (P22)
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0
+== M38 RowGroup no longer a block
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0

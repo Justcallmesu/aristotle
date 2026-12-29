@@ -60,8 +60,10 @@ internal fun ConnectionSection(viewModel: SettingsViewModel, pc: PcCredentials, 
     if (pcs != null) PcListSection(pcs, link)
     // The active PC's pinned fingerprint, as on pairing.
     if (pin != null) RowGroup(listOf { FingerprintBlock(pin) })
-    SubHeader(stringResource(R.string.settings_saved_addresses))
-    RowGroup(rows.map { row -> { SavedAddressRow(row, now, onDelete = { viewModel.askDelete(row.endpoint) }) } })
+    RowGroup(
+        rows.map { row -> { SavedAddressRow(row, now, onDelete = { viewModel.askDelete(row.endpoint) }) } },
+        title = stringResource(R.string.settings_saved_addresses),
+    )
     FindPcBlock(find, onFind = viewModel::findPc)
     RowGroup(
         listOf(
@@ -137,8 +139,8 @@ private fun DeleteAddressDialog(row: AddressRow, onConfirm: () -> Unit, onDismis
 /** The pinned fingerprint, the same 4 × 4 grid as on pairing, inside a grouped row. The pin is public. */
 @Composable
 private fun FingerprintBlock(pin: ByteArray) {
-    Column(modifier = Modifier.fillMaxWidth().padding(Spacing.l)) {
-        Text(text = stringResource(R.string.settings_fingerprint), style = MaterialTheme.typography.titleSmall)
+    Column(modifier = Modifier.fillMaxWidth().padding(Spacing.m)) {
+        Text(text = stringResource(R.string.settings_fingerprint), style = AristotleTextStyles.blockTitle, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(Spacing.xs))
         Text(
             text = stringResource(R.string.settings_fingerprint_body),
@@ -179,17 +181,6 @@ private fun FindPcBlock(find: FindState, onFind: () -> Unit) {
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
-}
-
-@Composable
-internal fun SubHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier
-            .padding(horizontal = Spacing.xs)
-            .semantics { heading() },
-    )
 }
 
 /**

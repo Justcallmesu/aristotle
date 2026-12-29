@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.window.Dialog
+import io.github.justcallmesu.aristotle.ui.components.DialogBarIcons
 import io.github.justcallmesu.aristotle.ui.components.LocalAppLockOn
 import io.github.justcallmesu.aristotle.ui.components.secureFlagPolicy
 import androidx.compose.ui.window.DialogProperties
@@ -285,6 +286,7 @@ fun SelectTextScreen(target: MessageTarget, onClose: () -> Unit) {
         securePolicy = secureFlagPolicy(secure = false, lockOn = LocalAppLockOn.current),
     )
     Dialog(onDismissRequest = onClose, properties = properties) {
+        DialogBarIcons(overScrim = false)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(
