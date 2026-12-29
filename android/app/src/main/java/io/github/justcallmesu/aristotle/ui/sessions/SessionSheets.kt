@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -24,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +46,8 @@ import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.HistoryGrouping
 import io.github.justcallmesu.aristotle.data.HistorySort
 import io.github.justcallmesu.aristotle.data.ProfileOption
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.selectedRow
 import io.github.justcallmesu.aristotle.ui.components.selectedRowContent
@@ -268,7 +268,7 @@ private fun ActionRow(icon: Int, label: String, detail: String?, onClick: () -> 
 @Composable
 private fun RenameDialog(row: SessionRow, busy: Boolean, actions: SheetActions) {
     var title by rememberSaveable(row.key) { mutableStateOf(row.title.orEmpty()) }
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = actions::cancelRename,
         title = { Text(stringResource(R.string.session_rename_title)) },
         text = {
@@ -285,13 +285,12 @@ private fun RenameDialog(row: SessionRow, busy: Boolean, actions: SheetActions) 
             )
         },
         confirmButton = {
-            Button(onClick = { actions.rename(title) }, enabled = !busy && title.isNotBlank(), shape = ButtonShape) {
+            DialogButton(onClick = { actions.rename(title) }, enabled = !busy && title.isNotBlank()) {
                 Text(stringResource(if (busy) R.string.session_rename_busy else R.string.session_rename_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = actions::cancelRename, enabled = !busy, shape = ButtonShape) { Text(stringResource(R.string.session_rename_cancel)) }
+            DialogButton(onClick = actions::cancelRename, enabled = !busy) { Text(stringResource(R.string.session_rename_cancel)) }
         },
-        shape = MaterialTheme.shapes.extraLarge,
     )
 }

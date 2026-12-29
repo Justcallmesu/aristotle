@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -51,6 +48,8 @@ import io.github.justcallmesu.aristotle.data.chat.BackgroundProcess
 import io.github.justcallmesu.aristotle.data.chat.ProcessKill
 import io.github.justcallmesu.aristotle.data.chat.Subagent
 import io.github.justcallmesu.aristotle.data.chat.SubagentStatus
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
 import io.github.justcallmesu.aristotle.ui.running.LocalRunningNav
@@ -323,7 +322,7 @@ internal fun StopProcessDialog(confirm: StopConfirm, actions: BackgroundActions)
     }
     val now = wallClockTicking(true)
     val uptime = uptimeText(BackgroundLogic.uptime(confirm.process, confirm.polledAt, now))
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = actions::cancelStop,
         title = { Text(stringResource(R.string.background_stop_title)) },
         text = {
@@ -348,15 +347,9 @@ internal fun StopProcessDialog(confirm: StopConfirm, actions: BackgroundActions)
             }
         },
         confirmButton = {
-            Button(
-                onClick = actions::confirmStop,
-                enabled = armed,
-                shape = ButtonShape,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-            ) { Text(stringResource(R.string.background_stop_confirm)) }
+            DialogButton(onClick = actions::confirmStop, enabled = armed, destructive = true) { Text(stringResource(R.string.background_stop_confirm)) }
         },
-        dismissButton = { TextButton(onClick = actions::cancelStop, shape = ButtonShape) { Text(stringResource(R.string.background_stop_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        dismissButton = { DialogButton(onClick = actions::cancelStop) { Text(stringResource(R.string.background_stop_cancel)) } },
     )
 }
 

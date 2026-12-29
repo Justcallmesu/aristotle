@@ -148,8 +148,9 @@ class PcSettingsUiTest {
         assertTrue(dialogs.contains("ConnectionRows.revokeCommand(deviceId)"))
         assertTrue(dialogs.contains("surfaceContainerHighest"))
         assertTrue(dialogs.contains("AristotleTextStyles.codeInline"))
-        assertTrue("confirm is an outlined error button", dialogs.contains("OutlinedButton(") && dialogs.contains("contentColor = MaterialTheme.colorScheme.error"))
-        assertTrue("cancel is a text button", dialogs.contains("TextButton(onClick = onDismiss"))
+        // W2b2: the shared dialog draws Cancel as a primary text button and the destructive confirm as an error text button.
+        assertTrue("confirm is a destructive dialog button", dialogs.contains("DialogButton(onClick = onConfirm, enabled = next != null, destructive = true)"))
+        assertTrue("cancel is a dialog text button", dialogs.contains("DialogButton(onClick = onDismiss)"))
         assertFalse("buttons are not auto-focused", dialogs.contains("FocusRequester") || dialogs.contains("requestFocus"))
         // The next PC is computed before Unpair can be confirmed (progress meanwhile).
         assertTrue(settings.contains("UnpairRules.next(target, pcs.actions.nextAfterRemoving(target.pcId), pcs.labels)"))
@@ -274,14 +275,15 @@ class PcSettingsUiTest {
         assertTrue(pair.contains("container.addPc()") && pair.contains("container.pcSwitcher.removedShown()"))
     }
 
-    /** MP5 drew the Replace dialog; checked against §5 (Q160, Q163): three actions, every button on ButtonShape (§3), `extraLarge` dialog. */
+    /** MP5 drew the Replace dialog; checked against §5 (Q160, Q163): three actions, every button on ButtonShape (§3). W2b2: the window and its shape are the shared FloatingDialog's. */
     @Test
     fun theReplaceDialogMatchesDesignMd() {
         val dialog = PcUi.between(PcUi.source("ui/pair/PairScreen.kt"), "private fun ReplaceDialog(", "@Composable\nprivate fun")
         assertTrue(dialog.contains("Button(onClick = actions.onReplace, shape = ButtonShape)"))
         assertTrue(dialog.contains("FilledTonalButton(onClick = actions.onAddSeparately, shape = ButtonShape)"))
         assertTrue(dialog.contains("TextButton(onClick = actions.onReplaceCancelled, shape = ButtonShape)"))
-        assertTrue(dialog.contains("shape = MaterialTheme.shapes.extraLarge"))
+        assertTrue(dialog.contains("FloatingDialog("))
+        assertFalse(dialog.contains("extraLarge"))
         assertEquals("mono, two rows", 2, Regex("fontFamily = AtkinsonMonoFamily").findAll(dialog).count())
         assertTrue(dialog.contains("surfaceContainerHighest"))
     }

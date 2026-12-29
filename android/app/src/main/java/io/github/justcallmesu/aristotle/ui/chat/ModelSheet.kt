@@ -19,13 +19,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +52,8 @@ import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.chat.ChatState
 import io.github.justcallmesu.aristotle.data.chat.ModelGroup
 import io.github.justcallmesu.aristotle.data.chat.ReasoningLevels
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.AristotleSlider
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.selectedRow
@@ -366,12 +366,11 @@ fun ModelConfirmDialog(confirm: ModelConfirm, actions: ModelActions) {
         delay(ComposerLogic.ARM_MS)
         armed = true
     }
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = actions::cancelConfirm,
         title = { Text(stringResource(R.string.model_confirm_title, confirm.model)) },
         text = { Text(confirm.message) },
-        confirmButton = { Button(onClick = actions::confirm, enabled = armed, shape = ButtonShape) { Text(stringResource(R.string.model_confirm_switch)) } },
-        dismissButton = { TextButton(onClick = actions::cancelConfirm, shape = ButtonShape) { Text(stringResource(R.string.model_confirm_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = { DialogButton(onClick = actions::confirm, enabled = armed) { Text(stringResource(R.string.model_confirm_switch)) } },
+        dismissButton = { DialogButton(onClick = actions::cancelConfirm) { Text(stringResource(R.string.model_confirm_cancel)) } },
     )
 }

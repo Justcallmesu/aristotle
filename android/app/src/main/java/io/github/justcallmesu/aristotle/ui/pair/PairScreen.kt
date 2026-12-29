@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.PairNotice
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.MAX_PCS
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.AtkinsonMonoFamily
@@ -124,7 +125,7 @@ fun PairContent(state: PairUiState, notice: PairNotice?, actions: PairActions, r
 /** design.md §5 "Replace dialog" (Q160, Q163, P12): Replace (filled), Add as a separate PC (tonal), Cancel (text). */
 @Composable
 private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = actions.onReplaceCancelled,
         title = { Text(stringResource(if (offer.several) R.string.pc_replace_title_several else R.string.pc_replace_title, offer.name)) },
         text = {
@@ -145,7 +146,6 @@ private fun ReplaceDialog(offer: ReplaceOffer, actions: PairActions) {
                 TextButton(onClick = actions.onReplaceCancelled, shape = ButtonShape) { Text(stringResource(R.string.pc_replace_cancel)) }
             }
         },
-        shape = MaterialTheme.shapes.extraLarge,
     )
 }
 

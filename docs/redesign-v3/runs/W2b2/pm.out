@@ -1,0 +1,28 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M29 destructive button no longer in error colour
+FloatingDialogSourceTest > the component is a Block from tokens, with the rise above the keyboard and no raw colours FAILED
+    java.lang.AssertionError at FloatingDialogSourceTest.kt:51
+FloatingDialogUiTest > the destructive button is error and Cancel is primary FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:116
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 45s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M30 outside tap always dismisses
+FloatingDialogUiTest > with dismissOnClickOutside false a tap outside does not dismiss FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:165
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 48s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M31 no 20 dp side inset
+FloatingDialogUiTest > the block is the 28 dp raised surface FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:107
+FloatingDialogUiTest > the block sits 20 dp in from both sides FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:95
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 45s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

@@ -10,15 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -37,6 +33,8 @@ import io.github.justcallmesu.aristotle.data.FindState
 import io.github.justcallmesu.aristotle.data.LinkState
 import io.github.justcallmesu.aristotle.data.Network
 import io.github.justcallmesu.aristotle.data.PcCredentials
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
 import io.github.justcallmesu.aristotle.ui.pair.FingerprintGrid
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
@@ -114,7 +112,7 @@ private fun SavedAddressRow(row: AddressRow, now: Long, onDelete: () -> Unit) {
  */
 @Composable
 private fun DeleteAddressDialog(row: AddressRow, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_address_delete_title)) },
         text = {
@@ -131,15 +129,8 @@ private fun DeleteAddressDialog(row: AddressRow, onConfirm: () -> Unit, onDismis
                 }
             }
         },
-        confirmButton = {
-            OutlinedButton(
-                onClick = onConfirm,
-                shape = ButtonShape,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.settings_address_delete_confirm)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, shape = ButtonShape) { Text(stringResource(R.string.settings_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = { DialogButton(onClick = onConfirm, destructive = true) { Text(stringResource(R.string.settings_address_delete_confirm)) } },
+        dismissButton = { DialogButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
 

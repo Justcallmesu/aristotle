@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +37,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.cron.CronJob
 import io.github.justcallmesu.aristotle.data.cron.CronSchedule
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -308,23 +308,15 @@ private fun PromptBlock(job: CronJob) {
     }
 }
 
-/** design.md §5 confirmation: Delete (outlined, `error`) behind the arm, Cancel beside it. */
+/** design.md §5 confirmation: Delete (text, `error`) behind the arm, Cancel beside it. */
 @Composable
 private fun DeleteDialog(job: CronJob, armed: Boolean, vm: CronViewModel) {
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = vm::cancelDelete,
         title = { Text(stringResource(R.string.cron_delete_title)) },
         text = { Text(stringResource(R.string.cron_delete_body, job.name)) },
-        confirmButton = {
-            OutlinedButton(
-                onClick = vm::confirmDelete,
-                enabled = armed,
-                shape = ButtonShape,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.cron_delete_confirm)) }
-        },
-        dismissButton = { TextButton(onClick = vm::cancelDelete, shape = ButtonShape) { Text(stringResource(R.string.cron_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = { DialogButton(onClick = vm::confirmDelete, enabled = armed, destructive = true) { Text(stringResource(R.string.cron_delete_confirm)) } },
+        dismissButton = { DialogButton(onClick = vm::cancelDelete) { Text(stringResource(R.string.cron_cancel)) } },
     )
 }
 

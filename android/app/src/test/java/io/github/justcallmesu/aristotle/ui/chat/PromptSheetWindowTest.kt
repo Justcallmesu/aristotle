@@ -1,10 +1,14 @@
 package io.github.justcallmesu.aristotle.ui.chat
 
+import android.app.Activity
 import android.app.Dialog
 import android.view.WindowManager
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
 import io.github.justcallmesu.aristotle.data.chat.ClarifyAnswer
@@ -74,5 +78,45 @@ class PromptSheetWindowTest {
         val secret = Prompt.Secret("srq-2", SecretKind.Sudo, "sudo ls", null)
         show(secret, PromptSheetState(withdrawn = secret))
         assertFalse("window flags ${sheetWindowFlags()}", secure())
+    }
+
+    private var prompt by mutableStateOf<Prompt?>(null)
+    private var sheetState by mutableStateOf(PromptSheetState())
+    private var activity: Activity? = null
+
+    /** The real activity this time: the sheet and SecureWhileShown both act on their own window. [withActivity] false: only the sheet's own policy can flag its window. */
+    private fun showLive(first: Prompt, state: PromptSheetState = PromptSheetState(), withActivity: Boolean = true) {
+        prompt = first
+        sheetState = state
+        rule.setContent {
+            activity = LocalActivity.current
+            CompositionLocalProvider(LocalActivity provides if (withActivity) activity else null) {
+                AristotleTheme(darkTheme = false) { PromptSheet(prompt, sheetState, "session · profile", actions) }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun activitySecure(): Boolean = (activity!!.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+
+    /** W2b3 MINOR-1: SecureWhileShown holds the activity window for a sudo prompt and lets go when it is withdrawn. */
+    @Test
+    fun `the activity window is secure while a sudo prompt shows and clear once it is withdrawn`() {
+        val secret = Prompt.Secret("srq-3", SecretKind.Sudo, "sudo ls", null)
+        showLive(secret)
+        assertTrue("activity flags while the sudo prompt shows", activitySecure())
+        sheetState = PromptSheetState(withdrawn = secret)
+        rule.waitForIdle()
+        assertFalse("activity flags after it is withdrawn", activitySecure())
+    }
+
+    /** W2b3 MINOR-1: the sheet stays open across the prompt change, so its own window has to follow `secret`. */
+    @Test
+    fun `a clarify prompt that becomes a secret prompt makes the sheet window secure`() {
+        showLive(Prompt.Clarify("p-2", 1L, listOf(ClarifyQuestion("p-2", "Which one?", listOf("a", "b"), false))), withActivity = false)
+        assertFalse("sheet flags before the switch ${sheetWindowFlags()}", secure())
+        prompt = Prompt.Secret("srq-4", SecretKind.Sudo, "sudo ls", null)
+        rule.waitForIdle()
+        assertTrue("sheet flags after the switch ${sheetWindowFlags()}", secure())
     }
 }

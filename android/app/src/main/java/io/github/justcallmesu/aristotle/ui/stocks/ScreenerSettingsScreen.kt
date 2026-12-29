@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -59,6 +58,8 @@ import io.github.justcallmesu.aristotle.data.stocks.ScreenerField
 import io.github.justcallmesu.aristotle.data.stocks.SetupKey
 import io.github.justcallmesu.aristotle.data.stocks.UniverseBody
 import io.github.justcallmesu.aristotle.data.stocks.UniverseProblem
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
@@ -385,11 +386,11 @@ private fun UniverseSheetView(sheet: UniverseSheet, universe: UniverseBody?, loc
         }
     }
     if (sheet.confirmReset) {
-        AlertDialog(
+        FloatingDialog(
             onDismissRequest = { viewModel.askResetUniverse(false) },
             text = { Text(stringResource(R.string.screener_use_bundled_confirm)) },
-            confirmButton = { TextButton(onClick = viewModel::resetUniverse, shape = ButtonShape) { Text(stringResource(R.string.screener_use_bundled)) } },
-            dismissButton = { TextButton(onClick = { viewModel.askResetUniverse(false) }, shape = ButtonShape) { Text(stringResource(R.string.stocks_cancel)) } },
+            confirmButton = { DialogButton(onClick = viewModel::resetUniverse) { Text(stringResource(R.string.screener_use_bundled)) } },
+            dismissButton = { DialogButton(onClick = { viewModel.askResetUniverse(false) }) { Text(stringResource(R.string.stocks_cancel)) } },
         )
     }
 }

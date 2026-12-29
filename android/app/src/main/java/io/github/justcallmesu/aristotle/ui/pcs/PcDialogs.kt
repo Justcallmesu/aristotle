@@ -7,21 +7,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +28,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.justcallmesu.aristotle.R
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.reducedMotion
 import io.github.justcallmesu.aristotle.ui.settings.ConnectionRows
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
-import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
@@ -58,11 +52,11 @@ fun RenamePcDialog(entry: PcEntry, onSave: (String?) -> Unit, onDismiss: () -> U
     val counter = stringResource(R.string.pc_rename_counter, length, RenameRules.MAX)
     val counterSpoken = stringResource(R.string.pc_rename_counter_description, length, RenameRules.MAX)
     val save = { if (canSave) onSave(RenameRules.toStore(text)) }
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pc_rename_title)) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = RenameRules.limit(it) },
@@ -81,9 +75,8 @@ fun RenamePcDialog(entry: PcEntry, onSave: (String?) -> Unit, onDismiss: () -> U
                 )
             }
         },
-        confirmButton = { Button(onClick = { save() }, enabled = canSave, shape = ButtonShape) { Text(stringResource(R.string.pc_rename_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss, shape = ButtonShape) { Text(stringResource(R.string.settings_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = { DialogButton(onClick = { save() }, enabled = canSave) { Text(stringResource(R.string.pc_rename_save)) } },
+        dismissButton = { DialogButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
 
@@ -107,11 +100,11 @@ fun UnpairPcDialog(
     val titleSpoken = stringResource(R.string.pc_unpair_title, spokenName)
     val forgetSpoken = stringResource(UnpairRules.textRes(next), spokenName)
     val knowsSpoken = stringResource(UnpairRules.knowsRes(deviceId), spokenName)
-    AlertDialog(
+    FloatingDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pc_unpair_title, name), modifier = Modifier.semantics { contentDescription = titleSpoken }) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Text(stringResource(UnpairRules.textRes(next), name), modifier = Modifier.semantics { contentDescription = forgetSpoken })
                 Spacer(Modifier.height(Spacing.s))
                 Text(stringResource(UnpairRules.knowsRes(deviceId), name), modifier = Modifier.semantics { contentDescription = knowsSpoken })
@@ -134,15 +127,9 @@ fun UnpairPcDialog(
             }
         },
         confirmButton = {
-            OutlinedButton(
-                onClick = onConfirm,
-                enabled = next != null,
-                shape = ButtonShape,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.settings_unpair_confirm)) }
+            DialogButton(onClick = onConfirm, enabled = next != null, destructive = true) { Text(stringResource(R.string.settings_unpair_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, shape = ButtonShape) { Text(stringResource(R.string.settings_cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        dismissButton = { DialogButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
 

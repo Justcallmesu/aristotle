@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +62,8 @@ import io.github.justcallmesu.aristotle.data.stocks.StockChanges
 import io.github.justcallmesu.aristotle.data.stocks.StockFees
 import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.data.stocks.WatchlistOrder
+import io.github.justcallmesu.aristotle.ui.components.DialogButton
+import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
@@ -78,16 +79,12 @@ fun StocksSheets(state: StocksUiState, viewModel: StocksViewModel) {
     state.watchActions?.let { WatchActionsSheet(it, state, viewModel) }
     state.holdingSheet?.let { HoldingFormSheet(it, state.fees ?: StockFees(), viewModel) }
     state.confirmRemove?.let { code ->
-        AlertDialog(
+        FloatingDialog(
             onDismissRequest = viewModel::cancelRemoveHolding,
             title = { Text(stringResource(R.string.stocks_remove_holding_title, code)) },
             text = { Text(stringResource(R.string.stocks_remove_holding_body)) },
-            confirmButton = {
-                TextButton(onClick = viewModel::removeHolding, shape = ButtonShape) {
-                    Text(stringResource(R.string.stocks_remove), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = viewModel::cancelRemoveHolding, shape = ButtonShape) { Text(stringResource(R.string.stocks_cancel)) } },
+            confirmButton = { DialogButton(onClick = viewModel::removeHolding, destructive = true) { Text(stringResource(R.string.stocks_remove)) } },
+            dismissButton = { DialogButton(onClick = viewModel::cancelRemoveHolding) { Text(stringResource(R.string.stocks_cancel)) } },
         )
     }
 }

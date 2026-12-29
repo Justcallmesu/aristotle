@@ -149,11 +149,12 @@ class Mp6cSweepTest {
 
     // ---- MINOR 4: the dialogs scroll -------------------------------------------------------------------------------------
 
+    // W2b2: the shared dialog scrolls every text slot, so the two dialogs no longer wrap their own.
     @Test
     fun theUnpairAndRenameDialogTextsScroll() {
-        assertEquals("both dialogs", 2, Regex("Column\\(modifier = Modifier\\.verticalScroll\\(rememberScrollState\\(\\)\\)\\)").findAll(dialogs).count())
-        val unpair = dialogs.substringAfter("fun UnpairPcDialog(")
-        assertTrue(unpair.substringAfter("text = {").trimStart().startsWith("Column(modifier = Modifier.verticalScroll(rememberScrollState()))"))
+        assertEquals("neither dialog scrolls itself", 0, Regex("verticalScroll\\(").findAll(dialogs).count())
+        val component = PcUi.source("ui/components/FloatingDialog.kt")
+        assertTrue(component.contains("Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { text() }"))
     }
 
     // ---- MINOR 5: "Offline since" once ------------------------------------------------------------------------------------

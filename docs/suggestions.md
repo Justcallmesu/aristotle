@@ -18,3 +18,6 @@ Reported once, at the end of the feature.
 | S11 | W2b3 review NIT-2 (`StockContrastTest.kt:53`, `StocksSheets.kt:391-393`) | Drop `flat` from the contrast test/KDoc or check `onSurfaceVariant` (what flat text really uses, ≥ 6.77 light) | Test checks a colour no text uses |
 | S12 | W2b3 review NIT-3 (`StockContrastTest.kt:46`, `FloatingSheetUiTest.kt:41`) | Fix stale comments (detail surfaces; removed TalkBack dismiss) | Stale comments |
 | S13 | W2b3 review NIT-4 (`FloatingSheetUiTest.kt:164`) | Control tap at the same scrim point with outside-tap on | Test precision |
+| S14 | W2b2 review NIT-2 (`FloatingDialogSourceTest.kt:58`) | Include `StocksSheets.kt` in the "no caller draws its own error colour" check | Guard misses the file that did it before |
+| S15 | W2b2 review NIT-3 (`FloatingDialog.kt:72`) | Gap above the buttons 12 dp vs board 10 px | 2 dp |
+| S16 | W2b2 review NIT-4 | UI test for a long dialog body scrolling | Only a source pin today |
