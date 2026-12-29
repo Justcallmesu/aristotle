@@ -17,16 +17,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +48,10 @@ import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.HistoryGrouping
 import io.github.justcallmesu.aristotle.data.HistorySort
 import io.github.justcallmesu.aristotle.data.ProfileOption
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
+import io.github.justcallmesu.aristotle.ui.components.selectedRow
+import io.github.justcallmesu.aristotle.ui.components.selectedRowContent
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -81,14 +84,9 @@ fun SessionSheets(state: SessionsUiState, actions: SheetActions) {
  * Q81d "Group and sort": the Desktop's groupings (date, project, status) and sort keys (updated, created, status, tokens,
  * cost) as two `FilterChip` rows. Cost is offered only when some session reports spend (`sidebar-archive.ts:144-148`).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewSheet(grouping: HistoryGrouping, sort: HistorySort, costShown: Boolean, actions: SheetActions) {
-    ModalBottomSheet(
-        onDismissRequest = actions::closeView,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = actions::closeView) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.xxl, end = Spacing.xxl, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -113,19 +111,27 @@ private fun ViewSheet(grouping: HistoryGrouping, sort: HistorySort, costShown: B
     }
 }
 
-/** A titled row of single-choice `FilterChip`s (32 dp, `shapes.small`; Q67), wrapping on narrow screens. */
+/** A titled row of single-choice `FilterChip`s (32 dp, `shapes.small`; Q67) on `onBlock`, the picked one `secondaryContainer`; wraps on narrow screens. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChipGroup(title: String, options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
     Text(text = title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s).semantics { heading() })
+    val colors = MaterialTheme.colorScheme
     FlowRow(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         options.forEach { option ->
             val text = label(option)
             FilterChip(
                 selected = option == selected,
                 onClick = { onPick(option) },
-                label = { Text(text) },
+                label = { Text(text, fontWeight = FontWeight.SemiBold) },
                 shape = MaterialTheme.shapes.small,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = AristotleSurfaces.onBlock,
+                    labelColor = colors.onSurface,
+                    selectedContainerColor = colors.secondaryContainer,
+                    selectedLabelColor = colors.onSecondaryContainer,
+                ),
+                border = null,
                 modifier = Modifier.semantics { role = Role.RadioButton },
             )
         }
@@ -133,17 +139,12 @@ private fun <T> ChipGroup(title: String, options: List<T>, selected: T, label: @
 }
 
 /**
- * design.md §5 profile chip -> `ModalBottomSheet` with a radio list of the profiles Hermes serves (mockup 2b); picking
+ * design.md §5 profile chip -> a [FloatingSheet] with a radio list of the profiles Hermes serves (mockup 2b); picking
  * one re-lists the sessions. [current]: the listed profile (null = the launch profile, the roster's own row).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfileSheet(picker: ProfilePicker, current: String?, actions: SheetActions) {
-    ModalBottomSheet(
-        onDismissRequest = actions::closeProfiles,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = actions::closeProfiles) {
         // §5.6: rows on a 12 dp column inset with 12 dp inside (radio stays on the 24 dp line); text on the 24 dp line.
         val text = Modifier.padding(horizontal = Spacing.m)
         Column(
@@ -184,14 +185,14 @@ private fun ProfileSheet(picker: ProfilePicker, current: String?, actions: Sheet
     }
 }
 
-/** A 56 dp radio row (design.md §4 list/choice row); pressed state is a 16 dp Soft shape (design-notes §5.6). */
+/** A 56 dp radio row (design.md §4 list/choice row); the listed profile is a [selectedRow]; pressed state is a 16 dp Soft shape (design-notes §5.6). */
 @Composable
 private fun ProfileRow(option: ProfileOption, selected: Boolean, onPick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Sizes.listRowHeight)
-            .clip(MaterialTheme.shapes.medium)
+            .selectedRow(selected)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
             .padding(horizontal = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
@@ -199,12 +200,12 @@ private fun ProfileRow(option: ProfileOption, selected: Boolean, onPick: () -> U
     ) {
         RadioButton(selected = selected, onClick = null)
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = option.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = option.name, style = MaterialTheme.typography.bodyLarge, color = selectedRowContent(selected), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (option.displayName != option.name) {
                 Text(
                     text = option.displayName,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = selectedRowContent(selected, MaterialTheme.colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -214,14 +215,9 @@ private fun ProfileRow(option: ProfileOption, selected: Boolean, onPick: () -> U
 }
 
 /** Long press on a row: rename (in Hermes) and pin (on this phone only, and it says so). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RowActionsSheet(row: SessionRow, actions: SheetActions) {
-    ModalBottomSheet(
-        onDismissRequest = actions::closeActions,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = actions::closeActions) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xxl)) {
             Text(
                 text = row.title ?: stringResource(R.string.session_untitled),
@@ -252,9 +248,11 @@ private fun ActionRow(icon: Int, label: String, detail: String?, onClick: () -> 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = Spacing.m)
             .heightIn(min = Sizes.listRowHeight)
+            .clip(MaterialTheme.shapes.medium)
             .selectable(selected = false, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Spacing.xxl),
+            .padding(horizontal = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {

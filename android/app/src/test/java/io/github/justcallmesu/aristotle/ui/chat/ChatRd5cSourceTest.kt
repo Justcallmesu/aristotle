@@ -122,7 +122,8 @@ class ChatRd5cSourceTest {
         "ErrorPage" to "feed.problem != null -> LoadFailed(",
     )
 
-    private val windowCall = Regex("""(?<!\w)(ModalBottomSheet|BasicAlertDialog|AlertDialog|DatePickerDialog|TimePickerDialog|Dialog|ExposedDropdownMenu|DropdownMenu|Popup)\s*[({]""")
+    // FloatingSheet is the one window the five sheets share (W2a); the chat's two sheets reach the window through it, so it counts as a window call here.
+    private val windowCall = Regex("""(?<!\w)(ModalBottomSheet|FloatingSheet|BasicAlertDialog|AlertDialog|DatePickerDialog|TimePickerDialog|Dialog|ExposedDropdownMenu|DropdownMenu|Popup)\s*[({]""")
     private val pageCall = Regex("""(?<![\w.])(?<!fun )([A-Z]\w*(?:Page|Screen))\s*[({]""")
     private val functionStart = Regex("""fun\s+(?:[\w.<>]+\.)?(\w+)\s*\(""")
 

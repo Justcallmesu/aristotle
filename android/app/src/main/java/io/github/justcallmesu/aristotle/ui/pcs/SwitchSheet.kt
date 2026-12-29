@@ -1,6 +1,5 @@
 package io.github.justcallmesu.aristotle.ui.pcs
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,14 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +46,10 @@ import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.AddPcResult
 import io.github.justcallmesu.aristotle.data.MAX_PCS
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.stocks.currentLocale
+import io.github.justcallmesu.aristotle.ui.components.selectedRow
+import io.github.justcallmesu.aristotle.ui.components.selectedRowContent
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -61,7 +59,6 @@ import kotlinx.coroutines.launch
  * closes, then "Add a PC". [activeLine]: the active row's live line (`192.168.1.42 · via Wi-Fi · connected`); the other
  * rows say when they were last used, never a live state (an inactive PC has none).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwitchSheet(
     entries: List<PcEntry>,
@@ -83,11 +80,7 @@ fun SwitchSheet(
         withFrameNanos { }
         runCatching { activeFocus.requestFocus() }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl)) {
             Text(
                 text = stringResource(R.string.pc_switch_title),
@@ -104,7 +97,7 @@ fun SwitchSheet(
             }
             Column(
                 modifier = Modifier
-                    .padding(horizontal = Spacing.m)
+                    .padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.s)
                     .selectableGroup()
                     .semantics { collectionInfo = CollectionInfo(rowCount = entries.size, columnCount = 1) },
                 verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
@@ -132,7 +125,6 @@ fun SwitchSheet(
                     )
                 }
             }
-            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.s, horizontal = Spacing.m), color = MaterialTheme.colorScheme.outlineVariant)
             AddRow(
                 atCap = atCap,
                 onAdd = {
@@ -146,7 +138,7 @@ fun SwitchSheet(
     }
 }
 
-/** A radio row (`Role.RadioButton`, min 64 dp, `medium` shape, the active one on `surfaceContainerHighest`). Name 1 line, line wraps ([SwitchSheetRules.LINE_MAX_LINES]). */
+/** A radio row (`Role.RadioButton`, min 64 dp, `medium` shape, the active one a [selectedRow]). Name 1 line, line wraps ([SwitchSheetRules.LINE_MAX_LINES]). */
 @Composable
 private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: Int, enabled: Boolean, onPick: () -> Unit, modifier: Modifier = Modifier) {
     val spoken = label.spoken()
@@ -155,8 +147,7 @@ private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: In
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ROW_MIN_HEIGHT)
-            .clip(MaterialTheme.shapes.medium)
-            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier)
+            .selectedRow(selected)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onPick)
             .semantics { contentDescription = description; collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
             .padding(horizontal = Spacing.m, vertical = Spacing.s),
@@ -165,11 +156,11 @@ private fun SwitchRow(label: PcLabel, line: String, selected: Boolean, index: In
     ) {
         RadioButton(selected = selected, onClick = null, enabled = enabled)
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = label.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = label.text, style = MaterialTheme.typography.titleMedium, color = selectedRowContent(selected), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 text = line,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = selectedRowContent(selected, MaterialTheme.colorScheme.onSurfaceVariant),
                 maxLines = SwitchSheetRules.LINE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
             )

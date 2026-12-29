@@ -81,8 +81,10 @@ class SwitchSheetTest {
 
     @Test
     fun theSheetFollowsTheSpec() {
-        assertTrue(sheet.contains("ModalBottomSheet("))
-        assertTrue(sheet.contains("containerColor = MaterialTheme.colorScheme.surfaceContainerLow"))
+        // W2a: the Material sheet lives in FloatingSheet only; this file draws no divider (the Add row is spaced, not ruled).
+        assertTrue(sheet.contains("FloatingSheet(onDismissRequest = onDismiss)"))
+        assertFalse(sheet.contains("ModalBottomSheet("))
+        assertFalse(sheet.contains("HorizontalDivider"))
         assertTrue(PcUi.between(sheet, "text = stringResource(R.string.pc_switch_title)", ")").contains("headlineSmall") || sheet.contains("style = MaterialTheme.typography.headlineSmall"))
         assertTrue(sheet.contains("semantics { heading() }"))
         assertTrue(sheet.contains(".selectableGroup()"))
@@ -90,9 +92,10 @@ class SwitchSheetTest {
         assertTrue(sheet.contains("heightIn(min = ROW_MIN_HEIGHT)"))
         assertEquals(64, Regex("ROW_MIN_HEIGHT = (\\d+)\\.dp").find(sheet)!!.groupValues[1].toInt())
         assertTrue(sheet.contains("MaterialTheme.shapes.medium"))
-        assertTrue(sheet.contains("surfaceContainerHighest"))
-        assertTrue(sheet.contains("MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis"))
-        assertTrue(sheet.contains("HorizontalDivider("))
+        val row = PcUi.between(sheet, "private fun SwitchRow", "RadioButton(selected = selected")
+        assertTrue("the active row (SwitchRow, keyed on selected) takes the shared selected look", row.contains(".selectedRow(selected)"))
+        assertFalse("no other fill on the row", row.contains(".background("))
+        assertTrue(sheet.contains("MaterialTheme.typography.titleMedium, color = selectedRowContent(selected), maxLines = 1, overflow = TextOverflow.Ellipsis"))
         assertTrue(sheet.contains("Sizes.listRowHeight"))
         assertTrue(sheet.contains("collectionInfo = CollectionInfo(rowCount = entries.size, columnCount = 1)"))
     }

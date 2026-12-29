@@ -1,0 +1,23 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M17 sheet no longer floats (no inset)
+FloatingSheetUiTest > a tap in the side margin asks to dismiss FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:108
+FloatingSheetUiTest > a tap in the strip below the block asks to dismiss FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:116
+FloatingSheetUiTest > the block floats 8 dp in from both sides and from the bottom FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:98
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 16s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M18 margin tap no longer closes
+FloatingSheetUiTest > a tap in the side margin asks to dismiss FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:108
+FloatingSheetUiTest > a tap in the strip below the block asks to dismiss FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:116
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 20s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

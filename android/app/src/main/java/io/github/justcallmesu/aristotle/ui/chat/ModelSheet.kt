@@ -21,15 +21,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,9 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -61,6 +55,9 @@ import io.github.justcallmesu.aristotle.data.chat.ChatState
 import io.github.justcallmesu.aristotle.data.chat.ModelGroup
 import io.github.justcallmesu.aristotle.data.chat.ReasoningLevels
 import io.github.justcallmesu.aristotle.ui.components.AristotleSlider
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
+import io.github.justcallmesu.aristotle.ui.components.selectedRow
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.FieldShape
@@ -118,14 +115,9 @@ fun reasoningLabel(level: String): String = when (level) {
  * models, the providers as collapsible sections in Hermes' order (the session's open), the current model checked, and
  * the reasoning slider in a footer when the model takes levels. A pick closes the sheet; its outcome shows as a snackbar.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSheet(sheet: ModelSheetState, chat: ChatState, actions: ModelActions) {
-    ModalBottomSheet(
-        onDismissRequest = actions::close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = actions::close) {
         val catalog = sheet.catalog
         val model = chat.model ?: catalog?.model
         val provider = chat.provider ?: catalog?.provider
@@ -216,7 +208,7 @@ private fun SearchField(query: String, count: Int, onChange: (String) -> Unit) {
             .padding(bottom = Spacing.s)
             .fillMaxWidth()
             .heightIn(min = Sizes.listRowHeight)
-            .background(colors.surfaceContainerHighest, FieldShape)
+            .background(AristotleSurfaces.onBlock, FieldShape)
             .semantics { contentDescription = hint },
         decorationBox = { inner ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.l)) {
@@ -244,7 +236,6 @@ private fun EffortFooter(choices: List<String>, chat: ChatState, enabled: Boolea
     val current = ReasoningLevels.current(chat.reasoningEffort) ?: choices.first()
     val labels = choices.associateWith { reasoningLabel(it) }
     Column {
-        HorizontalDivider(color = colors.outlineVariant)
         Column(
             modifier = Modifier.padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.m, bottom = Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -327,8 +318,7 @@ private fun ModelRow(group: ModelGroup, name: String, query: String, current: Bo
             .padding(horizontal = Spacing.m)
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (current) colors.secondaryContainer else Color.Transparent)
+            .selectedRow(current)
             .selectable(selected = current, enabled = active, role = Role.RadioButton) { if (!current) onPick(group, name) }
             .padding(horizontal = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,

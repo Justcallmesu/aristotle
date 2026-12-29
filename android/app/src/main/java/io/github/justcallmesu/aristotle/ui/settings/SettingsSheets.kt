@@ -10,25 +10,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import io.github.justcallmesu.aristotle.ui.chat.SheetChoiceGroup
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
+import io.github.justcallmesu.aristotle.ui.components.selectedRow
+import io.github.justcallmesu.aristotle.ui.components.selectedRowContent
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 /**
- * A one-of-N picker (theme, text size, language), as the profile sheet: `ModalBottomSheet` on `surfaceContainerLow` with
- * a radio list of 56 dp grouped rows. Picking applies at once and closes the sheet.
+ * A one-of-N picker (theme, text size, language) on the [FloatingSheet]: a radio list of 56 dp rows, the picked one a
+ * [selectedRow]. Picking applies at once and closes the sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> ChoiceSheet(
     title: String,
@@ -39,11 +37,7 @@ internal fun <T> ChoiceSheet(
     onPick: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.xxl, end = Spacing.xxl, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -53,10 +47,7 @@ internal fun <T> ChoiceSheet(
                 Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(modifier = Modifier.padding(top = Spacing.s).selectableGroup()) {
-                SheetChoiceGroup(options.size) { index ->
-                    val option = options[index]
-                    ChoiceRow(label(option), option == selected) { onPick(option) }
-                }
+                options.forEach { option -> ChoiceRow(label(option), option == selected) { onPick(option) } }
             }
         }
     }
@@ -68,12 +59,13 @@ private fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Sizes.listRowHeight)
+            .selectedRow(selected)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = Spacing.l),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(text = text, style = MaterialTheme.typography.bodyLarge)
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = selectedRowContent(selected))
     }
 }

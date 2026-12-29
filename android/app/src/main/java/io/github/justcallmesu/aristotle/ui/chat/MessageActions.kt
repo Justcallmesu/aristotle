@@ -23,14 +23,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -55,6 +52,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.chat.SlashMenu
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -248,15 +246,10 @@ fun Modifier.messageActions(role: MessageRole, text: String): Modifier {
         }
 }
 
-/** The sheet (Q80a): one 56 dp row per action on `surfaceContainerLow`, like the other sheets. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The sheet (Q80a): one 56 dp row per action on the [FloatingSheet], like the other sheets. */
 @Composable
 fun MessageActionSheet(target: MessageTarget, steerAllowed: Boolean, onDismiss: () -> Unit, onAction: (MessageAction) -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.m)) {
             for (action in MessageActions.available(target.role, target.text, steerAllowed)) {
                 Row(
