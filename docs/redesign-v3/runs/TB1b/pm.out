@@ -1,0 +1,28 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M21 scrolling columns not capped to the visible room
+ChatLayoutTextTest > aTableTooWideScrollsWithItsFirstColumnFixed FAILED
+    java.lang.AssertionError at ChatLayoutTextTest.kt:115
+ChatLayoutTextTest > everyScrollingColumnFitsBesideTheFixedColumn FAILED
+    java.lang.AssertionError at ChatLayoutTextTest.kt:126
+ChatTableUiTest > the widest scrolling column fits on screen whole beside the fixed column FAILED
+    java.lang.AssertionError at ChatTableUiTest.kt:137
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 13s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M22 no tap sink on the fixed column
+ChatTableUiTest > a tap on the fixed column does not reach a link under it, and the fixed column's own link opens FAILED
+    java.lang.AssertionError at ChatTableUiTest.kt:171
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 17s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M23 RTL not mirrored
+ChatTableUiTest > in RTL the first column stays at the start edge while the rest scroll FAILED
+    java.lang.AssertionError at ChatTableUiTest.kt:146
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 17s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

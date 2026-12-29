@@ -1,0 +1,19 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M19 first column no longer pinned
+ChatTableUiTest > a five-column table is a grid, its first column fixed while the rest scroll, rows aligned FAILED
+    java.lang.AssertionError at ChatTableUiTest.kt:66
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 25s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M20 rows not equal height (per-cell height)
+ChatTableUiTest > at font scale 1_3 rows stay aligned and nothing is cut FAILED
+    java.lang.AssertionError at ChatTableUiTest.kt:88
+ChatTableUiTest > rows keep one height across the fixed and scrolling parts and nothing is cut FAILED
+    java.lang.AssertionError at ChatTableUiTest.kt:88
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 22s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

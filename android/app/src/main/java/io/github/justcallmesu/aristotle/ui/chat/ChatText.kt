@@ -7,6 +7,7 @@ import io.github.justcallmesu.aristotle.data.chat.ChatFeedState
 import io.github.justcallmesu.aristotle.data.chat.ChatItem
 import io.github.justcallmesu.aristotle.data.chat.Prompt
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Where the streaming cursor goes in a Markdown block (design.md §5: a block cursor at the text end). */
 enum class CursorPlace { None, Inline, Below }
@@ -259,19 +260,52 @@ object ChatStatus {
 }
 
 /**
- * Markdown tables in the chat (TU1 C6): cells wrap instead of being cut to one line, each column [CELL_MIN]–[CELL_MAX]
- * wide, the table scrolls sideways when the columns do not fit; a table of more than [MAX_COLUMNS] columns shows as
- * its source in a mono block. Pure.
+ * Column widths of a chat table, in pixels. A table that [scrolls] keeps its first column fixed at the start while the
+ * others move.
+ */
+data class TableColumns(val widths: List<Int>, val scrolls: Boolean)
+
+/**
+ * Markdown tables in the chat (Q-TB1 A; replaces TU1 C6's mono block for 4+ columns): every table is a grid. A column
+ * is as wide as its widest cell on one line (padding included), kept within [CELL_MIN]–[CELL_MAX]; longer cells wrap,
+ * never cut. Pure.
  */
 object ChatTables {
-    const val MAX_COLUMNS = 3
-    val CELL_MIN: Dp = 120.dp
+    val CELL_MIN: Dp = 64.dp
     val CELL_MAX: Dp = 240.dp
 
-    fun asMono(columns: Int): Boolean = columns > MAX_COLUMNS
+    /** The fixed first column takes at most this share of the width, so the scrolling columns keep room to be read. */
+    const val FIXED_SHARE = 0.4f
 
-    /** Columns share [available] evenly within the bounds. */
-    fun cellWidth(available: Dp, columns: Int): Dp = (available / columns.coerceAtLeast(1)).coerceIn(CELL_MIN, CELL_MAX)
+    /**
+     * [natural]: each column's widest cell on one line. A table that fits [available] fills it: the room goes first to
+     * columns that wrap, the rest evenly. One that does not fit scrolls: its first column is capped at [FIXED_SHARE]
+     * and every other column at the width left beside it, so each one fits on screen whole at some scroll. If the caps
+     * alone make it fit, it fills instead. A single column never scrolls: it wraps at [available].
+     */
+    fun columns(natural: List<Int>, available: Int, min: Int, max: Int): TableColumns {
+        if (natural.isEmpty()) return TableColumns(emptyList(), scrolls = false)
+        if (natural.size == 1) return TableColumns(listOf(available), scrolls = false)
+        val clamped = natural.map { it.coerceIn(min, max) }
+        if (clamped.sum() <= available) return TableColumns(fill(clamped, natural, available), scrolls = false)
+        val fixed = clamped[0].coerceAtMost((available * FIXED_SHARE).roundToInt().coerceAtLeast(min))
+        val beside = (available - fixed).coerceAtLeast(1)
+        val widths = listOf(fixed) + clamped.drop(1).map { it.coerceAtMost(beside) }
+        if (widths.sum() <= available) return TableColumns(fill(widths, natural, available), scrolls = false)
+        return TableColumns(widths, scrolls = true)
+    }
+
+    private fun fill(widths: List<Int>, natural: List<Int>, available: Int): List<Int> {
+        val room = available - widths.sum()
+        val need = widths.indices.map { (natural[it] - widths[it]).coerceAtLeast(0) }
+        val needed = need.sum()
+        val grown = widths.indices.map { i ->
+            widths[i] + if (needed <= room) need[i] else (need[i].toLong() * room / needed).toInt()
+        }
+        val left = available - grown.sum()
+        val each = left / grown.size
+        return grown.mapIndexed { i, width -> width + each + if (i == grown.lastIndex) left - each * grown.size else 0 }
+    }
 }
 
 /**

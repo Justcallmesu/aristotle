@@ -374,6 +374,23 @@ no bubble, full width. Inline code `surfaceContainerHigh` + mono. Streaming: `te
 Auto-scroll to bottom unless the user scrolled up. Reasoning row: `labelMedium` text button "Thought for N s" + chevron
 (collapsed by default; "Thinking…" while streaming); expanded text italic `onSurfaceVariant`, no side rule.
 
+**Tables** (Q-TB1 A, TB1/TB1b): every Markdown table in assistant text is a grid; no table becomes a mono block (only a parse
+tree without header cells falls back to its source in the code block style).
+- Grid: `surfaceContainerLow` on `small` (12 dp), chat text 15/23 `onSurface`, cells 12 dp across and 8 dp down. A row is as
+  tall as its tallest cell; long cells wrap, never cut or ellipsize. Short rows get empty cells; cells past the header's
+  count are dropped.
+- Header: a `surfaceContainerHighest` band, text W600 `onSurface`. Header cells with text are TalkBack headings; each cell is
+  one TalkBack node with its row and column, read row by row.
+- Row lines: a 1 dp `outlineVariant` hairline above each body row after the first. They are the one exception to "no dividers
+  on Chat" (§7): a grid's rows are not groups that space can separate; without lines a wrapped cell reads as a new row.
+  Nothing else in Chat draws dividers, and there are no column lines.
+- Columns: each column is as wide as its widest cell on one line, within 64–240 dp. A table that fits fills the width,
+  giving the room first to columns that wrap. A table that does not fit scrolls sideways: the first column stays fixed at
+  the start edge (right in RTL), capped at 40 % of the width, with a 1 dp `outlineVariant` edge while the table scrolls;
+  every other column is capped at the width left beside it, so each one can be read whole at some scroll. A table that fits
+  has no sideways scroll. A tap on the fixed column stays there: it never opens a link scrolled under it.
+- A single column never scrolls; it wraps at the width.
+
 **Tool card** (`Surface`, `medium`, `surfaceContainerLow`): header ≥ 48 dp = tool icon, tool name (mono 600), one-line args
 summary (mono, ellipsis), trailing duration (tnum) or "Failed" (`error`, on `surfaceContainerLow` only), chevron. Tap
 toggles. Body: output in `surfaceContainerHighest`, mono 11.5/17, no wrap, horizontal scroll, first ~12 lines + "Show all N
@@ -483,7 +500,8 @@ App lock screen (TS2) is the second exception to the no-centred-stack rule: icon
 - No default Roboto/Material type; no text below 11 sp; no hard-coded hex in composables.
 - No dynamic colour. No animation that is not a live state or an expand/collapse.
 - No red except Deny/Stop/errors; no colour as the only signal.
-- (v3, Q173) No dividers (`HorizontalDivider`) on Home or Chat: groups separate by space and block edges.
+- (v3, Q173) No dividers (`HorizontalDivider`) on Home or Chat: groups separate by space and block edges. Exception: the row
+  lines inside a chat table (§5 Tables).
 - (v3) One 48 dp `primary` button per screen (New chat on Home; Allow once while the approval dock shows).
 - (v3) The floating bar has no shadow and no tonal elevation. No multi-colour pastel blocks: blocks use `AristotleSurfaces` only.
 - (v3) Motion untouched (Q170: wave 3).
