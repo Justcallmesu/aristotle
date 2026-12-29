@@ -23,19 +23,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +58,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.chat.ApprovalChoice
 import io.github.justcallmesu.aristotle.data.chat.ClarifyAnswer
@@ -70,7 +65,9 @@ import io.github.justcallmesu.aristotle.data.chat.ClarifyQuestion
 import io.github.justcallmesu.aristotle.data.chat.Prompt
 import io.github.justcallmesu.aristotle.data.chat.SecretKind
 import io.github.justcallmesu.aristotle.ui.lock.SecureWhileShown
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.GroupedRowGap
 import io.github.justcallmesu.aristotle.ui.components.groupedRowShape
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -97,24 +94,18 @@ interface PromptActions {
  * withdrawn state. Not swipe- or scrim-dismissible while a prompt waits; Back lowers it to the waiting chip. [context]
  * is "session · profile". Approvals are not shown here: they sit in the [ApprovalDock] ([ChatDock.sheetShows]).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptSheet(prompt: Prompt?, sheet: PromptSheetState, context: String, actions: PromptActions, answerable: Boolean = true) {
     val withdrawn = sheet.withdrawn
     val shown = withdrawn ?: prompt ?: return
     if (shown is Prompt.Approval) return
     val secret = withdrawn == null && shown is Prompt.Secret
-    ModalBottomSheet(
+    FloatingSheet(
         onDismissRequest = { if (withdrawn != null) actions.closeWithdrawn() else actions.hide() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = false,
-        properties = ModalBottomSheetProperties(
-            // No screenshot or recents preview of the sheet's window while a password can be on it (Q51).
-            securePolicy = if (secret) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
-            shouldDismissOnBackPress = true,
-            shouldDismissOnClickOutside = false,
-        ),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        gesturesEnabled = false,
+        dismissOnOutsideTap = false,
+        // No screenshot or recents preview of the sheet's window while a password can be on it (Q51).
+        secure = secret,
     ) {
         Column(
             modifier = Modifier
@@ -305,8 +296,8 @@ private fun Question(question: ClarifyQuestion, draft: Draft, busy: Boolean) {
 }
 
 /**
- * One section of choice rows for a sheet (clarify, Settings pickers): grouped rows 2 dp apart. The sheet itself is
- * `surfaceContainerLow`, so the rows take `surfaceContainerHigh` to stay visible on it.
+ * One section of choice rows for a sheet (the clarify sheet): grouped rows 2 dp apart. The sheet is a [FloatingSheet]
+ * block, so the rows take the block's `onBlock` colour to stay visible on it.
  */
 @Composable
 internal fun SheetChoiceGroup(count: Int, row: @Composable (index: Int) -> Unit) {
@@ -315,7 +306,7 @@ internal fun SheetChoiceGroup(count: Int, row: @Composable (index: Int) -> Unit)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = groupedRowShape(index, count),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = AristotleSurfaces.onBlock,
             ) { row(index) }
         }
     }
@@ -358,8 +349,8 @@ private fun SecretBody(prompt: Prompt.Secret, busy: Boolean, armed: Boolean, act
     )
     if (prompt.label.isNotBlank()) CommandBlock(prompt.label)
     prompt.prompt?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
-    // The platform EditText sits in a FieldShape container (surfaceContainerHigh), as the other v2 fields.
-    Surface(shape = FieldShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+    // The platform EditText sits in a FieldShape container (onBlock), as the other v3 fields.
+    Surface(shape = FieldShape, color = AristotleSurfaces.onBlock, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SecretInput(
                 field, visible, enabled = !busy,

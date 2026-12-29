@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -22,13 +21,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -37,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -63,6 +59,7 @@ import io.github.justcallmesu.aristotle.data.stocks.ScreenerField
 import io.github.justcallmesu.aristotle.data.stocks.SetupKey
 import io.github.justcallmesu.aristotle.data.stocks.UniverseBody
 import io.github.justcallmesu.aristotle.data.stocks.UniverseProblem
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
 import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
@@ -347,16 +344,11 @@ private fun OfflineNotice(onRetry: () -> Unit) {
  * Edit list (§20.2 `PUT`/`DELETE /v1/stocks/universe`): the period, the LQ45 and IDX80 codes in mono fields, replaced as a
  * whole on Save; "Use bundled list" (asks first) goes back to the list the server ships.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UniverseSheetView(sheet: UniverseSheet, universe: UniverseBody?, locale: Locale, viewModel: ScreenerViewModel) {
     val check = sheet.check
-    ModalBottomSheet(
-        onDismissRequest = viewModel::closeUniverse,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xxl).padding(bottom = Spacing.xxl)) {
+    FloatingSheet(onDismissRequest = viewModel::closeUniverse) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xxl).padding(bottom = Spacing.xxl)) {
             Text(stringResource(R.string.screener_list_title), style = MaterialTheme.typography.headlineSmall)
             Text(
                 stringResource(R.string.screener_list_meta, pluralStringResource(R.plurals.screener_codes, check.count, check.count)),

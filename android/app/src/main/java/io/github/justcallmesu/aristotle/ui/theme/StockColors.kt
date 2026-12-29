@@ -27,7 +27,7 @@ class StockColors(
 
 internal val StockColorsLight = StockColors(
     gain = Color(0xFF1F6A2E),
-    loss = Color(0xFFB0281E),
+    loss = Color(0xFFAF271D),
     flat = Color(0xFF7A5600),
     gainContainer = Color(0xFFCFE8C4),
     onGainContainer = Color(0xFF0F3514),

@@ -1571,6 +1571,4 @@
     <string name="pc_banner_title">%1$s menghapus ponsel ini</string>
     <string name="pc_banner_body">Sekarang Anda memakai %1$s.</string>
     <string name="pc_banner_dismiss">Tutup</string>
-    <!-- W2a2: TalkBack action on the floating sheet, which has no drag handle -->
-    <string name="sheet_dismiss">Tutup lembar</string>
 </resources>

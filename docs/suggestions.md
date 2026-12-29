@@ -11,3 +11,10 @@ Reported once, at the end of the feature.
 | S4 | TB1b review NIT-3 (`docs/design.md:382`) | "each cell with text is one TalkBack node" | Blank cells are not focusable |
 | S5 | TB1b review NIT-4 (`ChatTableUiTest.kt:134,145,217`) | Measure the real viewport in the table test helper | Assertions only hold at the scroll positions used |
 | S6 | TB1 review nits | First-layout cost of big tables (~2 text layouts per cell); inline code chip lighter than the header band in light theme | Possible hitch when a large table first appears; small contrast mismatch |
+| S7 | W2b review NIT-1 (`FloatingSheetSourceTest.kt:64`) | Insets-once pin also catches `navigationBarsPadding()` / `safeDrawingPadding()`; soften "applied twice" message | Guard is narrower than its message |
+| S8 | W2b review NIT-2 (`FloatingSheetSourceTest.kt:73`) | Match `dismiss(` instead of any `semantics` | Would block legitimate semantics later |
+| S9 | W2b review NIT-4 (`PromptSheet.kt:70`) | Import order | Cosmetic |
+| S10 | W2b3 review NIT-1 (`FloatingSheet.kt:35`) | KDoc: the keyboard inset comes from Material's `imePadding()` at the dialog root | Stale comment |
+| S11 | W2b3 review NIT-2 (`StockContrastTest.kt:53`, `StocksSheets.kt:391-393`) | Drop `flat` from the contrast test/KDoc or check `onSurfaceVariant` (what flat text really uses, ≥ 6.77 light) | Test checks a colour no text uses |
+| S12 | W2b3 review NIT-3 (`StockContrastTest.kt:46`, `FloatingSheetUiTest.kt:41`) | Fix stale comments (detail surfaces; removed TalkBack dismiss) | Stale comments |
+| S13 | W2b3 review NIT-4 (`FloatingSheetUiTest.kt:164`) | Control tap at the same scrim point with outside-tap on | Test precision |

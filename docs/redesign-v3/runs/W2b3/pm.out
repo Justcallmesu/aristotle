@@ -1,0 +1,37 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M25 secret prompt window no longer secure (Q51)
+PromptSheetWindowTest > a sudo prompt's window is secure FAILED
+    java.lang.AssertionError at PromptSheetWindowTest.kt:63
+FloatingSheetSourceTest > the component maps its three guards onto the Material sheet FAILED
+    java.lang.AssertionError at FloatingSheetSourceTest.kt:108
+FloatingSheetUiTest > secure true puts FLAG_SECURE on the sheet's own window FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:197
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 48s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M26 margin tap ignores dismissOnOutsideTap
+FloatingSheetSourceTest > the component maps its three guards onto the Material sheet FAILED
+    java.lang.AssertionError at FloatingSheetSourceTest.kt:111
+FloatingSheetUiTest > with dismissOnOutsideTap false a margin tap does not dismiss and no scrim is offered FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:158
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M27 light loss back to the old red (Q91-a)
+StockContrastTest > gain loss and flat text keep 5_4 to 1 on every surface in light FAILED
+    java.lang.AssertionError at StockContrastTest.kt:65
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 36s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M28 holding preview back on onBlock (Q91)
+StockContrastTest > gain loss and flat text keep 5_4 to 1 on every surface in light FAILED
+    java.lang.AssertionError at StockContrastTest.kt:65
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 41s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

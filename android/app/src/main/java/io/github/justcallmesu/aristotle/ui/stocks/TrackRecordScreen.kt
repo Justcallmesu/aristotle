@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -30,11 +29,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +62,7 @@ import io.github.justcallmesu.aristotle.data.stocks.TrackFilters
 import io.github.justcallmesu.aristotle.data.stocks.TrackRecords
 import io.github.justcallmesu.aristotle.data.stocks.Verdict
 import io.github.justcallmesu.aristotle.data.stocks.VerdictRecord
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.GroupedRows
 import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
 import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
@@ -395,16 +393,11 @@ private val BAR_HEIGHT = 8.dp
 // ---- how scoring works ---------------------------------------------------------------------------------------------
 
 /** The scoring rules in plain words (Q117-Q125, P15); scrolls inside, a tonal Close at the end. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScoringSheet(onClose: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = onClose) {
         Column(
-            modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = Spacing.xxl, end = Spacing.xxl, bottom = Spacing.xxl),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.xxl, end = Spacing.xxl, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             Text(stringResource(R.string.stocks_record_how), style = MaterialTheme.typography.headlineSmall)

@@ -1,6 +1,7 @@
 package io.github.justcallmesu.aristotle.ui.components
 
 import android.app.Dialog
+import android.view.WindowManager
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,9 +14,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -25,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.justcallmesu.aristotle.testutil.registeredFirst
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +52,7 @@ class FloatingSheetUiTest {
     private var screenHeightPx = 0
     private var density = 1f
 
-    private fun show() {
+    private fun show(gesturesEnabled: Boolean = true, dismissOnOutsideTap: Boolean = true, secure: Boolean = false) {
         rule.setContent {
             AristotleTheme(darkTheme = false) {
                 val metrics = LocalContext.current.resources.displayMetrics
@@ -54,7 +60,12 @@ class FloatingSheetUiTest {
                 screenHeightPx = metrics.heightPixels
                 density = metrics.density
                 if (open) {
-                    FloatingSheet(onDismissRequest = { dismissed++ }) {
+                    FloatingSheet(
+                        onDismissRequest = { dismissed++ },
+                        gesturesEnabled = gesturesEnabled,
+                        dismissOnOutsideTap = dismissOnOutsideTap,
+                        secure = secure,
+                    ) {
                         Text("Row", modifier = Modifier.fillMaxWidth().height(56.dp).testTag("row"))
                     }
                 }
@@ -101,9 +112,12 @@ class FloatingSheetUiTest {
     }
 
     @Test
-    fun `a tap in the side margin asks to dismiss`() {
+    fun `a tap in the side margin runs the hide animation first, then asks to dismiss once`() {
         show()
+        rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("row").performTouchInput { click(Offset(-4.dp.toPx(), centerY)) }
+        assertEquals("not dismissed before the hide animation has run", 0, dismissed)
+        rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertEquals(1, dismissed)
     }
@@ -126,12 +140,70 @@ class FloatingSheetUiTest {
     }
 
     @Test
-    fun `TalkBack gets a dismiss action on the block`() {
+    fun `the block has no dismiss action of its own, the scrim's Close sheet node closes it for TalkBack`() {
         show()
-        val dismissAction = SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)
-        rule.onNode(dismissAction).assertExists()
-        rule.onNode(dismissAction).performSemanticsAction(SemanticsActions.Dismiss)
-        rule.waitForIdle()
-        assertEquals(1, dismissed)
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss), useUnmergedTree = true).assertCountEquals(0)
+        rule.onNodeWithContentDescription("Close sheet").assertHasClickAction()
     }
+
+    @Test
+    fun `with dismissOnOutsideTap false a margin tap does not dismiss and no scrim is offered`() {
+        show(dismissOnOutsideTap = false)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("row").performTouchInput { click(Offset(-4.dp.toPx(), centerY)) }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        assertEquals(0, dismissed)
+        rule.onNodeWithTag("row").assertIsDisplayed()
+        rule.onAllNodesWithContentDescription("Close sheet").assertCountEquals(0)
+    }
+
+    @Test
+    fun `with dismissOnOutsideTap false a tap on the scrim above the block does not dismiss`() {
+        show(dismissOnOutsideTap = false)
+        val rowTop = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInWindow.top
+        rule.onNodeWithTag("row").performTouchInput { click(Offset(centerX, -(rowTop - 10f))) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        assertEquals(0, dismissed)
+        rule.onNodeWithTag("row").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a swipe down dismisses a sheet with gestures on`() {
+        show()
+        rule.onNodeWithTag("row").performTouchInput { swipe(Offset(centerX, 0f), Offset(centerX, 400.dp.toPx()), durationMillis = 200) }
+        rule.waitForIdle()
+        assertEquals("the control swipe is a real dismissal", 1, dismissed)
+    }
+
+    @Test
+    fun `with gesturesEnabled false a swipe down does not dismiss`() {
+        show(gesturesEnabled = false)
+        rule.onNodeWithTag("row").performTouchInput { swipe(Offset(centerX, 0f), Offset(centerX, 400.dp.toPx()), durationMillis = 200) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        assertEquals(0, dismissed)
+        rule.onNodeWithTag("row").assertIsDisplayed()
+    }
+
+    @Test
+    fun `secure true puts FLAG_SECURE on the sheet's own window`() {
+        show(secure = true)
+        assertTrue("window flags ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+    }
+
+    @Test
+    fun `the default sheet window is not secure`() {
+        show()
+        assertFalse("window flags ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+    }
+
+    private fun isSecure(flags: Int): Boolean = (flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+
+    private fun flagsOfSheetWindow(): Int = (ShadowDialog.getLatestDialog() as ComponentDialog).window!!.attributes.flags
 }

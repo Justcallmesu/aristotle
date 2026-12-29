@@ -92,6 +92,8 @@ class SwitchSheetTest {
         assertTrue(sheet.contains("heightIn(min = ROW_MIN_HEIGHT)"))
         assertEquals(64, Regex("ROW_MIN_HEIGHT = (\\d+)\\.dp").find(sheet)!!.groupValues[1].toInt())
         assertTrue(sheet.contains("MaterialTheme.shapes.medium"))
+        assertTrue("SwitchRow must exist, or the check below reads the whole file", sheet.contains("private fun SwitchRow"))
+        assertTrue("the SwitchRow radio marker must exist", sheet.substringAfter("private fun SwitchRow").contains("RadioButton(selected = selected"))
         val row = PcUi.between(sheet, "private fun SwitchRow", "RadioButton(selected = selected")
         assertTrue("the active row (SwitchRow, keyed on selected) takes the shared selected look", row.contains(".selectedRow(selected)"))
         assertFalse("no other fill on the row", row.contains(".background("))

@@ -1603,6 +1603,4 @@
     <string name="pc_banner_title">%1$s removed this phone</string>
     <string name="pc_banner_body">You\'re now on %1$s.</string>
     <string name="pc_banner_dismiss">Dismiss</string>
-    <!-- W2a2: TalkBack action on the floating sheet, which has no drag handle -->
-    <string name="sheet_dismiss">Close sheet</string>
 </resources>

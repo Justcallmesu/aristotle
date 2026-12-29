@@ -57,6 +57,7 @@ import io.github.justcallmesu.aristotle.data.chat.ReasoningLevels
 import io.github.justcallmesu.aristotle.ui.components.AristotleSlider
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
 import io.github.justcallmesu.aristotle.ui.components.selectedRow
+import io.github.justcallmesu.aristotle.ui.components.selectedRowContent
 import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -328,18 +329,14 @@ private fun ModelRow(group: ModelGroup, name: String, query: String, current: Bo
             Text(
                 text = text,
                 style = AristotleTextStyles.codeInline,
-                color = when {
-                    locked -> colors.onSurfaceVariant
-                    current -> colors.onSecondaryContainer
-                    else -> colors.onSurface
-                },
+                color = if (locked) colors.onSurfaceVariant else selectedRowContent(current, colors.onSurface),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (locked) Text(text = stringResource(R.string.model_locked), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         if (current) {
-            Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(Sizes.fieldIcon))
+            Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null, tint = selectedRowContent(true), modifier = Modifier.size(Sizes.fieldIcon))
         }
     }
 }

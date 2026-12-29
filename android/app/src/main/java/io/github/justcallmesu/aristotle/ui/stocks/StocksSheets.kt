@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,18 +19,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -66,7 +63,8 @@ import io.github.justcallmesu.aristotle.data.stocks.StockChanges
 import io.github.justcallmesu.aristotle.data.stocks.StockFees
 import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.data.stocks.WatchlistOrder
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
+import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.FieldShape
@@ -98,15 +96,10 @@ fun StocksSheets(state: StocksUiState, viewModel: StocksViewModel) {
  * Add to watchlist (and the stock picker of Add holding): a FieldShape search field, matches as grouped rows (code +
  * name), + or "On watchlist" / "Held" (board "watch-add"). The PC searches its bundled IDX list first, then Yahoo.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CodeSearchSheet(search: StockSearch, state: StocksUiState, viewModel: StocksViewModel) {
-    ModalBottomSheet(
-        onDismissRequest = viewModel::closeSearch,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl)) {
+    FloatingSheet(onDismissRequest = viewModel::closeSearch) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl)) {
             Text(
                 text = stringResource(if (search.forHolding) R.string.stocks_add_holding else R.string.stocks_add_to_watchlist),
                 style = MaterialTheme.typography.headlineSmall,
@@ -120,10 +113,11 @@ private fun CodeSearchSheet(search: StockSearch, state: StocksUiState, viewModel
                 search.query.isNotBlank() && rows.isEmpty() && !search.searching -> SheetNote(stringResource(R.string.stocks_search_none, search.query.trim()))
             }
             if (rows.isNotEmpty()) {
-                GroupedRows(rows.size, modifier = Modifier.padding(horizontal = Spacing.l)) { index ->
-                    val row = rows[index]
-                    if (search.forHolding) HoldingPickRow(row, held = row.code in state.holdingCodes, onPick = viewModel::pickForHolding)
-                    else WatchAddRow(row, listed = row.code in state.watchCodes, adding = search.adding == row.code, onAdd = viewModel::addToWatchlist)
+                Column(modifier = Modifier.padding(horizontal = Spacing.s)) {
+                    rows.forEach { row ->
+                        if (search.forHolding) HoldingPickRow(row, held = row.code in state.holdingCodes, onPick = viewModel::pickForHolding)
+                        else WatchAddRow(row, listed = row.code in state.watchCodes, adding = search.adding == row.code, onAdd = viewModel::addToWatchlist)
+                    }
                 }
             }
             SheetNote(stringResource(R.string.stocks_search_help))
@@ -141,7 +135,7 @@ private fun SheetNote(text: String) {
     )
 }
 
-/** The search field (FieldShape, `surfaceContainerHigh`, 2 dp `primary` ring when focused), focused on open. */
+/** The search field (FieldShape, `onBlock`, 2 dp `primary` ring when focused), focused on open. */
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
@@ -149,7 +143,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.stocks_search_hint)
-    Surface(shape = FieldShape, color = colors.surfaceContainerHigh, border = if (focused) BorderStroke(FOCUS_RING, colors.primary) else null, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = FieldShape, color = AristotleSurfaces.onBlock, border = if (focused) BorderStroke(FOCUS_RING, colors.primary) else null, modifier = modifier.fillMaxWidth()) {
         Row(modifier = Modifier.heightIn(min = Sizes.minTouchTarget).padding(start = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
             Icon(painter = painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(Sizes.fieldIcon))
             BasicTextField(
@@ -196,7 +190,7 @@ private fun WatchAddRow(row: SearchResult, listed: Boolean, adding: Boolean, onA
 
 @Composable
 private fun HoldingPickRow(row: SearchResult, held: Boolean, onPick: (SearchResult) -> Unit) {
-    Box(modifier = Modifier.clickable(role = Role.Button) { onPick(row) }) {
+    Box(modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(row) }) {
         ResultRow(row) {
             if (held) Text(stringResource(R.string.stocks_held), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = Spacing.m))
         }
@@ -223,11 +217,10 @@ private fun ResultRow(row: SearchResult, trailing: @Composable () -> Unit) {
 }
 
 /** A watchlist row's long-press actions: Move up, Move down, Remove from watchlist (the board leaves reorder undrawn). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WatchActionsSheet(code: String, state: StocksUiState, viewModel: StocksViewModel) {
     val codes = state.watchCodes
-    ModalBottomSheet(onDismissRequest = viewModel::closeWatchActions, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    FloatingSheet(onDismissRequest = viewModel::closeWatchActions) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xxl)) {
             Text(text = code, style = AristotleTextStyles.stockCode, modifier = Modifier.padding(horizontal = Spacing.xxl))
             Text(
@@ -241,14 +234,15 @@ private fun WatchActionsSheet(code: String, state: StocksUiState, viewModel: Sto
                 if (WatchlistOrder.canMove(codes, code, 1)) add(Triple(R.drawable.ic_arrow_downward, R.string.stocks_move_down) { viewModel.moveInWatchlist(code, 1) })
                 add(Triple(R.drawable.ic_delete, R.string.stocks_remove_from_watchlist) { viewModel.removeFromWatchlist(code) })
             }
-            GroupedRows(actions.size, modifier = Modifier.padding(horizontal = Spacing.l)) { index ->
-                val (icon, label, act) = actions[index]
-                ListItem(
-                    modifier = Modifier.clickable(role = Role.Button, onClick = act),
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = { Icon(painter = painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    headlineContent = { Text(stringResource(label)) },
-                )
+            Column(modifier = Modifier.padding(horizontal = Spacing.s)) {
+                actions.forEach { (icon, label, act) ->
+                    ListItem(
+                        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = act),
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        leadingContent = { Icon(painter = painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        headlineContent = { Text(stringResource(label)) },
+                    )
+                }
             }
         }
     }
@@ -258,20 +252,15 @@ private fun WatchActionsSheet(code: String, state: StocksUiState, viewModel: Sto
  * Add / edit holding (board "holding-add" / "holding-edit"): the stock, Lots ("1 lot = 100 shares · N shares"),
  * Average price (Rp), a preview of P/L after fees, Cancel / Save (disabled while invalid), Remove (edit only, `error`).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HoldingFormSheet(sheet: HoldingSheet, fees: StockFees, viewModel: StocksViewModel) {
     val lots = HoldingInput.lots(sheet.lots)
     val avg = HoldingInput.avgPrice(sheet.avgPrice)
     val levels = HoldingInput.levels(sheet.stop, sheet.target, avg.value)
     val valid = lots.value != null && avg.value != null && levels.valid
-    ModalBottomSheet(
-        onDismissRequest = viewModel::closeHoldingSheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    FloatingSheet(onDismissRequest = viewModel::closeHoldingSheet) {
         Column(
-            modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = Spacing.xxl, end = Spacing.xxl, bottom = Spacing.xxl),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.xxl, end = Spacing.xxl, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             Text(stringResource(if (sheet.editing) R.string.stocks_edit_holding else R.string.stocks_add_holding), style = MaterialTheme.typography.headlineSmall)
@@ -399,10 +388,9 @@ private fun priceProblem(problem: FieldProblem): String = stringResource(
 )
 
 /**
- * The edit preview: cost with the buy fee, selling now less the sell fee, P/L after fees. The block is
- * `surfaceContainerLowest` inside the `surfaceContainerLow` sheet, so the stock palette keeps Q91's ≥ 5.4:1: light gain /
- * loss / flat 6.44 / 6.42 / 6.44:1, dark ≥ 10.4:1 (`surfaceContainer` gave 5.12 / 5.11 light). Not `surface`: in a
- * tonally elevated sheet M3 may tint a `surface`-coloured block.
+ * The edit preview: cost with the buy fee, selling now less the sell fee, P/L after fees. It is `surfaceContainerLowest`
+ * inside the [FloatingSheet] block, so the stock palette keeps Q91's ≥ 5.4:1: light gain / loss / flat 6.44 / 6.50 /
+ * 6.44:1, dark ≥ 10.4:1. Not `onBlock`: on light that is `surfaceContainer`, 5.12 / 5.17 / 5.12:1 (StockContrastTest).
  */
 @Composable
 private fun PreviewBlock(preview: HoldingMath.Preview, price: Long?, fees: StockFees) {

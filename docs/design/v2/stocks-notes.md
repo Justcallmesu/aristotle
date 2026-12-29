@@ -16,7 +16,7 @@ Numbers use id-ID grouping in both languages: `9.875`, `+1,28 %` (`NumberFormat.
 design.md §1/§7: red = errors only, no green. Green/red or IDX-style adds `StockColors` (CompositionLocal, not M3 slots):
 | Token | Light | Dark | Contrast on surface / Low (L; D) |
 |---|---|---|---|
-| gain / loss / flat | `#1F6A2E` / `#B0281E` / `#7A5600` | `#8CD49A` / `#FFA99C` / `#E9C46A` | L 5.7–5.8 / 5.4; D 10.0–11.1 / 9.4–10.3 |
+| gain / loss / flat | `#1F6A2E` / `#AF271D` / `#7A5600` | `#8CD49A` / `#FFA99C` / `#E9C46A` | L 5.75–5.81 / 5.41–5.46; D 10.0–11.1 / 9.4–10.3 |
 | gain/loss/flat container + on | `#CFE8C4`+`#0F3514`, `#F7D9D2`+`#5A110A`, `#F0E0B0`+`#3A2A00` | `#1F4A26`+`#C2EFC6`, `#7A2016`+`#FFDAD4`, `#4D3D0F`+`#F6E2A8` | L 10.4–10.6; D 7.9–8.2 |
 Every change carries `arrow_drop_up/down` (or `remove` for 0) and a sign, so colour is never the only cue. Risks: loss red =
 error red; gain has verdigris' lightness (different hue). Offline ("as of") drops all direction colour to `onSurfaceVariant`.

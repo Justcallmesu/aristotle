@@ -1,0 +1,15 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M24 margin tap dismisses without the hide animation
+FloatingSheetSourceTest > every dismissal path hides the sheet first and the component has no direct dismiss action FAILED
+    java.lang.AssertionError at FloatingSheetSourceTest.kt:70
+FloatingSheetUiTest > a tap in the side margin runs the hide animation first, then asks to dismiss once FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:110
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 18s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M25 secret prompt window no longer secure (Q51)
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0
