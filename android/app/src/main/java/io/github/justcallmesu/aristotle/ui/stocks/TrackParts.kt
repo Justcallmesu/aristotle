@@ -3,7 +3,6 @@ package io.github.justcallmesu.aristotle.ui.stocks
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -40,8 +39,8 @@ import io.github.justcallmesu.aristotle.data.stocks.TrackCall
 import io.github.justcallmesu.aristotle.data.stocks.TrackDisplay
 import io.github.justcallmesu.aristotle.data.stocks.TrackRecords
 import io.github.justcallmesu.aristotle.data.stocks.Verdict
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleStockColors
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -161,22 +160,26 @@ internal fun triggerText(trigger: String): String = when (trigger) {
 @Composable
 internal fun PastCalls(code: String, view: PastCallsView?, expanded: Boolean, muted: Boolean, locale: Locale, onToggle: () -> Unit) {
     if (view == null) return
-    SectionHeader(stringResource(R.string.stocks_past_title, view.total))
-    if (view.total == 0) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.s)) {
-            Text(stringResource(R.string.stocks_past_empty, code), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.stocks_past_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
+    val rows = buildList<@Composable () -> Unit> {
+        if (view.total == 0) {
+            add {
+                SettingRowLayout(twoLine = true) {
+                    Text(stringResource(R.string.stocks_past_empty, code), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.stocks_past_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
+                }
+            }
+        } else {
+            view.shown.forEach { call -> add { PastCallRow(call, muted, locale) } }
+            if (view.canToggle) {
+                add {
+                    TextButton(onClick = onToggle, shape = ButtonShape, modifier = Modifier.padding(start = Spacing.xs)) {
+                        Text(if (expanded) stringResource(R.string.stocks_past_less) else pluralStringResource(R.plurals.stocks_past_more, view.hidden, view.hidden))
+                    }
+                }
+            }
         }
-        return
     }
-    GroupedRows(view.shown.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index ->
-        PastCallRow(view.shown[index], muted, locale)
-    }
-    if (view.canToggle) {
-        TextButton(onClick = onToggle, shape = ButtonShape, modifier = Modifier.padding(horizontal = Spacing.s)) {
-            Text(if (expanded) stringResource(R.string.stocks_past_less) else pluralStringResource(R.plurals.stocks_past_more, view.hidden, view.hidden))
-        }
-    }
+    BlockSlot { RowGroup(rows = rows, title = stringResource(R.string.stocks_past_title, view.total)) }
 }
 
 @Composable
@@ -184,16 +187,13 @@ private fun PastCallRow(call: TrackCall, muted: Boolean, locale: Locale) {
     val verdict = Verdict.of(call.verdict)
     val chip = ResultChips.of(call.verdict, call.score)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val inner = maxWidth.value - 2 * ROW_PADDING.value
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = PAST_ROW_MIN).padding(horizontal = ROW_PADDING, vertical = Spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
+        val inner = maxWidth.value - 2 * Spacing.m.value
+        SettingRowLayout(
+            twoLine = true,
+            trailing = { ResultChipView(chip, modifier = Modifier.widthIn(max = TrackDisplay.chipMaxWidth(inner).dp), muted = muted) },
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(verdictWord(verdict, call.verdict), style = MaterialTheme.typography.titleSmall)
-                Text(pastMeta(call, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            ResultChipView(chip, modifier = Modifier.padding(start = Spacing.s).widthIn(max = TrackDisplay.chipMaxWidth(inner).dp), muted = muted)
+            Text(verdictWord(verdict, call.verdict), style = MaterialTheme.typography.titleSmall)
+            Text(pastMeta(call, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -209,5 +209,3 @@ private fun pastMeta(call: TrackCall, locale: Locale): String {
 
 private val CHEVRON = 20.dp
 private val CHIP_MIN = 24.dp
-private val PAST_ROW_MIN = 64.dp
-private val ROW_PADDING = Spacing.l

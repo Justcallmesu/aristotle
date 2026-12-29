@@ -1,0 +1,10 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M73
+StockDetailAnalysisBlocksUiTest > past calls is a titled block with the count FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:360
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 49s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

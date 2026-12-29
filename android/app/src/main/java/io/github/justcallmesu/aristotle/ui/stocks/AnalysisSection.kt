@@ -2,6 +2,7 @@ package io.github.justcallmesu.aristotle.ui.stocks
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -15,10 +16,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,8 +52,8 @@ import io.github.justcallmesu.aristotle.data.stocks.VerdictFlag
 import io.github.justcallmesu.aristotle.data.stocks.VerdictSource
 import io.github.justcallmesu.aristotle.data.stocks.VerdictTone
 import io.github.justcallmesu.aristotle.ui.components.RunningSpinner
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleStockColors
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -66,8 +65,8 @@ import kotlinx.coroutines.delay
 /**
  * The Analyze section of a stock's page (TA2; spec Q96-Q99, Q17): idle → Analyze and what it costs; running → a live
  * line with the elapsed time (the job runs on the PC, so the page may be left); done → the verdict card; failed → why,
- * and Retry, with the kept verdict below. No board screen exists for it: grouped `surfaceContainerLow` surfaces, Soft
- * corners, the stock palette only on the verdict word, verdigris only while the job runs (design.md §1).
+ * and Retry, with the kept verdict below. Each phase is one titled block (board `analysis_card`), the stock
+ * palette only on the verdict word, verdigris only while the job runs (design.md §1).
  *
  * The model's words (summary, reasons) are plain `String`s in plain `Text`s: no Markdown, no link detection, nothing
  * clickable inside them (TA1 review MINOR-1). Only a headline chip opens a link, and only an http(s) one.
@@ -87,22 +86,20 @@ internal fun AnalysisSection(
     record: (Verdict?) -> RecordLine? = { null },
     onOpenRecord: () -> Unit = {},
 ) {
-    SectionHeader(stringResource(R.string.stocks_analysis_title))
+    val result = view.result
+    val showCard = result != null && view.phase != AnalysisPhase.Running && view.phase != AnalysisPhase.Starting
     when (view.phase) {
         AnalysisPhase.Unknown -> when {
             readProblem != null -> ReadProblemRow(readProblem, reachable, onReadAgain)
-            reachable -> QuietLine(stringResource(R.string.stocks_loading))
-            else -> QuietLine(stringResource(R.string.stocks_not_loaded))
+            else -> AnalysisBlock(listOf { QuietRow(stringResource(if (reachable) R.string.stocks_loading else R.string.stocks_not_loaded)) })
         }
         AnalysisPhase.Idle -> AnalyzeRow(reachable, starting = false, onAnalyze)
         AnalysisPhase.Starting -> AnalyzeRow(reachable, starting = true, onAnalyze)
         AnalysisPhase.Running -> RunningRow(view.startedAt)
-        AnalysisPhase.Failed -> FailedRow(code, view.problem, reachable, onAnalyze)
+        AnalysisPhase.Failed -> if (!showCard) AnalysisBody { FailedBody(code, view.problem, reachable, onAnalyze) }
         AnalysisPhase.Done -> Unit
     }
-    val result = view.result
-    if (result != null && view.phase != AnalysisPhase.Running && view.phase != AnalysisPhase.Starting) {
-        if (view.phase == AnalysisPhase.Failed) Spacer(Modifier.height(Spacing.s))
+    if (result != null && showCard) {
         VerdictCard(
             result = result,
             quote = quote,
@@ -114,14 +111,28 @@ internal fun AnalysisSection(
             enabled = reachable,
             recordLine = record(Verdict.of(result.verdict)),
             onOpenRecord = onOpenRecord,
+            // One block, one "AI analysis" heading: the failure is the card's first body.
+            failure = if (view.phase == AnalysisPhase.Failed) ({ FailedBody(code, view.problem, reachable, onAnalyze) }) else null,
         )
     }
+}
+
+/** One block of the section: the "AI analysis" title over [rows], in a page slot. The title is the same in every phase. */
+@Composable
+private fun AnalysisBlock(rows: List<@Composable () -> Unit>) {
+    BlockSlot { RowGroup(rows = rows, title = stringResource(R.string.stocks_analysis_title)) }
+}
+
+/** [AnalysisBlock] with one free-form row, padded like the holding block's. */
+@Composable
+private fun AnalysisBody(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    AnalysisBlock(listOf { Column(modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s), content = content) })
 }
 
 /** Analyze (tonal) and one line on what it does and costs. */
 @Composable
 private fun AnalyzeRow(reachable: Boolean, starting: Boolean, onAnalyze: () -> Unit) {
-    SectionSurface {
+    AnalysisBody {
         Text(stringResource(R.string.stocks_analyze_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton(onClick = onAnalyze, enabled = reachable && !starting, shape = ButtonShape, modifier = Modifier.padding(top = Spacing.m)) {
             Text(stringResource(if (starting) R.string.stocks_analyze_starting else R.string.stocks_analyze))
@@ -138,7 +149,7 @@ private fun RunningRow(startedAt: String?) {
             value = AnalysisStates.elapsedSeconds(startedAt, System.currentTimeMillis())
         }
     }
-    SectionSurface {
+    AnalysisBody {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             RunningSpinner()
             Text(
@@ -156,10 +167,10 @@ private fun RunningRow(startedAt: String?) {
     }
 }
 
-/** "Analysis failed" (error: it is one), the cause and the fix, and Retry. */
+/** "Analysis failed" (error: it is one), the cause and the fix, and Retry; its own live region, so only it is announced. */
 @Composable
-private fun FailedRow(code: String, problem: AnalysisProblem?, reachable: Boolean, onRetry: () -> Unit) {
-    SectionSurface(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+private fun ColumnScope.FailedBody(code: String, problem: AnalysisProblem?, reachable: Boolean, onRetry: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(stringResource(R.string.stocks_analyze_failed), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
         problem?.let {
             Text(analysisProblemText(it, code), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
@@ -172,15 +183,20 @@ private fun FailedRow(code: String, problem: AnalysisProblem?, reachable: Boolea
 
 @Composable
 private fun ReadProblemRow(problem: StocksError, reachable: Boolean, onRetry: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.listGutter, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.stocks_analysis_read_failed, stocksErrorText(problem)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        if (reachable) TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
-    }
+    AnalysisBlock(
+        listOf {
+            SettingRowLayout(
+                twoLine = false,
+                trailing = if (reachable) {
+                    { TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) } }
+                } else {
+                    null
+                },
+            ) {
+                Text(stringResource(R.string.stocks_analysis_read_failed, stocksErrorText(problem)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+    )
 }
 
 /** Why an analysis failed, one line per error code (protocol §20.1). */
@@ -221,10 +237,15 @@ private fun VerdictCard(
     enabled: Boolean,
     recordLine: RecordLine?,
     onOpenRecord: () -> Unit,
+    failure: (@Composable ColumnScope.() -> Unit)?,
 ) {
     val model = VerdictCardModel.of(result, quote)
     val muted = staleFrom != null
-    SectionSurface {
+    AnalysisBody {
+        failure?.let {
+            it()
+            Spacer(Modifier.height(Spacing.m))
+        }
         if (staleFrom != null) {
             Text(
                 stringResource(R.string.stocks_verdict_stale, StockTimes.day(staleFrom, locale)),
@@ -252,7 +273,6 @@ private fun VerdictCard(
         if (model.reasons.isNotEmpty()) {
             Text(stringResource(R.string.stocks_verdict_why), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.l))
             model.reasons.forEachIndexed { i, reason ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = Spacing.s))
                 Reason(reason, today, locale, first = i == 0)
             }
         }
@@ -278,7 +298,7 @@ private fun VerdictCard(
         )
         Text(stringResource(R.string.stocks_verdict_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         onAnalyzeAgain?.let {
-            OutlinedButton(onClick = it, enabled = enabled, shape = ButtonShape, modifier = Modifier.padding(top = Spacing.m)) {
+            FilledTonalButton(onClick = it, enabled = enabled, shape = ButtonShape, modifier = Modifier.padding(top = Spacing.m)) {
                 Text(stringResource(R.string.stocks_analyze_again))
             }
         }
@@ -324,7 +344,7 @@ private fun LevelColumn(label: String, cell: LevelCell?, muted: Boolean, modifie
 @Composable
 private fun Reason(reason: ReasonLine, today: LocalDate, locale: Locale, first: Boolean) {
     val openLink = rememberLinkOpener()
-    Column(modifier = Modifier.fillMaxWidth().padding(top = if (first) Spacing.xs else 0.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = if (first) Spacing.xs else Spacing.m)) {
         Text(reason.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         if (reason.labels.isNotEmpty()) {
             val labels = reason.labels.map { sourceLabel(it) }.joinToString(", ")
@@ -370,14 +390,6 @@ internal fun ConfidenceChip(confidence: Confidence) {
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = CHIP_PADDING, vertical = Spacing.xs),
         )
-    }
-}
-
-/** A grouped surface of the section (`large`, `surfaceContainerLow`), like the Today and holding cards. */
-@Composable
-private fun SectionSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter)) {
-        Column(modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m)) { content() }
     }
 }
 

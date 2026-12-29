@@ -1,0 +1,43 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M69
+StockDetailAnalysisBlocksUiTest > the loading and not loaded states are one quiet row under the title FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:230
+StockDetailAnalysisBlocksUiTest > the idle running and failed blocks each have the title over their body, the same size and place FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:180
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 5s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M70
+StockDetailAnalysisBlocksUiTest > a live buy verdict is drawn in the gain colour FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:259
+StockDetailAnalysisBlocksUiTest > a sell verdict is in the loss colour FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:297
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 8s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M71
+StockDetailAnalysisBlocksUiTest > Analyze again asks again when the PC is reachable and is off when it is not FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:285
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 5s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M72
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0
+== M73
+> Task :app:compileDebugKotlin FAILED
+BUILD FAILED in 29s
+NOT COMPILED: the mutant broke the build, no test ran; not a kill (keep type narrowing, redo)
+marker left: 0
+== M74
+StockDetailAnalysisBlocksUiTest > Show more is inside the block and toggles FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:343
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 6s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

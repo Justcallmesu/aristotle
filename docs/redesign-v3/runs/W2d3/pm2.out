@@ -1,0 +1,40 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M72
+StockDetailAnalysisBlocksUiTest > the failure is a polite live region that holds its words and Retry FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:220
+StockDetailAnalysisBlocksUiTest > in the merged failure and verdict block the live region is the failure only FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:220
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 5s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M73
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0
+== M75
+StockDetailAnalysisBlocksUiTest > a failure over an older verdict is one block under one title, the failure first FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:248
+StockDetailAnalysisBlocksUiTest > in the merged failure and verdict block the live region is the failure only FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:220
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 6s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M76
+StockDetailAnalysisBlocksUiTest > the starting block says Starting and its Analyze is off FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:207
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 5s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M77
+StockDetailAnalysisBlocksUiTest > the loading and not loaded states are one quiet row under the title FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:269
+StockDetailAnalysisBlocksUiTest > the idle running and failed blocks each have the title over their body, the same size and place FAILED
+    java.lang.AssertionError at StockDetailAnalysisBlocksUiTest.kt:183
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 5s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
