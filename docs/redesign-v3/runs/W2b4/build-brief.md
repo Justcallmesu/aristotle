@@ -11,6 +11,19 @@ While `settings.appLock` is on, every `FloatingSheet` and every shared dialog wi
 exactly today's behaviour (secret prompt stays secure by its own `secure` flag either way). Turning the lock on/off while a sheet is open
 updates it.
 
+## Also in this ticket (W2b2 review, `runs/W2b2/review-report.md`)
+- **MINOR-1** `FloatingDialog.kt:52,55`: a tap in the 20 dp side gutter of a dismissable dialog must dismiss it again (as at HEAD before
+  W2b2: the gutter is padding inside the full-width content root). Put the inset outside the touch target or handle the gutter tap so it
+  routes through `onDismissRequest` only when `dismissOnClickOutside`. UI test taps inside the gutter (not at -50,-50), both settings.
+- **MINOR-2**: a test pins a real dialog's dismiss rules: the Crash dialog ignores outside taps (`CrashDialog.kt:50`); RED by deleting
+  that argument.
+- **MINOR-3** `FloatingDialog.kt:32-33`, `FloatingDialogSourceTest.kt:49`: the dialog window uses soft input mode 0, so `imePadding()` is
+  likely a no-op. Find out what really keeps the Rename field above the keyboard (javap the compose dialog / Robolectric window soft
+  input mode); fix the KDoc and the pin to state the truth. If the field is not kept above the keyboard, make it so (e.g. adjustResize on
+  the dialog window or `decorFitsSystemWindows = false` + `imePadding()`), with a test of whatever Robolectric can observe; device check
+  goes to W2R.
+- **NIT-1** `PairScreen.kt:56`: unused `DialogButton` import.
+
 ## Design constraints
 - One source for "lock on" reaching the components (e.g. a CompositionLocal provided once near `AristotleApp`, or a parameter) — no
   per-caller plumbing through the 20+ call sites, no singletons read from inside the component.

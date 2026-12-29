@@ -6,6 +6,7 @@ import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ class FloatingSheetUiTest {
     val ordered = registeredFirst(rule)
 
     private var open by mutableStateOf(true)
+    private var lockOn by mutableStateOf(false)
     private var dismissed = 0
     private var screenWidthPx = 0
     private var screenHeightPx = 0
@@ -54,6 +56,7 @@ class FloatingSheetUiTest {
 
     private fun show(gesturesEnabled: Boolean = true, dismissOnOutsideTap: Boolean = true, secure: Boolean = false) {
         rule.setContent {
+            CompositionLocalProvider(LocalAppLockOn provides lockOn) {
             AristotleTheme(darkTheme = false) {
                 val metrics = LocalContext.current.resources.displayMetrics
                 screenWidthPx = metrics.widthPixels
@@ -69,6 +72,7 @@ class FloatingSheetUiTest {
                         Text("Row", modifier = Modifier.fillMaxWidth().height(56.dp).testTag("row"))
                     }
                 }
+            }
             }
         }
         rule.waitForIdle()
@@ -204,6 +208,38 @@ class FloatingSheetUiTest {
     }
 
     private fun isSecure(flags: Int): Boolean = (flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+
+    @Test
+    fun `with the app lock on a plain sheet's window is secure`() {
+        lockOn = true
+        show()
+        assertTrue("window flags ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+    }
+
+    @Test
+    fun `with the app lock off a plain sheet's window is not secure`() {
+        lockOn = false
+        show()
+        assertFalse("window flags ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+    }
+
+    @Test
+    fun `turning the app lock on and off while the sheet is open follows`() {
+        show()
+        lockOn = true
+        rule.waitForIdle()
+        assertTrue("after lock on ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+        lockOn = false
+        rule.waitForIdle()
+        assertFalse("after lock off ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+    }
+
+    @Test
+    fun `a secure sheet stays secure with the app lock off`() {
+        lockOn = false
+        show(secure = true)
+        assertTrue("window flags ${flagsOfSheetWindow()}", isSecure(flagsOfSheetWindow()))
+    }
 
     private fun flagsOfSheetWindow(): Int = (ShadowDialog.getLatestDialog() as ComponentDialog).window!!.attributes.flags
 }

@@ -1,0 +1,47 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M32 policy ignores the app lock
+SelectTextWindowTest > with the app lock on the select text window is secure FAILED
+    java.lang.AssertionError at SelectTextWindowTest.kt:49
+SelectTextWindowTest > turning the app lock on and off while it is open follows FAILED
+    java.lang.AssertionError at SelectTextWindowTest.kt:63
+FloatingDialogUiTest > turning the app lock on and off while the dialog is open follows FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:232
+FloatingDialogUiTest > with the app lock on the dialog window is secure FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:218
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M33 policy ignores the secret flag (Q51)
+FloatingSheetUiTest > secure true puts FLAG_SECURE on the sheet's own window FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:201
+FloatingSheetUiTest > a secure sheet stays secure with the app lock off FAILED
+    java.lang.AssertionError at FloatingSheetUiTest.kt:241
+PromptSheetWindowTest > a clarify prompt that becomes a secret prompt makes the sheet window secure FAILED
+    java.lang.AssertionError at PromptSheetWindowTest.kt:120
+PromptSheetWindowTest > a sudo prompt's window is secure FAILED
+    java.lang.AssertionError at PromptSheetWindowTest.kt:67
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M34 dialog ignores the lock
+FloatingDialogSourceTest > the component is a Block from tokens, with the rise above the keyboard and no raw colours FAILED
+    java.lang.AssertionError at FloatingDialogSourceTest.kt:78
+FloatingDialogUiTest > turning the app lock on and off while the dialog is open follows FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:232
+FloatingDialogUiTest > with the app lock on the dialog window is secure FAILED
+    java.lang.AssertionError at FloatingDialogUiTest.kt:218
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 57s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M35 Select text ignores the lock
+FloatingDialogSourceTest > the only raw Dialog window is SelectTextScreen, and it follows the app lock FAILED
+    java.lang.AssertionError at FloatingDialogSourceTest.kt:38
+SelectTextWindowTest > with the app lock on the select text window is secure FAILED
+    java.lang.AssertionError at SelectTextWindowTest.kt:49
+SelectTextWindowTest > turning the app lock on and off while it is open follows FAILED
+    java.lang.AssertionError at SelectTextWindowTest.kt:63
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 2s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

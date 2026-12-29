@@ -21,3 +21,7 @@ Reported once, at the end of the feature.
 | S14 | W2b2 review NIT-2 (`FloatingDialogSourceTest.kt:58`) | Include `StocksSheets.kt` in the "no caller draws its own error colour" check | Guard misses the file that did it before |
 | S15 | W2b2 review NIT-3 (`FloatingDialog.kt:72`) | Gap above the buttons 12 dp vs board 10 px | 2 dp |
 | S16 | W2b2 review NIT-4 | UI test for a long dialog body scrolling | Only a source pin today |
+| S17 | W2b4 review NIT-1 (`MessageActions.kt:52-53`) | Import grouping | Cosmetic |
+| S18 | W2b4 review NIT-2 (`FloatingDialogUiTest.kt:248-261`) | Rename the keyboard-inset test as a smoke check (passes on old code too) | Test name overclaims |
+| S19 | W2b4 review NIT-3/4 (`AppLockSecure.kt:7`, `FloatingDialog.kt:44`) | KDoc why `staticCompositionLocalOf`; wrap 150-char line | Docs |
+| S20 | W2b4 review FYI | DropdownMenu popups: on Android 10–12 a menu still open when the app leaves is not secure in recents (labels only; activity window is) | Small residual of Q-AL1 |

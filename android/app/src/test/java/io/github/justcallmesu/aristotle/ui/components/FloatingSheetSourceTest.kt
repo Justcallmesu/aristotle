@@ -105,7 +105,7 @@ class FloatingSheetSourceTest {
     @Test
     fun `the component maps its three guards onto the Material sheet`() {
         val text = code("ui/components/FloatingSheet.kt")
-        assertTrue(text.contains("securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit"))
+        assertTrue(text.contains("securePolicy = secureFlagPolicy(secure, LocalAppLockOn.current)"))
         assertTrue(text.contains("shouldDismissOnClickOutside = dismissOnOutsideTap"))
         assertTrue(text.contains("sheetGesturesEnabled = gesturesEnabled"))
         assertTrue("the margin detector is off with dismissOnOutsideTap", text.contains("if (dismissOnOutsideTap) detectTapGestures"))

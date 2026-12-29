@@ -10,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
@@ -19,6 +20,7 @@ import io.github.justcallmesu.aristotle.data.DeviceName
 import io.github.justcallmesu.aristotle.data.ThemeChoice
 import io.github.justcallmesu.aristotle.data.stocks.StockOpen
 import io.github.justcallmesu.aristotle.ui.AristotleApp
+import io.github.justcallmesu.aristotle.ui.components.LocalAppLockOn
 import io.github.justcallmesu.aristotle.ui.lock.BiometricHost
 import io.github.justcallmesu.aristotle.ui.lock.WindowSecure
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTheme
@@ -59,7 +61,9 @@ class MainActivity : FragmentActivity() {
             val appLock by container.settings.appLock.collectAsStateWithLifecycle()
             LaunchedEffect(appLock) { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!appLock) }
             AristotleTheme(darkTheme = dark, textSize = textSize) {
-                AristotleApp(container = container, defaultDeviceName = deviceName)
+                CompositionLocalProvider(LocalAppLockOn provides appLock) {
+                    AristotleApp(container = container, defaultDeviceName = deviceName)
+                }
             }
         }
     }

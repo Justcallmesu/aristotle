@@ -5,7 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.activity.ComponentDialog
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -27,6 +32,7 @@ import io.github.justcallmesu.aristotle.testutil.registeredFirst
 import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +51,7 @@ class FloatingDialogUiTest {
     val ordered = registeredFirst(rule)
 
     private var dismissed = 0
+    private var lockOn by mutableStateOf(false)
     private var destructiveClicks = 0
     private var screenWidthPx = 0
     private var screenHeightPx = 0
@@ -55,24 +62,26 @@ class FloatingDialogUiTest {
 
     private fun show(dismissOnBackPress: Boolean = true, dismissOnClickOutside: Boolean = true) {
         rule.setContent {
-            AristotleTheme(darkTheme = false) {
-                val metrics = LocalContext.current.resources.displayMetrics
-                screenWidthPx = metrics.widthPixels
-                screenHeightPx = metrics.heightPixels
-                density = metrics.density
-                error = MaterialTheme.colorScheme.error
-                primary = MaterialTheme.colorScheme.primary
-                block = AristotleSurfaces.block
-                FloatingDialog(
-                    onDismissRequest = { dismissed++ },
-                    modifier = Modifier.testTag("block"),
-                    title = { Text("Unpair Home PC?") },
-                    text = { Text("The pairing is removed from this phone.") },
-                    dismissButton = { DialogButton(onClick = { dismissed++ }) { Text("Cancel") } },
-                    confirmButton = { DialogButton(onClick = { destructiveClicks++ }, destructive = true) { Text("Unpair") } },
-                    dismissOnBackPress = dismissOnBackPress,
-                    dismissOnClickOutside = dismissOnClickOutside,
-                )
+            CompositionLocalProvider(LocalAppLockOn provides lockOn) {
+                AristotleTheme(darkTheme = false) {
+                    val metrics = LocalContext.current.resources.displayMetrics
+                    screenWidthPx = metrics.widthPixels
+                    screenHeightPx = metrics.heightPixels
+                    density = metrics.density
+                    error = MaterialTheme.colorScheme.error
+                    primary = MaterialTheme.colorScheme.primary
+                    block = AristotleSurfaces.block
+                    FloatingDialog(
+                        onDismissRequest = { dismissed++ },
+                        modifier = Modifier.testTag("block"),
+                        title = { Text("Unpair Home PC?") },
+                        text = { Text("The pairing is removed from this phone.") },
+                        dismissButton = { DialogButton(onClick = { dismissed++ }) { Text("Cancel") } },
+                        confirmButton = { DialogButton(onClick = { destructiveClicks++ }, destructive = true) { Text("Unpair") } },
+                        dismissOnBackPress = dismissOnBackPress,
+                        dismissOnClickOutside = dismissOnClickOutside,
+                    )
+                }
             }
         }
         rule.waitForIdle()
@@ -102,12 +111,14 @@ class FloatingDialogUiTest {
         val decor = latestDialog().window!!.decorView
         val image = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
         rule.runOnUiThread { decor.draw(Canvas(image)) }
-        val left = (20 * density).toInt()
+        val bounds = rule.onNodeWithTag("block").fetchSemanticsNode().boundsInWindow
+        val left = bounds.left.toInt()
+        val top = bounds.top.toInt()
         val radius = 28 * density
         assertEquals("fill is the block colour", block.toArgb(), image.getPixel(image.width / 2, image.height / 2))
         assertEquals("straight edge is filled", block.toArgb(), image.getPixel(left + 1, image.height / 2))
-        assertTrue("the corner is rounded off, not the block colour", image.getPixel(left + 1, 1) != block.toArgb())
-        assertEquals("the curve is over by the radius", block.toArgb(), image.getPixel(left + radius.toInt() + 2, 1))
+        assertTrue("the corner is rounded off, not the block colour", image.getPixel(left + 1, top + 1) != block.toArgb())
+        assertEquals("the curve is over by the radius", block.toArgb(), image.getPixel(left + radius.toInt() + 2, top + 1))
     }
 
     @Test
@@ -141,14 +152,22 @@ class FloatingDialogUiTest {
         rule.onNodeWithTag("block").assertIsDisplayed()
     }
 
-    private fun tapOutside(dialog: Dialog) {
-        val now = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event = MotionEvent.obtain(now, now, action, -50f, -50f, 0)
+    private fun tapOutside(dialog: Dialog) = tapAt(dialog, -50f, -50f)
+
+    private fun tapAt(dialog: Dialog, x: Float, y: Float) {
+        val down = SystemClock.uptimeMillis()
+        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 40)) {
+            val event = MotionEvent.obtain(down, at, action, x, y, 0)
             rule.runOnUiThread { dialog.dispatchTouchEvent(event) }
             event.recycle()
         }
         rule.waitForIdle()
+    }
+
+    /** A point 10 dp in from the left edge, level with the middle of the block: inside the 20 dp gutter. */
+    private fun tapInGutter() {
+        val bounds = rule.onNodeWithTag("block").fetchSemanticsNode().boundsInWindow
+        tapAt(latestDialog(), 10 * density, bounds.center.y)
     }
 
     @Test
@@ -164,5 +183,80 @@ class FloatingDialogUiTest {
         tapOutside(latestDialog())
         assertEquals(0, dismissed)
         rule.onNodeWithTag("block").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tap in the side gutter asks to dismiss`() {
+        show()
+        tapInGutter()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun `with dismissOnClickOutside false a tap in the side gutter does not dismiss`() {
+        show(dismissOnClickOutside = false)
+        tapInGutter()
+        assertEquals(0, dismissed)
+        rule.onNodeWithTag("block").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tap on empty space inside the block does not dismiss`() {
+        show()
+        val bounds = rule.onNodeWithTag("block").fetchSemanticsNode().boundsInWindow
+        tapAt(latestDialog(), bounds.left + 4 * density, bounds.center.y)
+        assertEquals(0, dismissed)
+        rule.onNodeWithTag("block").assertIsDisplayed()
+    }
+
+    private fun isSecure(): Boolean = (latestDialog().window!!.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+
+    @Test
+    fun `with the app lock on the dialog window is secure`() {
+        lockOn = true
+        show()
+        assertTrue("window flags ${latestDialog().window!!.attributes.flags}", isSecure())
+    }
+
+    @Test
+    fun `with the app lock off the dialog window is not secure`() {
+        show()
+        assertFalse("window flags ${latestDialog().window!!.attributes.flags}", isSecure())
+    }
+
+    @Test
+    fun `turning the app lock on and off while the dialog is open follows`() {
+        show()
+        lockOn = true
+        rule.waitForIdle()
+        assertTrue("after lock on", isSecure())
+        lockOn = false
+        rule.waitForIdle()
+        assertFalse("after lock off", isSecure())
+    }
+
+    /** W2b2 MINOR-3: the window is edge to edge with an explicit adjust mode, so the keyboard inset reaches the content. */
+    @Test
+    fun `the dialog window is edge to edge with an adjust mode, not mode 0`() {
+        show()
+        val window = latestDialog().window!!
+        val adjust = window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+        assertTrue("adjust mode $adjust", adjust == WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE || adjust == WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        assertTrue("layout in screen", (window.attributes.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN) != 0)
+    }
+
+    @Test
+    fun `the block rises above the keyboard inset`() {
+        show()
+        val before = rule.onNodeWithTag("block").fetchSemanticsNode().boundsInWindow
+        val keyboard = (300 * density).toInt()
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
+            .setVisible(WindowInsetsCompat.Type.ime(), true)
+            .build()
+        rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(latestDialog().window!!.decorView, insets) }
+        rule.waitForIdle()
+        val after = rule.onNodeWithTag("block").fetchSemanticsNode().boundsInWindow
+        assertTrue("block bottom ${after.bottom} is above the keyboard top ${screenHeightPx - keyboard} (was ${before.bottom})", after.bottom <= screenHeightPx - keyboard + 1f)
     }
 }

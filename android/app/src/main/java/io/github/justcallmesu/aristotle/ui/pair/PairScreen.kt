@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.PairNotice
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.MAX_PCS
-import io.github.justcallmesu.aristotle.ui.components.DialogButton
 import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles

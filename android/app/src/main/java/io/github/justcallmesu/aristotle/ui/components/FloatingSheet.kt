@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
@@ -35,7 +34,8 @@ import kotlinx.coroutines.launch
  * so the navigation-bar and keyboard insets are applied here, inside our tap target, not by the sheet. TalkBack closes it
  * through the scrim's "Close sheet" node (M3 1.4.0 gives it a label and an `onClick`), so the block carries no action of
  * its own. [gesturesEnabled] false turns off swipe-to-dismiss; [dismissOnOutsideTap] false keeps the scrim and the
- * margins from dismissing; [secure] sets the window's secure flag (no screenshot or recents preview). [content] lays out
+ * margins from dismissing; [secure] sets the window's secure flag (no screenshot or recents preview), and the window is
+ * secure whenever the app lock is on ([LocalAppLockOn]), also when it flips while the sheet is open. [content] lays out
  * in a [Column] and may use `weight`. One-line rows inside are 48-56 dp, two-line rows 64 dp (P22); the caller owns their
  * padding.
  */
@@ -64,7 +64,7 @@ fun FloatingSheet(
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         properties = ModalBottomSheetProperties(
-            securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
+            securePolicy = secureFlagPolicy(secure, LocalAppLockOn.current),
             shouldDismissOnBackPress = true,
             shouldDismissOnClickOutside = dismissOnOutsideTap,
         ),

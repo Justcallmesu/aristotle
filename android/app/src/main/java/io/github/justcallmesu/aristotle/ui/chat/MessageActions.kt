@@ -49,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.window.Dialog
+import io.github.justcallmesu.aristotle.ui.components.LocalAppLockOn
+import io.github.justcallmesu.aristotle.ui.components.secureFlagPolicy
 import androidx.compose.ui.window.DialogProperties
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.chat.SlashMenu
@@ -277,7 +279,12 @@ fun MessageActionSheet(target: MessageTarget, steerAllowed: Boolean, onDismiss: 
 /** "Select text": the whole message full screen, selectable (plain text; a reply shows its Markdown source). */
 @Composable
 fun SelectTextScreen(target: MessageTarget, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val properties = DialogProperties(
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
+        securePolicy = secureFlagPolicy(secure = false, lockOn = LocalAppLockOn.current),
+    )
+    Dialog(onDismissRequest = onClose, properties = properties) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(
