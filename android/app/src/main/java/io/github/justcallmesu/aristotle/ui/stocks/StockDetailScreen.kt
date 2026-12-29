@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -93,9 +94,9 @@ import io.github.justcallmesu.aristotle.data.stocks.StockQuote
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.data.stocks.StocksError
 import io.github.justcallmesu.aristotle.data.stocks.TodayOpen
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
@@ -150,10 +151,8 @@ fun StockDetailScreen(code: String, viewModel: StocksViewModel, detail: StockDet
             Column(modifier = Modifier.fillMaxSize()) {
                 DetailTopBar(code, name, onBack, actions)
                 Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    PriceHeader(quote, page.quotes ?: state.quotes, page.reachable, muted, locale)
-                    ChartSection(page, code, quote, muted, locale, detail)
-                    SectionHeader(stringResource(R.string.stocks_today))
-                    KeyNumbers(quote, TodayOpen.of(page.day, quote), page.day?.prevClose, muted)
+                    BlockSlot { ChartBlock(page, code, quote, page.quotes ?: state.quotes, muted, locale, detail::selectRange, detail::selectType, detail::retry) }
+                    BlockSlot { KeyNumbers(quote, TodayOpen.of(page.day, quote), page.day?.prevClose, muted) }
                     val today = StockTimes.today(System.currentTimeMillis())
                     AnalysisSection(
                         code = code,
@@ -169,11 +168,10 @@ fun StockDetailScreen(code: String, viewModel: StocksViewModel, detail: StockDet
                         onOpenRecord = onOpenTrackRecord,
                     )
                     PastCalls(code, page.pastCalls, page.pastExpanded, muted = !page.reachable, locale = locale, onToggle = detail::togglePast)
-                    SectionHeader(stringResource(R.string.stocks_your_holding))
                     when {
-                        held != null -> HoldingCard(held, quote, state.fees, muted, onEdit = { viewModel.editHolding(code) })
-                        state.holdings != null -> NotHeldRow(code, enabled = page.reachable, onAdd = actions.onHolding)
-                        else -> QuietLine(stringResource(if (page.reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
+                        held != null -> BlockSlot { HoldingCard(held, quote, state.fees, muted, onEdit = { viewModel.editHolding(code) }) }
+                        state.holdings != null -> BlockSlot { NotHeldRow(code, enabled = page.reachable, onAdd = actions.onHolding) }
+                        else -> BlockSlot { HoldingLoading(reachable = page.reachable) }
                     }
                     RelatedNews(code, page.news, page.newsProblem, locale, onOpenNews)
                     Spacer(Modifier.height(Spacing.m))
@@ -263,10 +261,37 @@ private fun DetailTopBar(code: String, name: String, onBack: () -> Unit, actions
     }
 }
 
+/** A block as one slot of the page: [Spacing.blockGutter] from the screen sides, [Spacing.blockGap] below. */
+@Composable
+internal fun BlockSlot(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.padding(bottom = Spacing.blockGap)) { BlockItem(content) }
+}
+
+/** W2-Q3: the price head, the readout, the chart, the range chips, the type toggle and any problem in one block. */
+@Composable
+internal fun ChartBlock(
+    page: StockDetailState,
+    code: String,
+    quote: StockQuote?,
+    quotes: QuotesBody?,
+    muted: Boolean,
+    locale: Locale,
+    onRange: (ChartRange) -> Unit,
+    onType: (ChartType) -> Unit,
+    onRetry: () -> Unit,
+) {
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding)) {
+            PriceHeader(quote, quotes, page.reachable, muted, locale)
+            ChartSection(page, code, quote, muted, locale, onRange, onType, onRetry)
+        }
+    }
+}
+
 /** The last price (32 / 40), its change with arrow and sign (Q91), and when it is from. Offline or stale: muted. */
 @Composable
 private fun PriceHeader(quote: StockQuote?, quotes: QuotesBody?, reachable: Boolean, muted: Boolean, locale: Locale) {
-    Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.xs)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xs)) {
         Text(
             text = priceText(quote?.price),
             style = AristotleTextStyles.stockPriceDetail,
@@ -287,7 +312,7 @@ private fun PriceHeader(quote: StockQuote?, quotes: QuotesBody?, reachable: Bool
 
 /** The readout, the chart (or why there is none), the range chips and the candles / line toggle, then any problem. */
 @Composable
-private fun ChartSection(page: StockDetailState, code: String, quote: StockQuote?, muted: Boolean, locale: Locale, detail: StockDetailViewModel) {
+private fun ChartSection(page: StockDetailState, code: String, quote: StockQuote?, muted: Boolean, locale: Locale, onRange: (ChartRange) -> Unit, onType: (ChartType) -> Unit, onRetry: () -> Unit) {
     val slot = page.chart
     val body = slot.body
     val range = page.range
@@ -302,7 +327,7 @@ private fun ChartSection(page: StockDetailState, code: String, quote: StockQuote
     SideEffect { shown = model }
     val today = StockTimes.today(System.currentTimeMillis())
     Readout(model, crosshair, page.type == ChartType.Candles, muted, today, locale)
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l)) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         if (model != null) {
             PriceChart(
                 model = model,
@@ -324,36 +349,31 @@ private fun ChartSection(page: StockDetailState, code: String, quote: StockQuote
             }
         }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, top = Spacing.s, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val rangeLabel = stringResource(R.string.stocks_chart_range)
-        Row(modifier = Modifier.weight(1f).selectableGroup().semantics { contentDescription = rangeLabel }, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            ChartRange.entries.forEach { r ->
-                FilterChip(
-                    selected = r == range,
-                    onClick = { detail.selectRange(r) },
-                    label = { Text(r.label, style = AristotleTextStyles.tabular(MaterialTheme.typography.labelLarge)) },
-                    shape = MaterialTheme.shapes.small,
-                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = r == range, borderColor = Color.Transparent, selectedBorderColor = Color.Transparent),
-                    modifier = Modifier.semantics { role = Role.RadioButton },
-                )
-            }
+    val rangeLabel = stringResource(R.string.stocks_chart_range)
+    Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.s).selectableGroup().semantics { contentDescription = rangeLabel }, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        ChartRange.entries.forEach { r ->
+            FilterChip(
+                selected = r == range,
+                onClick = { onRange(r) },
+                label = { Text(r.label, style = AristotleTextStyles.tabular(MaterialTheme.typography.labelLarge), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                shape = MaterialTheme.shapes.small,
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = r == range, borderColor = Color.Transparent, selectedBorderColor = Color.Transparent),
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+            )
         }
-        TypeToggle(page.type, detail::selectType)
     }
+    Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.s)) { TypeToggle(page.type, onType) }
     val problem = slot.problem
     when {
-        problem != null -> ProblemLine(if (body != null) stringResource(R.string.stocks_chart_failed, stocksErrorText(problem)) else null, page.reachable, detail::retry)
-        body?.stale == true -> ProblemLine(stringResource(R.string.stocks_chart_stale), page.reachable, detail::retry)
+        problem != null -> ProblemLine(if (body != null) stringResource(R.string.stocks_chart_failed, stocksErrorText(problem)) else null, page.reachable, onRetry)
+        body?.stale == true -> ProblemLine(stringResource(R.string.stocks_chart_stale), page.reachable, onRetry)
     }
 }
 
 /** A muted line under the chart (stale bars, a failed read) with Retry now when it can help. */
 @Composable
 private fun ProblemLine(text: String?, retry: Boolean, onRetry: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(text.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         if (retry) TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
     }
@@ -369,7 +389,7 @@ private fun Readout(model: ChartModel?, crosshair: IntState, candles: Boolean, m
     val small = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall)
     val strong = AristotleTextStyles.tabular(MaterialTheme.typography.labelMedium)
     val height = readoutHeight(strong, small)
-    Column(modifier = Modifier.fillMaxWidth().height(height).padding(start = Spacing.l, end = Spacing.l, top = Spacing.xs)) {
+    Column(modifier = Modifier.fillMaxWidth().height(height).padding(top = Spacing.xs)) {
         model ?: return@Column
         val bars = model.bars
         val reading = ChartReadout.bar(model.range, bars, crosshair.intValue, model.prevClose)
@@ -513,11 +533,11 @@ private fun ToggleCell(selected: Boolean, icon: Int, description: String, onClic
 }
 
 /**
- * Today's numbers (board "Today" card, two columns): open, previous close, high, low, volume in lots, the 52-week range,
+ * Today's numbers (board "Today" block, two columns): open, previous close, high, low, volume in lots, the 52-week range,
  * the IDX tick and the auto-reject limits ("n/a" without them, e.g. past the server's dated table).
  */
 @Composable
-private fun KeyNumbers(quote: StockQuote?, open: Long?, chartPrevClose: Long?, muted: Boolean) {
+internal fun KeyNumbers(quote: StockQuote?, open: Long?, chartPrevClose: Long?, muted: Boolean) {
     val na = stringResource(R.string.stocks_not_available)
     val week = if (quote?.week52Low != null && quote.week52High != null) {
         stringResource(R.string.stocks_span_value, StockFormat.number(quote.week52Low), StockFormat.number(quote.week52High))
@@ -536,15 +556,18 @@ private fun KeyNumbers(quote: StockQuote?, open: Long?, chartPrevClose: Long?, m
         stringResource(R.string.stocks_tick) to (quote?.tick?.let(StockFormat::number) ?: na),
         stringResource(R.string.stocks_ara_arb) to limits,
     )
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter)) {
-        Column(modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            cells.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-                    pair.forEach { (label, value) -> KeyValue(label, value, muted, Modifier.weight(1f)) }
+    RowGroup(
+        rows = listOf {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                cells.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+                        pair.forEach { (label, value) -> KeyValue(label, value, muted, Modifier.weight(1f)) }
+                    }
                 }
             }
-        }
-    }
+        },
+        title = stringResource(R.string.stocks_today),
+    )
 }
 
 @Composable
@@ -560,82 +583,116 @@ private fun KeyValue(label: String, value: String, muted: Boolean, modifier: Mod
     }
 }
 
-/** The holding (board "Your holding"): lots · avg and Edit; value and today; P/L after fees with %. */
+/** The holding (board "Your holding" block): lots · avg, alert levels; value and today; P/L after fees with %, and Edit. */
 @Composable
-private fun HoldingCard(row: HoldingRow, quote: StockQuote?, fees: StockFees?, offline: Boolean, onEdit: () -> Unit) {
+internal fun HoldingCard(row: HoldingRow, quote: StockQuote?, fees: StockFees?, offline: Boolean, onEdit: () -> Unit) {
     val view = HoldingBlock.of(row, quote, fees)
     val muted = offline || row.stale || quote?.stale == true
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter)) {
-        Column(modifier = Modifier.padding(start = Spacing.l, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.m)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    RowGroup(
+        rows = listOf {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)) {
                 Text(
                     stringResource(R.string.stocks_lots_avg, StockFormat.number(view.lots), StockFormat.price(view.avgPrice)),
                     style = AristotleTextStyles.tabular(MaterialTheme.typography.titleSmall),
-                    modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onEdit, shape = ButtonShape) { Text(stringResource(R.string.stocks_edit)) }
-            }
-            // Q104: the hand-set alert levels, when set (the PC alerts when the price reaches them).
-            val levels = listOfNotNull(
-                row.stop?.let { stringResource(R.string.stocks_holding_stop, StockFormat.number(it)) },
-                row.target?.let { stringResource(R.string.stocks_holding_target, StockFormat.number(it)) },
-            )
-            if (levels.isNotEmpty()) {
-                Text(
-                    levels.joinToString(" · "),
-                    style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = Spacing.m, bottom = Spacing.s),
+                // Q104: the hand-set alert levels, when set (the PC alerts when the price reaches them).
+                val levels = listOfNotNull(
+                    row.stop?.let { stringResource(R.string.stocks_holding_stop, StockFormat.number(it)) },
+                    row.target?.let { stringResource(R.string.stocks_holding_target, StockFormat.number(it)) },
                 )
+                if (levels.isNotEmpty()) {
+                    Text(
+                        levels.joinToString(" · "),
+                        style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Spacing.xs),
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+                    KeyValue(stringResource(R.string.stocks_value), StockFormat.orDash(view.value, StockFormat::rupiah), muted, Modifier.weight(1f))
+                    LabelledChange(stringResource(R.string.stocks_today), StockChanges.today(view.today), muted, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                    LabelledChange(stringResource(R.string.stocks_pl_after_fees), StockChanges.profit(view.pl, view.plPct), muted, Modifier.weight(1f))
+                    FilledTonalButton(onClick = onEdit, shape = ButtonShape) { Text(stringResource(R.string.stocks_edit)) }
+                }
             }
-            Row(modifier = Modifier.padding(end = Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-                KeyValue(stringResource(R.string.stocks_value), StockFormat.orDash(view.value, StockFormat::rupiah), muted, Modifier.weight(1f))
-                LabelledChange(stringResource(R.string.stocks_today), StockChanges.today(view.today), muted, Modifier.weight(1f))
-            }
-            LabelledChange(stringResource(R.string.stocks_pl_after_fees), StockChanges.profit(view.pl, view.plPct), muted, Modifier.padding(top = Spacing.m))
-        }
-    }
+        },
+        title = stringResource(R.string.stocks_your_holding),
+    )
 }
 
-/** Not held: one grouped row, "You don't hold X" and Add holding (board "detail-line"). */
+/** Not held: one row of the titled block, "You don't hold X" and Add holding (board "detail-line"). */
 @Composable
-private fun NotHeldRow(code: String, enabled: Boolean, onAdd: () -> Unit) {
-    GroupedRows(1, modifier = Modifier.padding(horizontal = Spacing.listGutter)) {
-        Row(modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.listRowHeight).padding(start = Spacing.l, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.stocks_not_held, code), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            TextButton(onClick = onAdd, enabled = enabled, shape = ButtonShape) {
-                Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(Spacing.s))
-                Text(stringResource(R.string.stocks_add_holding))
+internal fun NotHeldRow(code: String, enabled: Boolean, onAdd: () -> Unit) {
+    RowGroup(
+        rows = listOf {
+            SettingRowLayout(
+                twoLine = false,
+                trailing = {
+                    FilledTonalButton(onClick = onAdd, enabled = enabled, shape = ButtonShape) {
+                        Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(Spacing.s))
+                        Text(stringResource(R.string.stocks_add_holding))
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.stocks_not_held, code), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-    }
+        },
+        title = stringResource(R.string.stocks_your_holding),
+    )
 }
 
-/** "News about X" and All, then up to five rows (source · time, headline); hidden when nothing mentions it. */
+/** The holding slot before holdings arrive: the loaded title over one quiet row, as on Stocks Home. */
 @Composable
-private fun RelatedNews(code: String, news: List<NewsItem>?, problem: StocksError?, locale: Locale, onAll: () -> Unit) {
+internal fun HoldingLoading(reachable: Boolean) {
+    RowGroup(
+        rows = listOf { QuietRow(stringResource(if (reachable) R.string.stocks_loading else R.string.stocks_not_loaded)) },
+        title = stringResource(R.string.stocks_your_holding),
+    )
+}
+
+/** "News about X" and All, then up to five rows (source · time, headline) in one block; hidden when nothing mentions it. */
+@Composable
+internal fun RelatedNews(code: String, news: List<NewsItem>?, problem: StocksError?, locale: Locale, onAll: () -> Unit) {
     if (news == null) {
         problem?.let {
-            SectionHeader(stringResource(R.string.stocks_news_about, code))
-            QuietLine(stringResource(R.string.stocks_news_failed, stocksErrorText(it)))
+            BlockSlot {
+                RowGroup(
+                    rows = listOf { QuietRow(stringResource(R.string.stocks_news_failed, stocksErrorText(it))) },
+                    title = stringResource(R.string.stocks_news_about, code),
+                )
+            }
         }
         return
     }
     if (news.isEmpty()) return
-    Row(modifier = Modifier.fillMaxWidth().padding(end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f)) { SectionHeader(stringResource(R.string.stocks_news_about, code)) }
-        TextButton(onClick = onAll, shape = ButtonShape) {
-            Text(stringResource(R.string.stocks_all))
-            Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-        }
-    }
+    BlockSlot { NewsBlock(code, news, locale, onAll) }
+}
+
+@Composable
+internal fun NewsBlock(code: String, news: List<NewsItem>, locale: Locale, onAll: () -> Unit) {
     val openLink = rememberLinkOpener()
-    news.take(StockDetailViewModel.NEWS_COUNT).forEachIndexed { i, item ->
-        if (i > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.listGutter), color = MaterialTheme.colorScheme.outlineVariant)
-        Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { openLink(item.link) }.padding(horizontal = Spacing.listGutter, vertical = NEWS_ROW_PADDING)) {
-            Text(newsMeta(item, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.xxs))
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Spacing.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.stocks_news_about, code),
+                    style = AristotleTextStyles.blockTitle,
+                    modifier = Modifier.weight(1f).padding(horizontal = Spacing.m, vertical = Spacing.xs).semantics { heading() },
+                )
+                TextButton(onClick = onAll, shape = ButtonShape) {
+                    Text(stringResource(R.string.stocks_all))
+                    Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                }
+            }
+            news.take(StockDetailViewModel.NEWS_COUNT).forEach { item ->
+                SettingRowLayout(modifier = Modifier.clickable(role = Role.Button) { openLink(item.link) }) {
+                    Text(newsMeta(item, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.xxs))
+                }
+            }
         }
     }
 }
@@ -647,6 +704,5 @@ private const val READOUT_PROBE = "Wed 4 Nov, 09:00–16:00"
 private val TOGGLE_WIDTH = 44.dp
 private val TOGGLE_HEIGHT = 32.dp
 private val TOGGLE_ICON = 20.dp
-private val NEWS_ROW_PADDING = 10.dp
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 1_440

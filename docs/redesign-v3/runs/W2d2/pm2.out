@@ -1,0 +1,35 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M64
+StockDetailBlocksUiTest > a live day change in the price head is drawn in its loss colour FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:290
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 4s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M66
+StockDetailBlocksUiTest > related news with a list is a slot with its text at 28 dp FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:263
+StockDetailBlocksUiTest > failed news keeps the loaded title over one quiet row, in a slot FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:269
+StockDetailBlocksUiTest > holdings loading keeps the holding title over one quiet row at 28 dp FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:278
+StockDetailBlocksUiTest > a slot keeps the block gutter from the screen side FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:257
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M67
+StockDetailBlocksUiTest > not held is a titled block row with a working Add button FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:220
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 4s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M68
+StockDetailBlocksUiTest > the key numbers are a titled block with two columns FAILED
+    java.lang.AssertionError at StockDetailBlocksUiTest.kt:181
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 4s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

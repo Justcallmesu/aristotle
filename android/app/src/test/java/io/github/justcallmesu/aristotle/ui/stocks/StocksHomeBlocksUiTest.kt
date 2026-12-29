@@ -297,7 +297,7 @@ class StocksHomeBlocksUiTest {
         val home = PcUi.source("ui/stocks/StocksHome.kt")
         assertTrue("the news card is a Block", slice(home, "private fun NewsCard").contains("Block(modifier = Modifier.width(NEWS_CARD_WIDTH)"))
         assertTrue("the list keeps the block gap", home.substringAfter("LazyColumn(").substringBefore("TBA2").contains("Arrangement.spacedBy(Spacing.blockGap)"))
-        val body = home.substringAfter("fun StocksHomeBody").substringBefore("private fun BlockItem")
+        val body = home.substringAfter("fun StocksHomeBody").substringBefore("fun BlockItem")
         assertTrue("the loading watchlist keeps its title", body.substringAfter("watch == null ->").substringBefore("watch.isEmpty()").contains("R.string.stocks_watchlist)"))
         assertTrue("the loading holdings keep their title", body.substringAfter("holdings == null ->").substringBefore("holdings.holdings.isEmpty()").contains("R.string.stocks_holdings)"))
         assertTrue("the holdings block has a chevron", slice(home, "fun HoldingsCard").contains("R.drawable.ic_chevron_right"))

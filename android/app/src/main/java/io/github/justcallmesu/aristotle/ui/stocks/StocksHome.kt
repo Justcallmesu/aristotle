@@ -207,7 +207,7 @@ private fun StocksHomeList(
 
 /** A block sits [Spacing.blockGutter] from the screen edge; the news strip scrolls to the edge, so it does not use this. */
 @Composable
-private fun BlockItem(content: @Composable ColumnScope.() -> Unit) {
+internal fun BlockItem(content: @Composable ColumnScope.() -> Unit) {
     Column(modifier = Modifier.padding(horizontal = Spacing.blockGutter), content = content)
 }
 
