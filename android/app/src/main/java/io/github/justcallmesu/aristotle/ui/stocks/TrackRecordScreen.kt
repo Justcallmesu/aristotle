@@ -62,10 +62,10 @@ import io.github.justcallmesu.aristotle.data.stocks.TrackFilters
 import io.github.justcallmesu.aristotle.data.stocks.TrackRecords
 import io.github.justcallmesu.aristotle.data.stocks.Verdict
 import io.github.justcallmesu.aristotle.data.stocks.VerdictRecord
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleStockColors
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -103,19 +103,19 @@ fun TrackRecordScreen(viewModel: TrackRecordViewModel, onBack: () -> Unit) {
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
                 if (view is TrackPageView.Content) item(key = "subline") { TrackSubline(trackSubline(view, locale)) }
                 when (view) {
-                    TrackPageView.Loading -> item { QuietLine(stringResource(R.string.stocks_loading)) }
+                    TrackPageView.Loading -> item { QuietBlock(stringResource(R.string.stocks_loading)) }
                     TrackPageView.Offline -> item { ProblemBlock(stringResource(R.string.stocks_record_offline), onRetry = viewModel::retry) }
                     is TrackPageView.Failed -> item { ProblemBlock(stringResource(R.string.stocks_record_failed, stocksErrorText(view.error)), onRetry = viewModel::retry) }
                     TrackPageView.NoHistory -> item {
                         Column {
                             EmptyBlock(stringResource(R.string.stocks_record_nohist_title), stringResource(R.string.stocks_record_nohist_body))
-                            HowButton(onClick = { viewModel.showSheet(true) })
+                            HowBlock(onClick = { viewModel.showSheet(true) })
                         }
                     }
                     is TrackPageView.OnlyPending -> item {
                         Column {
                             EmptyBlock(stringResource(R.string.stocks_record_first_title), pluralStringResource(R.plurals.stocks_record_first_body, view.pending, view.pending))
-                            HowButton(onClick = { viewModel.showSheet(true) })
+                            HowBlock(onClick = { viewModel.showSheet(true) })
                         }
                     }
                     is TrackPageView.Content -> content(view, viewModel, locale)
@@ -127,29 +127,16 @@ fun TrackRecordScreen(viewModel: TrackRecordViewModel, onBack: () -> Unit) {
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.content(view: TrackPageView.Content, viewModel: TrackRecordViewModel, locale: Locale) {
-    item(key = "filters") { FilterRow(view, viewModel) }
+    item(key = "filters") {
+        FilterRow(view, onClear = viewModel::clearFilters, onModel = viewModel::setModel, onTrigger = viewModel::setTrigger, onConfidence = viewModel::setConfidence)
+    }
     if (view.pending > 0) item(key = "pending") { PendingNotice(view.pending) }
     if (view.noMatch) {
-        item(key = "nomatch") {
-            Column {
-                EmptyBlock(stringResource(R.string.stocks_record_nomatch_title), stringResource(R.string.stocks_record_nomatch_body))
-                TextButton(onClick = viewModel::clearFilters, shape = ButtonShape, modifier = Modifier.padding(horizontal = Spacing.s)) {
-                    Text(stringResource(R.string.stocks_record_clear_all))
-                }
-            }
-        }
+        item(key = "nomatch") { NoMatchBlock(onClear = viewModel::clearFilters) }
     } else {
-        item(key = "section") { SectionHeader(stringResource(R.string.stocks_record_section, view.records.size)) }
-        item(key = "cards") {
-            GroupedRows(view.records.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index -> VerdictRecordCard(view.records[index], locale) }
-        }
+        item(key = "section") { VerdictsBlock(view.records, locale) }
     }
-    item(key = "footer") {
-        Column(modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.m)) {
-            Text(stringResource(R.string.stocks_record_footer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HowButton(onClick = { viewModel.showSheet(true) })
-        }
-    }
+    item(key = "footer") { FooterBlock(onHow = { viewModel.showSheet(true) }) }
 }
 
 /** The count line under the filters, in the body so a long date or a big text size wraps instead of being cut (it was a one-line top bar subline). */
@@ -172,19 +159,73 @@ private fun trackSubline(view: TrackPageView.Content, locale: Locale): String {
 }
 
 @Composable
-private fun ProblemBlock(text: String, onRetry: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        QuietLine(text)
-        TextButton(onClick = onRetry, shape = ButtonShape, modifier = Modifier.padding(horizontal = Spacing.s)) { Text(stringResource(R.string.conn_retry_now)) }
+internal fun ProblemBlock(text: String, onRetry: () -> Unit) {
+    BlockSlot {
+        RowGroup(
+            rows = listOf(
+                { QuietRow(text) },
+                { TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) } },
+            ),
+        )
     }
 }
 
 @Composable
-private fun EmptyBlock(title: String, body: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.l)) {
+internal fun EmptyBlock(title: String, body: String) {
+    BlockSlot { RowGroup(rows = listOf { EmptyRow(title, body) }) }
+}
+
+@Composable
+private fun EmptyRow(title: String, body: String) {
+    SettingRowLayout(twoLine = true) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
     }
+}
+
+@Composable
+internal fun NoMatchBlock(onClear: () -> Unit) {
+    BlockSlot {
+        RowGroup(
+            rows = listOf(
+                { EmptyRow(stringResource(R.string.stocks_record_nomatch_title), stringResource(R.string.stocks_record_nomatch_body)) },
+                { TextButton(onClick = onClear, shape = ButtonShape) { Text(stringResource(R.string.stocks_record_clear_all)) } },
+            ),
+        )
+    }
+}
+
+/** "Verdicts · N" over one row per verdict type, all in one block. */
+@Composable
+internal fun VerdictsBlock(records: List<VerdictRecord>, locale: Locale) {
+    BlockSlot {
+        RowGroup(
+            rows = records.map<VerdictRecord, @Composable () -> Unit> { record -> { VerdictRecordCard(record, locale) } },
+            title = stringResource(R.string.stocks_record_section, records.size),
+        )
+    }
+}
+
+/** The scoring footnote and the How button as two rows of one block. */
+@Composable
+internal fun FooterBlock(onHow: () -> Unit) {
+    BlockSlot {
+        RowGroup(
+            rows = listOf(
+                {
+                    SettingRowLayout(twoLine = false) {
+                        Text(stringResource(R.string.stocks_record_footer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                { HowButton(onClick = onHow) },
+            ),
+        )
+    }
+}
+
+@Composable
+internal fun HowBlock(onClick: () -> Unit) {
+    BlockSlot { RowGroup(rows = listOf { HowButton(onClick) }) }
 }
 
 @Composable
@@ -192,67 +233,77 @@ private fun HowButton(onClick: () -> Unit) {
     TextButton(onClick = onClick, shape = ButtonShape) { Text(stringResource(R.string.stocks_record_how)) }
 }
 
-/** "3 verdicts are scored after 17:00" (P11): a quiet surface with a clock, not an alert. */
+/** "3 verdicts are scored after 17:00" (P11): a quiet row with a clock, not an alert. */
 @Composable
-private fun PendingNotice(pending: Int) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.s),
-    ) {
-        Row(modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painter = painterResource(R.drawable.ic_schedule), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = Spacing.s).size(Sizes.lineIcon))
-            Text(pluralStringResource(R.plurals.stocks_record_pending, pending, pending), style = MaterialTheme.typography.bodyMedium)
-        }
+internal fun PendingNotice(pending: Int) {
+    BlockSlot {
+        RowGroup(
+            rows = listOf {
+                SettingRowLayout(
+                    twoLine = false,
+                    leading = { Icon(painter = painterResource(R.drawable.ic_schedule), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.lineIcon)) },
+                ) {
+                    Text(pluralStringResource(R.plurals.stocks_record_pending, pending, pending), style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+        )
     }
 }
 
 // ---- filters ------------------------------------------------------------------------------------------------------
 
+/** The three filter chips (and Clear while any is set) in one block; every option and click is the old menu's. */
 @Composable
-private fun FilterRow(view: TrackPageView.Content, viewModel: TrackRecordViewModel) {
+internal fun FilterRow(view: TrackPageView.Content, onClear: () -> Unit, onModel: (String?) -> Unit, onTrigger: (String?) -> Unit, onConfidence: (String?) -> Unit) {
     val filters = view.filters
-    LazyRow(contentPadding = PaddingValues(horizontal = Spacing.listGutter), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (filters.any) {
-            item(key = "clear") {
-                FilterChip(
-                    selected = false,
-                    onClick = viewModel::clearFilters,
-                    label = { Text(stringResource(R.string.stocks_record_clear)) },
-                    leadingIcon = { Icon(painter = painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) },
-                    shape = MaterialTheme.shapes.small,
-                )
+    BlockSlot {
+        Block(modifier = Modifier.fillMaxWidth()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = Spacing.blockPadding, vertical = Spacing.s),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                if (filters.any) {
+                    item(key = "clear") {
+                        FilterChip(
+                            selected = false,
+                            onClick = onClear,
+                            label = { Text(stringResource(R.string.stocks_record_clear)) },
+                            leadingIcon = { Icon(painter = painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) },
+                            shape = MaterialTheme.shapes.small,
+                        )
+                    }
+                }
+                item(key = "model") {
+                    FilterMenu(
+                        name = stringResource(R.string.stocks_record_filter_model),
+                        active = filters.model?.let { familyText(it) },
+                        allLabel = stringResource(R.string.stocks_record_all_models),
+                        options = view.options.models.map { it to familyText(it) },
+                        selected = filters.model,
+                        onPick = onModel,
+                    )
+                }
+                item(key = "trigger") {
+                    FilterMenu(
+                        name = stringResource(R.string.stocks_record_filter_trigger),
+                        active = filters.trigger?.let { triggerText(it) },
+                        allLabel = stringResource(R.string.stocks_record_all_triggers),
+                        options = view.options.triggers.map { it to triggerText(it) },
+                        selected = filters.trigger,
+                        onPick = onTrigger,
+                    )
+                }
+                item(key = "confidence") {
+                    FilterMenu(
+                        name = stringResource(R.string.stocks_record_filter_confidence),
+                        active = filters.confidence?.let { levelText(it) },
+                        allLabel = stringResource(R.string.stocks_record_all_levels),
+                        options = view.options.confidences.map { it to levelText(it) },
+                        selected = filters.confidence,
+                        onPick = onConfidence,
+                    )
+                }
             }
-        }
-        item(key = "model") {
-            FilterMenu(
-                name = stringResource(R.string.stocks_record_filter_model),
-                active = filters.model?.let { familyText(it) },
-                allLabel = stringResource(R.string.stocks_record_all_models),
-                options = view.options.models.map { it to familyText(it) },
-                selected = filters.model,
-                onPick = viewModel::setModel,
-            )
-        }
-        item(key = "trigger") {
-            FilterMenu(
-                name = stringResource(R.string.stocks_record_filter_trigger),
-                active = filters.trigger?.let { triggerText(it) },
-                allLabel = stringResource(R.string.stocks_record_all_triggers),
-                options = view.options.triggers.map { it to triggerText(it) },
-                selected = filters.trigger,
-                onPick = viewModel::setTrigger,
-            )
-        }
-        item(key = "confidence") {
-            FilterMenu(
-                name = stringResource(R.string.stocks_record_filter_confidence),
-                active = filters.confidence?.let { levelText(it) },
-                allLabel = stringResource(R.string.stocks_record_all_levels),
-                options = view.options.confidences.map { it to levelText(it) },
-                selected = filters.confidence,
-                onPick = viewModel::setConfidence,
-            )
         }
     }
 }
@@ -315,7 +366,7 @@ private fun MenuChoice(label: String, checked: Boolean, onClick: () -> Unit) {
 @Composable
 private fun VerdictRecordCard(record: VerdictRecord, locale: Locale) {
     val ink = MaterialTheme.colorScheme.onSurface
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.m)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(Spacing.m)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(TrackText.verdictName(record.verdict)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(pluralStringResource(R.plurals.stocks_record_n_verdicts, record.scored, record.scored), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Spacing.s))

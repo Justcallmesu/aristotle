@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -24,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,8 +31,6 @@ import io.github.justcallmesu.aristotle.data.stocks.AlertFeed
 import io.github.justcallmesu.aristotle.data.stocks.StockAlert
 import io.github.justcallmesu.aristotle.data.stocks.StockOpen
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
 import io.github.justcallmesu.aristotle.ui.settings.RowGroup
 import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
@@ -60,42 +56,45 @@ fun AlertsScreen(viewModel: StockAlertsViewModel, onBack: () -> Unit, onOpen: (S
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             StocksTopBar(title = stringResource(R.string.stocks_alerts), subline = stringResource(R.string.stocks_alerts_subline), onBack = onBack)
             LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
-                state.listProblem?.let { item(key = "problem") { QuietLine(stocksErrorText(it)) } }
+                state.listProblem?.let { problem -> item(key = "problem") { QuietBlock(stocksErrorText(problem)) } }
                 if (items.isEmpty()) {
-                    item(key = "empty") { QuietLine(stringResource(if (state.reachable) R.string.stocks_alerts_empty else R.string.stocks_not_loaded)) }
+                    item(key = "empty") { QuietBlock(stringResource(if (state.reachable) R.string.stocks_alerts_empty else R.string.stocks_not_loaded)) }
                 } else {
-                    item(key = "rows") {
-                        GroupedRows(items.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index ->
-                            AlertRow(items[index], today, locale, onOpen)
-                        }
-                    }
+                    item(key = "rows") { BlockSlot { AlertsBlock(items, today, locale, onOpen) } }
                 }
             }
         }
     }
 }
 
+/** One muted line (a problem, an empty or a not-loaded state) as the only row of a block on the page slot. */
+@Composable
+internal fun QuietBlock(text: String) {
+    BlockSlot { RowGroup(rows = listOf { QuietRow(text) }) }
+}
+
+@Composable
+internal fun AlertsBlock(items: List<StockAlert>, today: LocalDate, locale: Locale, onOpen: (StockOpen) -> Unit) {
+    RowGroup(rows = items.map<StockAlert, @Composable () -> Unit> { alert -> { AlertRow(alert, today, locale, onOpen) } })
+}
+
 @Composable
 private fun AlertRow(alert: StockAlert, today: LocalDate, locale: Locale, onOpen: (StockOpen) -> Unit) {
     val time = StockTimes.dayClock(alert.at, today, locale)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button) { onOpen(StockOpen.of(alert)) }
-            .semantics(mergeDescendants = true) {}
-            .padding(horizontal = Spacing.l, vertical = Spacing.m),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(alert.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            time?.let { Text(it, style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Spacing.s)) }
-        }
-        if (alert.text.isNotBlank()) Text(alert.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val notes = listOfNotNull(
-            StockTimes.dayClock(alert.dataAsOf, today, locale)?.let { stringResource(R.string.stocks_alert_data_as_of, it) },
-            if (alert.silent) stringResource(R.string.stocks_alert_silent) else null,
-        )
-        if (notes.isNotEmpty()) {
-            Text(notes.joinToString(" · "), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xxs))
+    SettingRowLayout(modifier = Modifier.clickable(role = Role.Button) { onOpen(StockOpen.of(alert)) }, twoLine = true) {
+        Column(modifier = Modifier.padding(vertical = Spacing.xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(alert.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                time?.let { Text(it, style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Spacing.s)) }
+            }
+            if (alert.text.isNotBlank()) Text(alert.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val notes = listOfNotNull(
+                StockTimes.dayClock(alert.dataAsOf, today, locale)?.let { stringResource(R.string.stocks_alert_data_as_of, it) },
+                if (alert.silent) stringResource(R.string.stocks_alert_silent) else null,
+            )
+            if (notes.isNotEmpty()) {
+                Text(notes.joinToString(" · "), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xxs))
+            }
         }
     }
 }

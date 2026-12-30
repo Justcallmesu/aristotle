@@ -1,0 +1,47 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M78
+AlertsTrackBlocksUiTest > the screens put each state in a block slot (source pins, one statement each, the screens need a live ViewModel) FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:299
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 8s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M79
+AlertsTrackBlocksUiTest > an alert row is one merged button that opens its stock FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:151
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 8s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M80
+AlertsTrackBlocksUiTest > a problem block keeps its text and a working Retry in the block FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:170
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 9s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M81
+AlertsTrackBlocksUiTest > the screens put each state in a block slot (source pins, one statement each, the screens need a live ViewModel) FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:305
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 9s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M82
+AlertsTrackBlocksUiTest > the verdicts title is the block title size, as in a loaded Stocks block FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:199
+AlertsTrackBlocksUiTest > the verdicts section title is inside its block, a heading, and the cards are rows of it FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:177
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 9s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M83
+AlertsTrackBlocksUiTest > the verdicts section title is inside its block, a heading, and the cards are rows of it FAILED
+    java.lang.AssertionError at AlertsTrackBlocksUiTest.kt:180
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 7s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
