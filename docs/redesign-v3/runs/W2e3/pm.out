@@ -1,0 +1,54 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M100
+BriefBlocksUiTest > the screen puts each part in a block and wires chips, Run again and its enabled state (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:249
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 23s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M101
+BriefBlocksUiTest > the screen puts each part in a block and wires chips, Run again and its enabled state (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:254
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 8s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M102
+BriefBlocksUiTest > the screen puts each part in a block and wires chips, Run again and its enabled state (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:255
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 29s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M103
+BriefBlocksUiTest > the screen puts each part in a block and wires chips, Run again and its enabled state (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:256
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 7s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M104
+BriefBlocksUiTest > Focus is a titled block, each stock a button that opens a valid code and not an invalid one FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:108
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 40s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M105
+BriefBlocksUiTest > the screen puts each part in a block and wires chips, Run again and its enabled state (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:258
+BriefBlocksUiTest > the footer is one block with the model line, the disclaimer and a working Run again FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:108
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 49s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M106
+BriefBlocksUiTest > the screen puts each part in a block and wires chips, Run again and its enabled state (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at BriefBlocksUiTest.kt:251
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 47s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

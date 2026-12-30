@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,7 +50,10 @@ import io.github.justcallmesu.aristotle.data.stocks.BriefBody
 import io.github.justcallmesu.aristotle.data.stocks.BriefCard
 import io.github.justcallmesu.aristotle.data.stocks.BriefCite
 import io.github.justcallmesu.aristotle.data.stocks.BriefCiteKind
+import io.github.justcallmesu.aristotle.data.stocks.BriefFocus
+import io.github.justcallmesu.aristotle.data.stocks.BriefPoint
 import io.github.justcallmesu.aristotle.data.stocks.BriefRefs
+import io.github.justcallmesu.aristotle.data.stocks.BriefResult
 import io.github.justcallmesu.aristotle.data.stocks.BriefStance
 import io.github.justcallmesu.aristotle.data.stocks.Confidence
 import io.github.justcallmesu.aristotle.data.stocks.SourceLabel
@@ -59,13 +62,12 @@ import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.data.stocks.Verdict
 import io.github.justcallmesu.aristotle.ui.chat.ChatLinks
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.settings.RowGroup
 import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
+import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 import java.time.LocalDate
 import java.util.Locale
@@ -169,39 +171,44 @@ fun BriefScreen(viewModel: BriefViewModel, onBack: () -> Unit, onOpenStock: (Str
                 LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
                     state.dayChips().takeIf { it.isNotEmpty() }?.let { chips ->
                         item(key = "days") {
-                            FlowRow(modifier = Modifier.padding(horizontal = Spacing.listGutter), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                                chips.forEach { chip ->
-                                    val day = runCatching { LocalDate.parse(chip.date) }.getOrNull()?.let { StockTimes.day(it, locale) } ?: chip.date
-                                    FilterChip(
-                                        selected = chip.selected,
-                                        onClick = { viewModel.pick(chip.pick) },
-                                        label = { Text(day) },
-                                        shape = MaterialTheme.shapes.small,
-                                    )
+                            BlockSlot {
+                                Block(modifier = Modifier.fillMaxWidth()) {
+                                    FlowRow(
+                                        modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.s),
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                                    ) {
+                                        chips.forEach { chip ->
+                                            val day = runCatching { LocalDate.parse(chip.date) }.getOrNull()?.let { StockTimes.day(it, locale) } ?: chip.date
+                                            FilterChip(
+                                                selected = chip.selected,
+                                                onClick = { viewModel.pick(chip.pick) },
+                                                label = { Text(day) },
+                                                shape = MaterialTheme.shapes.small,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                     item(key = "body") {
                         when {
-                            brief == null && state.latestMissing -> QuietLine(stringResource(R.string.stocks_brief_none))
-                            brief == null -> QuietLine(state.problem?.let { stocksErrorText(it) } ?: stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
+                            brief == null && state.latestMissing -> QuietBlock(stringResource(R.string.stocks_brief_none))
+                            brief == null -> QuietBlock(state.problem?.let { stocksErrorText(it) } ?: stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
                             else -> BriefBodyView(brief, status, state.briefAt, today, locale, onOpenStock)
                         }
                     }
                     if (brief != null) {
                         item(key = "foot") {
-                            Column(modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.m)) {
-                                Text(stringResource(R.string.stocks_verdict_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (brief.date == today.toString()) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.runAgain(lang) },
-                                        enabled = state.canRerun(today),
-                                        shape = ButtonShape,
-                                        modifier = Modifier.padding(top = Spacing.m),
-                                    ) { Text(stringResource(if (brief.running || state.rerunning) R.string.stocks_brief_running_short else R.string.stocks_brief_run_again)) }
-                                }
-                            }
+                            BriefFooter(
+                                brief = brief,
+                                today = today,
+                                locale = locale,
+                                showRunAgain = brief.date == today.toString(),
+                                canRunAgain = state.canRerun(today),
+                                running = brief.running || state.rerunning,
+                                onRunAgain = { viewModel.runAgain(lang) },
+                            )
                         }
                     }
                 }
@@ -212,66 +219,112 @@ fun BriefScreen(viewModel: BriefViewModel, onBack: () -> Unit, onOpenStock: (Str
 }
 
 @Composable
-private fun BriefBodyView(brief: BriefBody, card: BriefCard?, briefAt: String?, today: LocalDate, locale: Locale, onOpenStock: (String) -> Unit) {
+internal fun BriefBodyView(brief: BriefBody, card: BriefCard?, briefAt: String?, today: LocalDate, locale: Locale, onOpenStock: (String) -> Unit) {
     val result = brief.result
     val status = card?.let { briefCardLine(it, briefAt, locale, withLast = false) }
     // A focus code the model wrote is opened only when it is a real IDX code (^[A-Z]{4}$).
     val openFocus: (String) -> Unit = { code -> if (StockCodes.valid(code)) onOpenStock(code) }
     Column(modifier = Modifier.fillMaxWidth()) {
-        status?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.s))
-        }
+        if (status != null || result != null) BriefHeadBlock(status, result)
         if (result == null) return@Column
-        Text(
-            result.headline,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.s).semantics { heading() },
-        )
-        if (result.summary.isNotEmpty()) {
-            Text(result.summary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = Spacing.listGutter))
-        }
         if (result.focus.isNotEmpty()) {
-            SectionHeader(stringResource(R.string.stocks_brief_focus))
-            GroupedRows(result.focus.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index ->
-                val focus = result.focus[index]
-                Column(
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { openFocus(focus.code) }.padding(horizontal = Spacing.l, vertical = Spacing.m),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(focus.code, style = AristotleTextStyles.stockCode, modifier = Modifier.weight(1f))
-                        Text(stanceText(focus.stance), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(focus.note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.xs))
-                    CitesView(BriefRefs.cites(focus.sources, brief), today, locale)
-                }
+            BlockSlot {
+                RowGroup(
+                    rows = result.focus.map<BriefFocus, @Composable () -> Unit> { focus -> { FocusRow(focus, brief, today, locale, openFocus) } },
+                    title = stringResource(R.string.stocks_brief_focus),
+                )
             }
         }
-        PointsSection(stringResource(R.string.stocks_brief_news), result.news, brief, today, locale)
-        PointsSection(stringResource(R.string.stocks_brief_risks), result.risks, brief, today, locale)
-        val written = StockTimes.dayClock(brief.finishedAt, today, locale)
-        if (written != null) {
-            Text(
-                stringResource(R.string.stocks_brief_meta, written, brief.model?.ifEmpty { null } ?: StockFormat.missing),
-                style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = Spacing.listGutter, end = Spacing.listGutter, top = Spacing.l),
-            )
-        }
+        PointsBlock(stringResource(R.string.stocks_brief_news), result.news, brief, today, locale)
+        PointsBlock(stringResource(R.string.stocks_brief_risks), result.risks, brief, today, locale)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Status line, headline (the page's heading) and summary as one row of the first block; at least a row tall so a lone status line is not a stadium. */
 @Composable
-private fun PointsSection(title: String, points: List<io.github.justcallmesu.aristotle.data.stocks.BriefPoint>, brief: BriefBody, today: LocalDate, locale: Locale) {
+private fun BriefHeadBlock(status: String?, result: BriefResult?) {
+    BlockSlot {
+        RowGroup(
+            rows = listOf {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.listRowHeight).padding(horizontal = Spacing.m, vertical = Spacing.s),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.CenterVertically),
+                ) {
+                    status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (result != null) {
+                        Text(result.headline, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                        if (result.summary.isNotEmpty()) Text(result.summary, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            },
+        )
+    }
+}
+
+/** One focus stock: still a single button that opens its code, with the stance, the note and the cites inside. */
+@Composable
+private fun FocusRow(focus: BriefFocus, brief: BriefBody, today: LocalDate, locale: Locale, openFocus: (String) -> Unit) {
+    SettingRowLayout(modifier = Modifier.clickable(role = Role.Button) { openFocus(focus.code) }, twoLine = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(focus.code, style = AristotleTextStyles.stockCode, modifier = Modifier.weight(1f))
+            Text(stanceText(focus.stance), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(focus.note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.xs))
+        CitesView(BriefRefs.cites(focus.sources, brief), today, locale)
+    }
+}
+
+@Composable
+private fun PointsBlock(title: String, points: List<BriefPoint>, brief: BriefBody, today: LocalDate, locale: Locale) {
     if (points.isEmpty()) return
-    SectionHeader(title)
-    points.forEachIndexed { i, point ->
-        if (i > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.listGutter), color = MaterialTheme.colorScheme.outlineVariant)
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.s)) {
-            Text(point.text, style = MaterialTheme.typography.bodyMedium)
-            CitesView(BriefRefs.cites(point.sources, brief), today, locale)
+    BlockSlot {
+        RowGroup(
+            rows = points.map<BriefPoint, @Composable () -> Unit> { point ->
+                {
+                    SettingRowLayout(twoLine = true) {
+                        Text(point.text, style = MaterialTheme.typography.bodyMedium)
+                        CitesView(BriefRefs.cites(point.sources, brief), today, locale)
+                    }
+                }
+            },
+            title = title,
+        )
+    }
+}
+
+/**
+ * The data time and model (only with a result), the disclaimer and Run again (today's brief only) as rows of one block.
+ * Run again keeps its own enabled state and shows the short "running" label while a run is on.
+ */
+@Composable
+internal fun BriefFooter(brief: BriefBody, today: LocalDate, locale: Locale, showRunAgain: Boolean, canRunAgain: Boolean, running: Boolean, onRunAgain: () -> Unit) {
+    val written = if (brief.result != null) StockTimes.dayClock(brief.finishedAt, today, locale) else null
+    val meta = written?.let { stringResource(R.string.stocks_brief_meta, it, brief.model?.ifEmpty { null } ?: StockFormat.missing) }
+    val rows = buildList<@Composable () -> Unit> {
+        meta?.let { line ->
+            add {
+                SettingRowLayout(twoLine = false) {
+                    Text(line, style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        add {
+            SettingRowLayout(twoLine = false) {
+                Text(stringResource(R.string.stocks_verdict_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (showRunAgain) {
+            add {
+                OutlinedButton(
+                    onClick = onRunAgain,
+                    enabled = canRunAgain,
+                    shape = ButtonShape,
+                    modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                ) { Text(stringResource(if (running) R.string.stocks_brief_running_short else R.string.stocks_brief_run_again)) }
+            }
         }
     }
+    BlockSlot { RowGroup(rows = rows) }
 }
 
 /** The cited values as one quiet line ("Resistance 1 4.930 · RSI 14 38,2"), then the cited headlines as chips (TA2). */
