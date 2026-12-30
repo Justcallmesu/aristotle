@@ -1,0 +1,31 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M129
+PairBlocksUiTest > the fingerprint actions are stacked, match over no match, full width, each calling its own callback FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:267
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 53s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M130
+SURVIVED: tests passed with the mutation (test guards nothing)
+marker left: 0
+== M131
+PairBlocksUiTest > the fingerprint actions are off while busy FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:277
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 54s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M132
+PairBlocksUiTest > the fingerprint comparison is a block under the form block FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:147
+PairBlocksUiTest > the fingerprint actions are off while busy FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:277
+PairBlocksUiTest > the fingerprint actions are stacked, match over no match, full width, each calling its own callback FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:261
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 55s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

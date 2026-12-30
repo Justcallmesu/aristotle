@@ -22,13 +22,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.Fingerprint
+import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.theme.AristotleSurfaces
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
 private const val GROUPS_PER_ROW = 4
 
-/** design.md §5: medium card on surfaceContainerLow, 16 groups in a 4 × 4 mono grid. */
+/** design.md §5: a block holding the 16 groups in a 4 × 4 mono grid, then the match button over the no-match one. */
 @Composable
 fun FingerprintCard(
     address: String,
@@ -37,12 +39,8 @@ fun FingerprintCard(
     onMatch: () -> Unit,
     onMismatch: () -> Unit,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(Spacing.l)) {
+    Block(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.l)) {
             Text(text = stringResource(R.string.fp_title), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(Spacing.xs))
             Text(
@@ -53,16 +51,12 @@ fun FingerprintCard(
             Spacer(Modifier.height(Spacing.m))
             FingerprintGrid(fingerprint)
             Spacer(Modifier.height(Spacing.l))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.End),
-            ) {
-                TextButton(onClick = onMismatch, enabled = !busy, shape = ButtonShape) {
-                    Text(stringResource(R.string.fp_no_match))
-                }
-                Button(onClick = onMatch, enabled = !busy, shape = ButtonShape) {
-                    Text(stringResource(if (busy) R.string.pair_pairing else R.string.fp_match))
-                }
+            Button(onClick = onMatch, enabled = !busy, shape = ButtonShape, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (busy) R.string.pair_pairing else R.string.fp_match))
+            }
+            Spacer(Modifier.height(Spacing.s))
+            TextButton(onClick = onMismatch, enabled = !busy, shape = ButtonShape, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.fp_no_match))
             }
         }
     }
@@ -90,12 +84,12 @@ internal fun FingerprintGrid(fingerprint: ByteArray) {
     }
 }
 
-/** After "They match": a compact card, so a refused code does not ask for the comparison again. */
+/** After "They match": a compact inset in the form block, so a refused code does not ask for the comparison again. */
 @Composable
 fun FingerprintConfirmed(fingerprint: ByteArray) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = AristotleSurfaces.onBlock,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -128,7 +122,7 @@ fun FingerprintConfirmed(fingerprint: ByteArray) {
 fun FingerprintFromQr(fingerprint: ByteArray) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = AristotleSurfaces.onBlock,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

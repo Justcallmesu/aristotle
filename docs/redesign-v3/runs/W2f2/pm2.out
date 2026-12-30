@@ -1,0 +1,24 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M133
+PairBlocksUiTest > the scan button is disabled while busy FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:203
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 53s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M134
+PairBlocksUiTest > the scanned fingerprint stays inside the form block, on the onBlock fill FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:328
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 57s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M135
+PairBlocksUiTest > the scan button calls its action FAILED
+    java.lang.AssertionError at PairBlocksUiTest.kt:197
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 53s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,12 +47,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.PairNotice
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.MAX_PCS
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.SubPageTopBar
+import io.github.justcallmesu.aristotle.ui.stocks.BlockSlot
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.AtkinsonMonoFamily
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -154,57 +155,87 @@ private fun PairForm(state: PairUiState, notice: PairNotice?, actions: PairActio
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.formGutter, vertical = Spacing.m),
+            .padding(vertical = Spacing.m),
     ) {
-        if (repair == null) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.formGutter)) {
+            if (repair == null) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = AristotleTextStyles.wordmarkSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                NoticeBanner(repair.note)
+            }
+            notice?.let {
+                Spacer(Modifier.height(Spacing.l))
+                NoticeBanner(stringResource(noticeText(it)))
+            }
+            Spacer(Modifier.height(Spacing.xl))
             Text(
-                text = stringResource(R.string.app_name),
-                style = AristotleTextStyles.wordmarkSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.pair_title),
+                style = AristotleTextStyles.pcName,
             )
-        } else {
-            NoticeBanner(repair.note)
-        }
-        notice?.let {
-            Spacer(Modifier.height(Spacing.l))
-            NoticeBanner(stringResource(noticeText(it)))
-        }
-        Spacer(Modifier.height(Spacing.xl))
-        Text(text = stringResource(R.string.pair_title), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(Spacing.s))
-        Text(
-            text = withCommand(R.string.pair_lead),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.xl))
-        ScanButton(enabled = !state.busy, onClick = actions.onScan)
-        state.scanError?.let { error ->
             Spacer(Modifier.height(Spacing.s))
             Text(
-                text = scanErrorText(error),
+                text = withCommand(R.string.pair_lead),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (error == ScanError.Unavailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(Spacing.xl))
         }
-        Spacer(Modifier.height(Spacing.xl))
-        OrTypeItIn()
-        Spacer(Modifier.height(Spacing.xl))
-        AddressField(state, actions.onAddressChange, addressFocus)
-        Spacer(Modifier.height(Spacing.l))
-        CodeField(state, actions.onCodeChange)
-        Spacer(Modifier.height(Spacing.l))
-        DeviceNameField(state, actions.onDeviceNameChange)
-        Spacer(Modifier.height(Spacing.xl))
-        StepArea(state, actions)
+        BlockSlot {
+            Block(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.l)) {
+                    ScanButton(enabled = !state.busy, onClick = actions.onScan)
+                    state.scanError?.let { error ->
+                        Spacer(Modifier.height(Spacing.s))
+                        Text(
+                            text = scanErrorText(error),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (error == ScanError.Unavailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.l))
+                    OrTypeItIn()
+                }
+            }
+        }
+        BlockSlot {
+            Block(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = Spacing.blockPadding, vertical = Spacing.l)) {
+                    AddressField(state, actions.onAddressChange, addressFocus)
+                    Spacer(Modifier.height(Spacing.l))
+                    CodeField(state, actions.onCodeChange)
+                    Spacer(Modifier.height(Spacing.l))
+                    DeviceNameField(state, actions.onDeviceNameChange)
+                    if (state.step !is PairStep.Compare) {
+                        Spacer(Modifier.height(Spacing.xl))
+                        StepArea(state, actions)
+                    }
+                }
+            }
+        }
+        (state.step as? PairStep.Compare)?.let { step ->
+            BlockSlot {
+                FingerprintCard(
+                    address = step.endpoint.displayAddress,
+                    fingerprint = step.fingerprint,
+                    busy = state.busy,
+                    onMatch = actions.onFingerprintMatches,
+                    onMismatch = actions.onFingerprintMismatch,
+                )
+            }
+        }
         state.message?.let { message ->
-            Spacer(Modifier.height(Spacing.l))
             Text(
                 text = messageText(message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier
+                    .padding(horizontal = Spacing.formGutter, vertical = Spacing.s)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }
@@ -281,13 +312,8 @@ private fun StepArea(state: PairUiState, actions: PairActions) {
             enabled = !state.busy,
             onClick = actions.onContinue,
         )
-        is PairStep.Compare -> FingerprintCard(
-            address = step.endpoint.displayAddress,
-            fingerprint = step.fingerprint,
-            busy = state.busy,
-            onMatch = actions.onFingerprintMatches,
-            onMismatch = actions.onFingerprintMismatch,
-        )
+        // The fingerprint comparison is its own block, drawn by PairForm.
+        is PairStep.Compare -> Unit
         is PairStep.Confirmed -> {
             if (step.scanned) FingerprintFromQr(step.fingerprint) else FingerprintConfirmed(step.fingerprint)
             Spacer(Modifier.height(Spacing.xl))
@@ -318,26 +344,22 @@ private fun ScanButton(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The divider between the scan path and the manual form. */
+/** The caption between the scan path and the manual form. */
 @Composable
 private fun OrTypeItIn() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        HorizontalDivider(modifier = Modifier.weight(1f))
-        Text(
-            text = stringResource(R.string.pair_or_manual),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        HorizontalDivider(modifier = Modifier.weight(1f))
-    }
+    Text(
+        text = stringResource(R.string.pair_or_manual),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
 private fun PrimaryRow(@StringRes label: Int, enabled: Boolean, onClick: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Button(onClick = onClick, enabled = enabled, shape = ButtonShape) {
-            Text(stringResource(label))
-        }
+    Button(onClick = onClick, enabled = enabled, shape = ButtonShape, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(label))
     }
 }
 

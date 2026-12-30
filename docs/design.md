@@ -342,11 +342,12 @@ the text is unchanged. Stored as the user's rename; the server never overwrites 
 berjalan di little-boy") (spec P11).
 
 **Pairing code + fingerprint**: code field mono, two groups of 4, case-insensitive; `401` sets field error "Invalid or
-expired pairing code" + help line (fingerprint stays confirmed); `403` shows an address-field error. Fingerprint card
-(`medium`, `surfaceContainerLow`): 16 groups in a 4 × 4 grid, mono 17/24, `onSurface`; actions "They don't match" (text) and
-"They match, pair" (filled). The card shows on every address, Tailscale included (Q49: HTTPS everywhere). Scan QR = tonal
-primary path (the fingerprint comes from the QR, so the compare step is skipped and the fingerprint is shown small for
-reference); manual entry below a divider.
+expired pairing code" + help line (fingerprint stays confirmed); `403` shows an address-field error. Fingerprint compare
+(wave 2, W2f2: its own block under the form block): 16 groups in a 4 × 4 grid, mono 17/24, `onSurface`; actions stacked full
+width, "They match, pair" (filled) above "They don't match" (text). The card shows on every address, Tailscale included (Q49:
+HTTPS everywhere). Scan QR = tonal primary path, in its own block (the fingerprint comes from the QR, so the compare step is
+skipped and the fingerprint is shown small for reference, on `onBlock` inside the form block); manual entry in the form block
+under the centred caption "or type it in" (no divider).
 
 **Chat (v3, Q173)** (`ChatScreen.kt`, `ChatItems.kt`, `Composer.kt`, `StatusStack.kt`; replaces the v2 chat layout). Page `surface`.
 - **Top bar**: back as a filled `SquareIconButton`; line 1 = the title (`chatTitle`, Literata 500 18 / 24, unchanged); line 2 = profile mark +
