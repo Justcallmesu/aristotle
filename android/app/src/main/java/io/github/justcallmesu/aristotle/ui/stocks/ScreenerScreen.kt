@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -68,6 +70,8 @@ import io.github.justcallmesu.aristotle.data.stocks.SetupFilter
 import io.github.justcallmesu.aristotle.data.stocks.SetupLabels
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.data.stocks.StocksError
+import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
@@ -110,19 +114,16 @@ fun ScreenerScreen(viewModel: ScreenerViewModel, onBack: () -> Unit, onOpenStock
                     }
                     ScanMenu(state, viewModel::scanNow, icons)
                 }
-                if (screen.failedCodes > 0) Note(pluralStringResource(R.plurals.screener_partial, screen.failedCodes, screen.failedCodes))
+                if (screen.failedCodes > 0) QuietBlock(pluralStringResource(R.plurals.screener_partial, screen.failedCodes, screen.failedCodes))
                 if (screen.offline) {
-                    OfflineLine(state.link, screen, viewModel::retry)
+                    BlockSlot { Block(modifier = Modifier.fillMaxWidth()) { OfflineLine(state.link, screen, viewModel::retry) } }
                 } else if (screen.stale) {
                     StaleNotice(whyLine(screen).orEmpty(), state, onScan = viewModel::scanNow)
                 }
-                if (screen.kind != ScreenerKind.NoBars) {
-                    ModeChoice(state.shownMode, viewModel::selectMode)
-                    FilterRow(state.filter, viewModel::setFilter)
-                }
+                if (screen.kind != ScreenerKind.NoBars) ChoiceBlock(state.shownMode, viewModel::selectMode, state.filter, viewModel::setFilter)
                 PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
-                    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.l)) {
-                        item(key = "body") { PageBody(screen, state.filter, state.settings, state.problem, locale, onOpenStock, onOpenSettings) }
+                    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+                        item(key = "body") { ScreenerPageBody(screen, state.filter, state.settings, state.problem, locale, onOpenStock, onOpenSettings) }
                     }
                 }
             }
@@ -131,8 +132,9 @@ fun ScreenerScreen(viewModel: ScreenerViewModel, onBack: () -> Unit, onOpenStock
     }
 }
 
+/** Every body state is a block (or two) on the page slot; the titles sit inside their blocks. */
 @Composable
-private fun PageBody(
+internal fun ScreenerPageBody(
     screen: ScreenerState,
     filter: SetupFilter,
     settings: ScreenerSettings?,
@@ -142,56 +144,46 @@ private fun PageBody(
     onOpenSettings: () -> Unit,
 ) {
     val body = screen.body
-    when (screen.kind) {
-        ScreenerKind.Loading -> QuietLineOr(problem, stringResource(R.string.stocks_loading))
-        ScreenerKind.NotLoaded -> QuietLineOr(null, stringResource(R.string.stocks_not_loaded))
-        ScreenerKind.NoBars -> {
-            StateBlock(
+    Column {
+        when (screen.kind) {
+            ScreenerKind.Loading -> QuietBlock(problem?.let { stocksErrorText(it) } ?: stringResource(R.string.stocks_loading))
+            ScreenerKind.NotLoaded -> QuietBlock(stringResource(R.string.stocks_not_loaded))
+            ScreenerKind.NoBars -> StateBlockSlot(
                 stringResource(R.string.screener_building),
                 stringResource(R.string.screener_building_page, body?.universe?.count ?: 0, StockTimes.clock(body?.scan?.nextRun) ?: "16:20"),
-                modifier = Modifier.padding(top = Spacing.l),
+                onOpenSettings,
             )
-            SettingsButton(onOpenSettings)
-        }
-        ScreenerKind.NoScanYet -> StateBlock(stringResource(R.string.screener_no_scan), noScanBody(screen), modifier = Modifier.padding(top = Spacing.l))
-        ScreenerKind.Empty, ScreenerKind.List -> {
-            val candidates = ScreenerStates.filtered(body?.candidates.orEmpty(), filter)
-            val flags = ScreenerStates.filtered(body?.flags.orEmpty(), filter)
-            when {
-                screen.kind == ScreenerKind.Empty && filter == SetupFilter.All -> {
-                    StateBlock(stringResource(R.string.screener_none), noneBody(screen, settings), modifier = Modifier.padding(top = Spacing.l))
-                    SettingsButton(onOpenSettings)
+            ScreenerKind.NoScanYet -> StateBlockSlot(stringResource(R.string.screener_no_scan), noScanBody(screen))
+            ScreenerKind.Empty, ScreenerKind.List -> {
+                val candidates = ScreenerStates.filtered(body?.candidates.orEmpty(), filter)
+                val flags = ScreenerStates.filtered(body?.flags.orEmpty(), filter)
+                when {
+                    screen.kind == ScreenerKind.Empty && filter == SetupFilter.All -> StateBlockSlot(stringResource(R.string.screener_none), noneBody(screen, settings), onOpenSettings)
+                    candidates.isEmpty() && flags.isEmpty() -> StateBlockSlot(stringResource(R.string.screener_nothing_filter), stringResource(R.string.screener_nothing_filter_body))
                 }
-                candidates.isEmpty() && flags.isEmpty() -> StateBlock(
-                    stringResource(R.string.screener_nothing_filter),
-                    stringResource(R.string.screener_nothing_filter_body),
-                    modifier = Modifier.padding(top = Spacing.l),
-                )
+                if (candidates.isNotEmpty()) {
+                    CandidatesBlock(stringResource(R.string.screener_candidates, candidates.size), candidates, flag = false, muted = screen.muted, locale = locale, onOpen = onOpenStock)
+                }
+                if (flags.isNotEmpty()) {
+                    CandidatesBlock(stringResource(R.string.screener_bearish, flags.size), flags, flag = true, muted = screen.muted, locale = locale, onOpen = onOpenStock, note = stringResource(R.string.screener_bearish_note))
+                }
+                if ((body != null && screen.kind == ScreenerKind.List) || flags.isNotEmpty()) Footer(screen, onOpenSettings)
             }
-            if (candidates.isNotEmpty()) {
-                SectionHeaderLine(stringResource(R.string.screener_candidates, candidates.size))
-                CandidateList(candidates, flag = false, muted = screen.muted, locale = locale, onOpen = onOpenStock)
-            }
-            if (flags.isNotEmpty()) {
-                SectionHeaderLine(stringResource(R.string.screener_bearish, flags.size))
-                CandidateList(flags, flag = true, muted = screen.muted, locale = locale, onOpen = onOpenStock)
-                Note(stringResource(R.string.screener_bearish_note), modifier = Modifier.padding(top = Spacing.xs))
-            }
-            if ((body != null && screen.kind == ScreenerKind.List) || flags.isNotEmpty()) Footer(screen, onOpenSettings)
         }
     }
 }
 
+/** A state's title and paragraph as the first row of a block, with the Settings button as its second row when [onOpenSettings] is given. */
 @Composable
-private fun QuietLineOr(problem: StocksError?, fallback: String) =
-    io.github.justcallmesu.aristotle.ui.sessions.QuietLine(problem?.let { stocksErrorText(it) } ?: fallback)
-
-@Composable
-private fun SectionHeaderLine(text: String) = io.github.justcallmesu.aristotle.ui.sessions.SectionHeader(text)
+private fun StateBlockSlot(title: String, body: String, onOpenSettings: (() -> Unit)? = null) {
+    val state: @Composable () -> Unit = { StateBlock(title, body, gutter = Spacing.m) }
+    val settings = onOpenSettings?.let<() -> Unit, @Composable () -> Unit> { open -> { SettingsButton(open) } }
+    BlockSlot { RowGroup(rows = listOfNotNull(state, settings)) }
+}
 
 @Composable
 private fun SettingsButton(onOpenSettings: () -> Unit) {
-    FilledTonalButton(onClick = onOpenSettings, shape = ButtonShape, modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.m)) {
+    FilledTonalButton(onClick = onOpenSettings, shape = ButtonShape, modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs)) {
         Text(stringResource(R.string.screener_settings))
     }
 }
@@ -231,11 +223,13 @@ private fun Footer(screen: ScreenerState, onOpenSettings: () -> Unit) {
     val first = if (body.screenerMode == ScreenerMode.Eod) stringResource(R.string.screener_foot_eod)
     else stringResource(R.string.screener_foot_intraday, StockTimes.clock(body.dataAsOf) ?: "-")
     val skipped = stringResource(R.string.screener_foot_skipped, body.skipped.illiquid, body.skipped.noBars)
-    Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.m)) {
-        Note("$first $skipped")
-        TextButton(onClick = onOpenSettings, shape = ButtonShape, modifier = Modifier.padding(horizontal = Spacing.s)) {
-            Text(stringResource(R.string.screener_change_settings))
-        }
+    BlockSlot {
+        RowGroup(
+            rows = listOf(
+                { Note("$first $skipped", gutter = Spacing.m) },
+                { TextButton(onClick = onOpenSettings, shape = ButtonShape) { Text(stringResource(R.string.screener_change_settings)) } },
+            ),
+        )
     }
 }
 
@@ -306,7 +300,7 @@ private fun ScanMenu(state: ScreenerUiState, onScan: () -> Unit, icons: androidx
  * rule as the ⋮ item: disabled while a scan runs or during the cooldown, with "in 1:20".
  */
 @Composable
-private fun StaleNotice(text: String, state: ScreenerUiState, onScan: () -> Unit) {
+internal fun StaleNotice(text: String, state: ScreenerUiState, onScan: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.cooldownUntil) {
         do {
@@ -316,29 +310,27 @@ private fun StaleNotice(text: String, state: ScreenerUiState, onScan: () -> Unit
         now = System.currentTimeMillis()
     }
     val left = state.scanWaitSeconds(now)
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.xs),
-    ) {
-        Row(modifier = Modifier.padding(start = Spacing.m, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Icon(painter = painterResource(R.drawable.ic_info), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(NOTICE_ICON))
-            // TSC3b MINOR-6: only the notice's words are a live region; the countdown beside it changes every second and
-            // stays out of it, so TalkBack announces the notice once, not each tick.
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f).padding(vertical = Spacing.s).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            left?.let {
+    BlockSlot {
+        Block(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.padding(start = Spacing.blockPadding, end = Spacing.xs, top = Spacing.s, bottom = Spacing.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Icon(painter = painterResource(R.drawable.ic_info), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(NOTICE_ICON))
+                // TSC3b MINOR-6: only the notice's words are a live region; the countdown beside it changes every second and
+                // stays out of it, so TalkBack announces the notice once, not each tick.
                 Text(
-                    stringResource(R.string.screener_scan_in, ScanCooldown.clock(it)),
-                    style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).padding(vertical = Spacing.s).semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                left?.let {
+                    Text(
+                        stringResource(R.string.screener_scan_in, ScanCooldown.clock(it)),
+                        style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onScan, enabled = state.canScan(now), shape = ButtonShape) { Text(stringResource(R.string.screener_scan_now)) }
             }
-            TextButton(onClick = onScan, enabled = state.canScan(now), shape = ButtonShape) { Text(stringResource(R.string.screener_scan_now)) }
         }
     }
 }
@@ -347,7 +339,7 @@ private fun StaleNotice(text: String, state: ScreenerUiState, onScan: () -> Unit
 @Composable
 private fun OfflineLine(link: LinkState, screen: ScreenerState, onRetry: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.blockPadding, vertical = Spacing.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = muted, modifier = Modifier.size(NOTICE_ICON))
             val since = (link as? LinkState.Offline)?.sinceMillis?.let(::localClock)
@@ -366,12 +358,26 @@ private fun OfflineLine(link: LinkState, screen: ScreenerState, onRetry: () -> U
     }
 }
 
+/** Today | Last close and the setup chips share one block at the top of the page. */
+@Composable
+internal fun ChoiceBlock(mode: ScreenerMode?, onMode: (ScreenerMode) -> Unit, filter: SetupFilter, onFilter: (SetupFilter) -> Unit) {
+    BlockSlot {
+        Block(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                ModeChoice(mode, onMode)
+                FilterRow(filter, onFilter)
+                Spacer(Modifier.height(Spacing.s))
+            }
+        }
+    }
+}
+
 /** Today | Last close, full width, 40 dp, `small` corners (no pills, design.md §3). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModeChoice(selected: ScreenerMode?, onSelect: (ScreenerMode) -> Unit) {
     val modes = listOf(ScreenerMode.Intraday to R.string.screener_today, ScreenerMode.Eod to R.string.screener_last_close)
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.s)) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.blockPadding, vertical = Spacing.s)) {
         modes.forEachIndexed { index, (mode, label) ->
             SegmentedButton(
                 selected = selected == mode,
@@ -388,7 +394,7 @@ private fun ModeChoice(selected: ScreenerMode?, onSelect: (ScreenerMode) -> Unit
 private fun FilterRow(selected: SetupFilter, onSelect: (SetupFilter) -> Unit) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
-        contentPadding = PaddingValues(horizontal = Spacing.listGutter),
+        contentPadding = PaddingValues(horizontal = Spacing.blockPadding),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         items(SetupFilter.entries, key = { it.name }) { filter ->

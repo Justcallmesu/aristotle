@@ -1,0 +1,49 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M88
+ScreenerBlocksUiTest > the bearish note is the last row of the flags block FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:172
+ScreenerBlocksUiTest > candidates and flags are two titled blocks with their rows inside, text at 28 dp FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:152
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 48s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M89
+ScreenerBlocksUiTest > a row is one merged button, keeps its words and a score for candidates only FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:184
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 57s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M90
+ScreenerBlocksUiTest > the screen puts each part in a block slot and wires its callbacks (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:330
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 50s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M91
+ScreenerBlocksUiTest > building is a state block with a working Settings button inside the block FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:105
+ScreenerBlocksUiTest > nothing matched is a state block with a working Settings button FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:105
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 40s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M92
+ScreenerBlocksUiTest > the footer is a block with its scan note and a working settings link FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:268
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 51s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M93
+ScreenerBlocksUiTest > the screen puts each part in a block slot and wires its callbacks (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:328
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 11s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

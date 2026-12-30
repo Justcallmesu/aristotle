@@ -14,7 +14,7 @@ class StaleNoticeSourceTest {
     private val body: String by lazy {
         val path = "src/main/java/io/github/justcallmesu/aristotle/ui/stocks/ScreenerScreen.kt"
         val source = listOf(File(path), File("app/$path")).first { it.exists() }.readText()
-        val start = source.indexOf("private fun StaleNotice(")
+        val start = source.indexOf("internal fun StaleNotice(")
         source.substring(start, source.indexOf("\n}", start))
     }
 
@@ -23,8 +23,8 @@ class StaleNoticeSourceTest {
         assertEquals(1, Regex("liveRegion").findAll(body).count())
         val countdown = body.substring(body.indexOf("left?.let"))
         assertFalse(countdown.substring(0, countdown.indexOf("TextButton")).contains("liveRegion"))
-        val surface = body.substring(body.indexOf("Surface("), body.indexOf(") {", body.indexOf("Surface(")))
-        assertFalse("not on the whole notice", surface.contains("liveRegion"))
+        val wrappers = body.substring(body.indexOf("BlockSlot"), body.indexOf("Icon("))
+        assertFalse("not on the whole notice (BlockSlot, Block or Row)", wrappers.contains("liveRegion"))
         assertTrue(body.contains("semantics { liveRegion = LiveRegionMode.Polite }"))
     }
 }

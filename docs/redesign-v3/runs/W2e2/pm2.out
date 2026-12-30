@@ -1,0 +1,38 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M94
+ScreenerBlocksUiTest > the screen puts each part in a block slot and wires its callbacks (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:367
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 41s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M95
+ScreenerBlocksUiTest > nothing matched with flags shows the state block, the flags block and the footer FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:110
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 57s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M96
+ScreenerBlocksUiTest > the stale notice is a block on the slot with its text and icon on the 28 dp line and a working Scan now FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:316
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 54s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M97
+ScreenerBlocksUiTest > the stale notice is a block on the slot with its text and icon on the 28 dp line and a working Scan now FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:314
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 51s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M98
+ScreenerBlocksUiTest > loading with a problem shows the error text, not Loading FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:110
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 44s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

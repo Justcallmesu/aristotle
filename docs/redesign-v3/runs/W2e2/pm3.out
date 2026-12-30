@@ -1,0 +1,10 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M99
+ScreenerBlocksUiTest > a one-line stale notice is a block taller than 56 dp, not a stadium FAILED
+    java.lang.AssertionError at ScreenerBlocksUiTest.kt:325
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 28s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

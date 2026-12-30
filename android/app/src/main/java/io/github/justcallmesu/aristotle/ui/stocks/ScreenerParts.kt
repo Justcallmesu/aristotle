@@ -41,7 +41,7 @@ import io.github.justcallmesu.aristotle.data.stocks.SetupLabels
 import io.github.justcallmesu.aristotle.data.stocks.StockChanges
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
 import io.github.justcallmesu.aristotle.ui.components.Block
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
 import io.github.justcallmesu.aristotle.ui.theme.AristotleStockColors
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
@@ -202,10 +202,15 @@ fun CandidateRow(
     }
 }
 
-/** Rows as one grouped list on the 16 dp gutter. */
+/** "Candidates · N" / "Bearish flags · N": the title and the rows in one block on the page slot, [note] as its last row. */
 @Composable
-fun CandidateList(rows: List<ScreenerRow>, flag: Boolean, muted: Boolean, locale: Locale, onOpen: (String) -> Unit) {
-    GroupedRows(rows.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index -> CandidateRow(rows[index], flag, muted, locale, onOpen) }
+internal fun CandidatesBlock(title: String, rows: List<ScreenerRow>, flag: Boolean, muted: Boolean, locale: Locale, onOpen: (String) -> Unit, note: String? = null) {
+    val inset = Spacing.m
+    val items = rows.map<ScreenerRow, @Composable () -> Unit> { row ->
+        { CandidateRow(row, flag, muted, locale, onOpen, inset = inset, modifier = Modifier.clip(MaterialTheme.shapes.medium)) }
+    }
+    val noteRow = note?.let<String, @Composable () -> Unit> { text -> { Note(text, gutter = inset) } }
+    BlockSlot { RowGroup(rows = items + listOfNotNull(noteRow), title = title) }
 }
 
 /**
