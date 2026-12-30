@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -20,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import io.github.justcallmesu.aristotle.R
+import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
 
@@ -41,21 +43,25 @@ fun CredentialsUnavailablePage(onRetry: () -> Unit, onPairAgain: () -> Unit) {
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
-                .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xxxl, bottom = Spacing.xxl),
+                .padding(start = Spacing.xxl, end = Spacing.xxl, top = Spacing.xxl + Spacing.xs, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             Text(
                 text = stringResource(R.string.creds_unavailable_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = AristotleTextStyles.pcName,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = stringResource(R.string.creds_unavailable_body),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
-            TextButton(onClick = onPairAgain, shape = ButtonShape) { Text(stringResource(R.string.conn_pair_again)) }
+            Button(onClick = onRetry, shape = ButtonShape, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.conn_retry_now))
+            }
+            TextButton(onClick = onPairAgain, shape = ButtonShape, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.conn_pair_again))
+            }
         }
     }
 }

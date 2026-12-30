@@ -34,7 +34,7 @@ enum class ErrorAction(@StringRes val label: Int, val tonal: Boolean = false) {
 }
 
 /**
- * The one layout of every error page, session-list and chat alike (design.md §5): the link strip, the `headlineSmall`
+ * The one layout of every error page, session-list and chat alike (design.md §5): the link strip, the Literata 28
  * [title] (heading, the only live region), one `bodyLarge` [body] paragraph, the [cue] where the page retries itself, the mono
  * [details] caption, and the one [action] pinned to the bottom in the thumb zone under a scrolling area.
  */
@@ -60,7 +60,7 @@ fun ErrorPage(
             LinkPath(path)
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = AristotleTextStyles.pcName,
                 modifier = Modifier.padding(top = STRIP_TO_TITLE).semantics {
                     heading()
                     liveRegion = LiveRegionMode.Polite
