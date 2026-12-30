@@ -84,6 +84,7 @@ class V3ThemeTokensTest {
                 V3Style("displaySmall", type.displaySmall, 36f, 44f, FontWeight.W400.weight),
                 V3Style("pcName", styles.pcName, 28f, 36f, 400),
                 V3Style("blockTitle", styles.blockTitle, 22f, 28f, 400),
+                V3Style("listTitle", styles.listTitle, 20f, 26f, 400),
                 V3Style("meterValue", styles.meterValue, 22f, 28f, 400),
             )
             for (case in cases) {
@@ -95,9 +96,10 @@ class V3ThemeTokensTest {
             assertEquals(LiterataFamily, type.displaySmall.fontFamily)
             assertEquals(LiterataFamily, styles.pcName.fontFamily)
             assertEquals(LiterataFamily, styles.blockTitle.fontFamily)
+            assertEquals(LiterataFamily, styles.listTitle.fontFamily)
             assertEquals(AtkinsonFamily, styles.meterValue.fontFamily)
             assertEquals("tnum", styles.meterValue.fontFeatureSettings)
-            assertTrue(styles.all.containsAll(listOf(styles.pcName, styles.blockTitle, styles.meterValue)))
+            assertTrue(styles.all.containsAll(listOf(styles.pcName, styles.blockTitle, styles.listTitle, styles.meterValue)))
             // P1 guard: the global slots keep their v2 weights.
             assertEquals(500, type.titleLarge.fontWeight?.weight)
             assertEquals(500, type.headlineSmall.fontWeight?.weight)

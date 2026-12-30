@@ -184,6 +184,9 @@ class AristotleStyles internal constructor(scale: Float) {
     /** Block titles, such as the approval dock's "Run this command?". */
     val blockTitle: TextStyle = style(LiterataFamily, 22f, 28f, FontWeight.W400).scaled(scale)
 
+    /** A row's title in a block list, such as a Scheduled job's name: Literata 400 20 / 26. */
+    val listTitle: TextStyle = style(LiterataFamily, 20f, 26f, FontWeight.W400).scaled(scale)
+
     /** Home PC block: battery / CPU / RAM values, tabular. */
     val meterValue: TextStyle = style(AtkinsonFamily, 22f, 28f, FontWeight.W400).scaled(scale).copy(fontFeatureSettings = "tnum")
 
@@ -192,7 +195,7 @@ class AristotleStyles internal constructor(scale: Float) {
             wordmark, wordmarkSmall, codeInline, details, fingerprint, pairingCode, fingerprintShort, liveStatus,
             liveStatusSmall, chatTitle, chatText, toolName, toolSummary, toolOutput, quote, quoteGreek, quoteCitation,
             stockCode, stockCodeSmall, stockPrice, stockChange, stockValue, stockValueLarge, newsHeadline,
-            stockCodeTitle, stockPriceDetail, chartAxis, pcName, blockTitle, meterValue,
+            stockCodeTitle, stockPriceDetail, chartAxis, pcName, blockTitle, listTitle, meterValue,
         )
 
     /** Times and durations use tabular figures. */
