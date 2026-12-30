@@ -1,0 +1,49 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M109
+StocksPagesBlocksUiTest > By value is a titled block with the rows inside at 28 dp, and a row tap opens its code FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:109
+StocksPagesBlocksUiTest > a holding row is at least 64 dp and has no divider between rows FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:163
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 55s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M110
+StocksPagesBlocksUiTest > By value is a titled block with the rows inside at 28 dp, and a row tap opens its code FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:155
+StocksPagesBlocksUiTest > the screens put each part in a block and keep their wiring (source pins, one statement each, the screens need a live ViewModel) FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:248
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 1m 28s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M111
+StocksPagesBlocksUiTest > the screens put each part in a block and keep their wiring (source pins, one statement each, the screens need a live ViewModel) FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:240
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 11s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M112
+StocksPagesBlocksUiTest > a day is a titled block with its items as rows, an item tap opens the link and a chip opens the stock FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:109
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 21s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M113
+StocksPagesBlocksUiTest > the screens put each part in a block and keep their wiring (source pins, one statement each, the screens need a live ViewModel) FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:234
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 10s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M114
+StocksPagesBlocksUiTest > the screens put each part in a block and keep their wiring (source pins, one statement each, the screens need a live ViewModel) FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:239
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 2m 11s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

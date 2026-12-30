@@ -17,12 +17,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.justcallmesu.aristotle.R
 import io.github.justcallmesu.aristotle.data.stocks.HoldingRow
 import io.github.justcallmesu.aristotle.data.stocks.HoldingsBody
+import io.github.justcallmesu.aristotle.data.stocks.NewsDay
 import io.github.justcallmesu.aristotle.data.stocks.NewsFilter
 import io.github.justcallmesu.aristotle.data.stocks.NewsItem
 import io.github.justcallmesu.aristotle.data.stocks.NewsLists
@@ -59,9 +58,9 @@ import io.github.justcallmesu.aristotle.data.stocks.StockChanges
 import io.github.justcallmesu.aristotle.data.stocks.StockFees
 import io.github.justcallmesu.aristotle.data.stocks.StockFormat
 import io.github.justcallmesu.aristotle.data.stocks.StockTimes
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.components.Block
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.Sizes
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -91,8 +90,8 @@ internal fun StocksTopBar(
 }
 
 /**
- * Holdings (board "holdings"): value, P/L after fees, today and the fee rule in one line; rows by value (code, "20 lots ·
- * avg 9.150", value, P/L after fees with %); Add holding. A row opens the edit sheet.
+ * Holdings (board "holdings"): value, P/L after fees, today and the fee rule in one block; rows by value in a second block
+ * (code, "20 lots · avg 9.150", value, P/L after fees with %); Add holding. A row opens the edit sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,16 +126,12 @@ fun HoldingsScreen(viewModel: StocksViewModel, onBack: () -> Unit, screener: Scr
                 PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
                     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = FAB_CLEARANCE)) {
                         when {
-                            holdings == null -> item { QuietLine(stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded)) }
-                            holdings.holdings.isEmpty() -> item { QuietLine(stringResource(R.string.stocks_no_holdings_body)) }
+                            holdings == null -> item(key = "state") { QuietBlock(stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded)) }
+                            holdings.holdings.isEmpty() -> item(key = "state") { QuietBlock(stringResource(R.string.stocks_no_holdings_body)) }
                             else -> {
                                 item(key = "summary") { HoldingsSummary(holdings, state.fees, muted) }
-                                item(key = "by-value") { SectionHeader(stringResource(R.string.stocks_by_value)) }
                                 item(key = "rows") {
-                                    val rows = holdings.byValue
-                                    GroupedRows(rows.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index ->
-                                        HoldingRowView(rows[index], muted, screen?.labelsFor(rows[index].code).orEmpty(), muted || screen?.labelsMuted == true, locale, onOpen = viewModel::editHolding)
-                                    }
+                                    HoldingsByValue(holdings.byValue, muted, { screen?.labelsFor(it).orEmpty() }, muted || screen?.labelsMuted == true, locale, onOpen = viewModel::editHolding)
                                 }
                             }
                         }
@@ -160,27 +155,43 @@ fun HoldingsScreen(viewModel: StocksViewModel, onBack: () -> Unit, screener: Scr
     StocksSheets(state, viewModel)
 }
 
+/** Value, P/L after fees, today and the fee rule as one block on the page slot. */
 @Composable
-private fun HoldingsSummary(holdings: HoldingsBody, fees: StockFees?, offline: Boolean) {
+internal fun HoldingsSummary(holdings: HoldingsBody, fees: StockFees?, offline: Boolean) {
     val total = holdings.total
     val muted = offline || holdings.holdings.any { it.stale }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.s)) {
-        Text(stringResource(R.string.stocks_value), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            StockFormat.orDash(total.value, StockFormat::rupiah),
-            style = AristotleTextStyles.stockValueLarge,
-            color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        )
-        Row(modifier = Modifier.padding(top = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
-            LabelledChange(stringResource(R.string.stocks_pl_after_fees), StockChanges.profit(total.pl, total.plPct), muted)
-            LabelledChange(stringResource(R.string.stocks_today), StockChanges.today(total.today), muted)
+    BlockSlot {
+        Block(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(Spacing.blockPadding)) {
+                Text(stringResource(R.string.stocks_value), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    StockFormat.orDash(total.value, StockFormat::rupiah),
+                    style = AristotleTextStyles.stockValueLarge,
+                    color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+                Row(modifier = Modifier.padding(top = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
+                    LabelledChange(stringResource(R.string.stocks_pl_after_fees), StockChanges.profit(total.pl, total.plPct), muted)
+                    LabelledChange(stringResource(R.string.stocks_today), StockChanges.today(total.today), muted)
+                }
+                val f = fees ?: StockFees()
+                Text(
+                    text = stringResource(R.string.stocks_fee_rule, StockFormat.rupiah(total.cost), StockFormat.fee(f.buyPct), StockFormat.fee(f.sellPct)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.m),
+                )
+            }
         }
-        val f = fees ?: StockFees()
-        Text(
-            text = stringResource(R.string.stocks_fee_rule, StockFormat.rupiah(total.cost), StockFormat.fee(f.buyPct), StockFormat.fee(f.sellPct)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.m),
+    }
+}
+
+/** "By value": the title and the holding rows in one block on the page slot. */
+@Composable
+internal fun HoldingsByValue(rows: List<HoldingRow>, offline: Boolean, labelsFor: (String) -> List<SetupLabel>, labelsMuted: Boolean, locale: Locale, onOpen: (String) -> Unit) {
+    BlockSlot {
+        RowGroup(
+            rows = rows.map<HoldingRow, @Composable () -> Unit> { row -> { HoldingRowView(row, offline, labelsFor(row.code), labelsMuted, locale, onOpen) } },
+            title = stringResource(R.string.stocks_by_value),
         )
     }
 }
@@ -193,28 +204,23 @@ private fun HoldingRowView(row: HoldingRow, offline: Boolean, labels: List<Setup
     val value = StockFormat.orDash(row.value, StockFormat::rupiah)
     val spoken = if (labels.isEmpty()) "" else ". " + labelsSpoken(labels, locale)
     val description = stringResource(R.string.stocks_holding_description, row.code, StockFormat.number(row.lots), value, changeWords(change)) + spoken
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button) { onOpen(row.code) }
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .heightIn(min = HOLDING_ROW_HEIGHT)
-            .padding(horizontal = Spacing.l, vertical = Spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
+    SettingRowLayout(
+        modifier = Modifier.clickable(role = Role.Button) { onOpen(row.code) }.semantics { contentDescription = description },
+        twoLine = true,
+        trailing = {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(value, style = AristotleTextStyles.stockPrice, color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                ChangeText(change, muted = muted)
+            }
+        },
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(row.code, style = AristotleTextStyles.stockCode)
-            Text(
-                stringResource(R.string.stocks_lots_avg, StockFormat.number(row.lots), StockFormat.price(row.avgPrice)),
-                style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (labels.isNotEmpty()) LabelLine(labels, max = 1, muted = labelsMuted, locale = locale, modifier = Modifier.padding(top = Spacing.xs))
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(value, style = AristotleTextStyles.stockPrice, color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-            ChangeText(change, muted = muted)
-        }
+        Text(row.code, style = AristotleTextStyles.stockCode)
+        Text(
+            stringResource(R.string.stocks_lots_avg, StockFormat.number(row.lots), StockFormat.price(row.avgPrice)),
+            style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (labels.isNotEmpty()) LabelLine(labels, max = 1, muted = labelsMuted, locale = locale, modifier = Modifier.padding(top = Spacing.xs))
     }
 }
 
@@ -223,7 +229,7 @@ private fun HoldingRowView(row: HoldingRow, offline: Boolean, labels: List<Setup
  * source and time, the headline as the feed wrote it (not translated) and its ticker chips. An item opens the article in
  * the browser, a chip the stock.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsScreen(viewModel: StocksViewModel, onBack: () -> Unit, onOpenStock: (String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -237,46 +243,17 @@ fun NewsScreen(viewModel: StocksViewModel, onBack: () -> Unit, onOpenStock: (Str
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             StocksTopBar(stringResource(R.string.stocks_news), news?.let { sourcesLine(it.sources.map { s -> s.source }, NewsLists.checkedAt(it.sources)) }, onBack)
-            FlowRow(modifier = Modifier.padding(horizontal = Spacing.listGutter).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                NewsFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = state.newsFilter == filter,
-                        onClick = { viewModel.setNewsFilter(filter) },
-                        label = { Text(stringResource(filterLabel(filter))) },
-                        leadingIcon = if (state.newsFilter == filter) {
-                            { Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) }
-                        } else {
-                            null
-                        },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.semantics { role = Role.RadioButton },
-                    )
-                }
-            }
-            news?.let { body ->
-                val failing = NewsLists.failing(body.sources)
-                if (failing.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.stocks_news_source_failed, failing.joinToString(", ") { sourceName(it) }),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = Spacing.listGutter, vertical = Spacing.xs),
-                    )
-                }
-            }
+            NewsFilterBlock(state.newsFilter, news?.let { NewsLists.failing(it.sources) }.orEmpty(), viewModel::setNewsFilter)
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
                 val items = news?.let { NewsLists.filter(it.items, state.newsFilter, state.watchCodes, state.holdingCodes) }
                 LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.l)) {
                     when {
-                        news == null -> item {
-                            QuietLine(state.newsProblem?.let { stringResource(R.string.stocks_news_failed, stocksErrorText(it)) } ?: stringResource(R.string.stocks_loading))
+                        news == null -> item(key = "state") {
+                            QuietBlock(state.newsProblem?.let { stringResource(R.string.stocks_news_failed, stocksErrorText(it)) } ?: stringResource(R.string.stocks_loading))
                         }
-                        items.isNullOrEmpty() -> item { QuietLine(stringResource(if (state.newsFilter == NewsFilter.All) R.string.stocks_news_empty else R.string.stocks_news_none_matched)) }
+                        items.isNullOrEmpty() -> item(key = "state") { QuietBlock(stringResource(if (state.newsFilter == NewsFilter.All) R.string.stocks_news_empty else R.string.stocks_news_none_matched)) }
                         else -> NewsLists.byDay(items).forEach { day ->
-                            item(key = "day-${day.date}") { SectionHeader(dayLabel(day.date, locale)) }
-                            items(day.items, key = { "item-${it.id}-${it.link}" }) { item ->
-                                NewsRow(item, state, locale, first = item == day.items.first(), onOpen = { openLink(item.link) }, onStock = onOpenStock)
-                            }
+                            item(key = "day-${day.date}") { NewsDayBlock(day, state, locale, onOpenLink = openLink, onStock = onOpenStock) }
                         }
                     }
                 }
@@ -285,16 +262,64 @@ fun NewsScreen(viewModel: StocksViewModel, onBack: () -> Unit, onOpenStock: (Str
     }
 }
 
+/** The All / Watchlist / Holdings chips and, when a source failed, its line, as one block on the page slot. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NewsRow(item: NewsItem, state: StocksUiState, locale: Locale, first: Boolean, onOpen: () -> Unit, onStock: (String) -> Unit) {
-    if (!first) HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.listGutter), color = MaterialTheme.colorScheme.outlineVariant)
-    Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Spacing.listGutter, vertical = Spacing.m)) {
-        Text(newsMeta(item, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(item.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = Spacing.xxs, bottom = Spacing.s))
-        if (item.codes.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                item.codes.forEach { code -> TickerChip(code, state.quoteOf(code), !state.reachable || state.quoteOf(code)?.stale == true, onStock) }
+internal fun NewsFilterBlock(selected: NewsFilter, failing: List<String>, onFilter: (NewsFilter) -> Unit) {
+    BlockSlot {
+        Block(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.blockPadding, vertical = Spacing.s)) {
+                FlowRow(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    NewsFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = selected == filter,
+                            onClick = { onFilter(filter) },
+                            label = { Text(stringResource(filterLabel(filter))) },
+                            leadingIcon = if (selected == filter) {
+                                { Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(Sizes.chipIcon)) }
+                            } else {
+                                null
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.semantics { role = Role.RadioButton },
+                        )
+                    }
+                }
+                if (failing.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.stocks_news_source_failed, failing.joinToString(", ") { sourceName(it) }),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.xs),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One day of news: the day label as the block's title, the items as its rows. */
+@Composable
+internal fun NewsDayBlock(day: NewsDay, state: StocksUiState, locale: Locale, onOpenLink: (String) -> Unit, onStock: (String) -> Unit) {
+    BlockSlot {
+        RowGroup(
+            rows = day.items.map<NewsItem, @Composable () -> Unit> { item -> { NewsRow(item, state, locale, onOpen = { onOpenLink(item.link) }, onStock = onStock) } },
+            title = dayLabel(day.date, locale),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NewsRow(item: NewsItem, state: StocksUiState, locale: Locale, onOpen: () -> Unit, onStock: (String) -> Unit) {
+    SettingRowLayout(modifier = Modifier.clickable(role = Role.Button, onClick = onOpen), twoLine = true) {
+        Column(modifier = Modifier.padding(vertical = Spacing.xs)) {
+            Text(newsMeta(item, locale), style = AristotleTextStyles.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(item.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = Spacing.xxs, bottom = Spacing.s))
+            if (item.codes.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    item.codes.forEach { code -> TickerChip(code, state.quoteOf(code), !state.reachable || state.quoteOf(code)?.stale == true, onStock) }
+                }
             }
         }
     }
@@ -325,5 +350,4 @@ private fun filterLabel(filter: NewsFilter): Int = when (filter) {
     NewsFilter.Holdings -> R.string.stocks_filter_holdings
 }
 
-private val HOLDING_ROW_HEIGHT = 64.dp
 private val FAB_CLEARANCE = 96.dp

@@ -1,0 +1,26 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M115
+StocksPagesBlocksUiTest > the chips are a selectable group FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:249
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 56s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M116
+StocksPagesBlocksUiTest > a holding value is in the normal colour online and muted for a stale row FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:198
+StocksPagesBlocksUiTest > every holding value is muted when offline FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:204
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 50s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M117
+StocksPagesBlocksUiTest > the summary value is muted when offline or when any holding is stale, normal otherwise FAILED
+    java.lang.AssertionError at StocksPagesBlocksUiTest.kt:216
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 44s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
