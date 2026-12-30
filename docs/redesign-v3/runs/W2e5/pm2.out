@@ -1,0 +1,17 @@
+PASS android (0)
+PASS licences (0)
+SKIP scripts (0)
+== M124
+ScreenerSettingsBlocksUiTest > the offline notice on a wide screen is one line and still taller than 56 dp FAILED
+    java.lang.AssertionError at ScreenerSettingsBlocksUiTest.kt:416
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 44s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0
+== M125
+ScreenerSettingsBlocksUiTest > the screen puts each part in a block slot and wires its callbacks (source pins, one statement each, the screen needs a live ViewModel) FAILED
+    java.lang.AssertionError at ScreenerSettingsBlocksUiTest.kt:451
+> Task :app:testDebugUnitTest FAILED
+BUILD FAILED in 48s
+KILLED: tests failed (exit 1); restored sha256 match
+marker left: 0

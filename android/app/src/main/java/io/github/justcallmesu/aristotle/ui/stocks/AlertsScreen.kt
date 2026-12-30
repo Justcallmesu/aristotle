@@ -67,10 +67,10 @@ fun AlertsScreen(viewModel: StockAlertsViewModel, onBack: () -> Unit, onOpen: (S
     }
 }
 
-/** One muted line (a problem, an empty or a not-loaded state) as the only row of a block on the page slot. */
+/** One muted line (a problem, an empty or a not-loaded state) as the only row of a block on the page slot, under [title] when given. */
 @Composable
-internal fun QuietBlock(text: String) {
-    BlockSlot { RowGroup(rows = listOf { QuietRow(text) }) }
+internal fun QuietBlock(text: String, title: String? = null) {
+    BlockSlot { RowGroup(rows = listOf { QuietRow(text) }, title = title) }
 }
 
 @Composable

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,12 +59,12 @@ import io.github.justcallmesu.aristotle.data.stocks.ScreenerField
 import io.github.justcallmesu.aristotle.data.stocks.SetupKey
 import io.github.justcallmesu.aristotle.data.stocks.UniverseBody
 import io.github.justcallmesu.aristotle.data.stocks.UniverseProblem
+import io.github.justcallmesu.aristotle.ui.components.Block
 import io.github.justcallmesu.aristotle.ui.components.DialogButton
 import io.github.justcallmesu.aristotle.ui.components.FloatingDialog
 import io.github.justcallmesu.aristotle.ui.components.FloatingSheet
-import io.github.justcallmesu.aristotle.ui.components.GroupedRows
-import io.github.justcallmesu.aristotle.ui.sessions.QuietLine
-import io.github.justcallmesu.aristotle.ui.sessions.SectionHeader
+import io.github.justcallmesu.aristotle.ui.settings.RowGroup
+import io.github.justcallmesu.aristotle.ui.settings.SettingRowLayout
 import io.github.justcallmesu.aristotle.ui.theme.AristotleTextStyles
 import io.github.justcallmesu.aristotle.ui.theme.ButtonShape
 import io.github.justcallmesu.aristotle.ui.theme.Spacing
@@ -96,39 +97,19 @@ fun ScreenerSettingsScreen(viewModel: ScreenerViewModel, onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 StocksTopBar(stringResource(R.string.screener_settings), stringResource(R.string.screener_settings_subline), leave, titleStyle = AristotleTextStyles.chatTitle)
-                if (!state.reachable) OfflineNotice(viewModel::retry)
+                if (!state.reachable) SettingsOfflineNotice(viewModel::retry)
+                val edits = remember(viewModel) { SettingsEdits(viewModel::setSetupOn, { up, down -> viewModel.setGap(up = up, down = down) }, viewModel::editField, viewModel::stepField) }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = Spacing.l)) {
                     if (draft == null) {
                         item(key = "loading") {
-                            QuietLine(state.settingsProblem?.let { stocksErrorText(it) } ?: stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
+                            QuietBlock(state.settingsProblem?.let { stocksErrorText(it) } ?: stringResource(if (state.reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
                         }
                     } else {
-                        item(key = "setups-header") { SectionHeader(stringResource(R.string.screener_setups)) }
-                        item(key = "setups") { SetupCards(draft, editable, viewModel) }
-                        item(key = "liquidity-header") { SectionHeader(stringResource(R.string.screener_liquidity)) }
-                        item(key = "liquidity") {
-                            Card {
-                                NumberStepper(ScreenerField.MinValueBn, draft, editable, viewModel, wide = true)
-                                val under = state.home?.skipped?.illiquid
-                                val note = stringResource(R.string.screener_liquidity_note) +
-                                    (under?.let { " " + pluralStringResource(R.plurals.screener_liquidity_under, it, it) } ?: "")
-                                CardNote(note)
-                            }
-                        }
-                        item(key = "scan-header") { SectionHeader(stringResource(R.string.screener_scan)) }
-                        item(key = "scan") {
-                            Card {
-                                if (draft.baseEvery != null) {
-                                    NumberStepper(ScreenerField.ScanEvery, draft, editable, viewModel, wide = true)
-                                    CardNote(stringResource(R.string.screener_scan_note))
-                                } else {
-                                    CardNote(stringResource(R.string.screener_scan_unknown))
-                                }
-                            }
-                        }
+                        item(key = "setups") { SetupsBlock(draft, editable, edits) }
+                        item(key = "liquidity") { LiquidityBlock(draft, editable, state.home?.skipped?.illiquid, edits) }
+                        item(key = "scan") { ScanBlock(draft, editable, edits) }
                     }
-                    item(key = "universe-header") { SectionHeader(stringResource(R.string.screener_universe)) }
-                    item(key = "universe") { UniverseCard(state.universe, state.reachable, locale, viewModel::openUniverse) }
+                    item(key = "universe") { UniverseBlock(state.universe, state.reachable, locale, viewModel::openUniverse) }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.formGutter, vertical = Spacing.m),
@@ -146,54 +127,114 @@ fun ScreenerSettingsScreen(viewModel: ScreenerViewModel, onBack: () -> Unit) {
     state.universeSheet?.let { UniverseSheetView(it, state.universe, locale, viewModel) }
 }
 
+/** What the settings parts report; the screen passes the ViewModel's. */
+internal class SettingsEdits(
+    val setupOn: (SetupKey, Boolean) -> Unit,
+    val gap: (up: Boolean, down: Boolean) -> Unit,
+    val edit: (ScreenerField, String) -> Unit,
+    val step: (ScreenerField, Int) -> Unit,
+)
+
+/** The five setups as one block: a row each (title, description, switch) with its fields under it while it is on. */
 @Composable
-private fun SetupCards(draft: ScreenerDraft, editable: Boolean, viewModel: ScreenerViewModel) {
-    val cards = SetupKey.entries
-    GroupedRows(cards.size, modifier = Modifier.padding(horizontal = Spacing.listGutter)) { index ->
-        val key = cards[index]
-        val (title, desc) = when (key) {
-            SetupKey.Breakout -> R.string.screener_setup_breakout to R.string.screener_setup_breakout_desc
-            SetupKey.VolumeSpike -> R.string.screener_setup_volume to R.string.screener_setup_volume_desc
-            SetupKey.MaCross -> R.string.screener_setup_ma to R.string.screener_setup_ma_desc
-            SetupKey.RsiRebound -> R.string.screener_setup_rsi to R.string.screener_setup_rsi_desc
-            SetupKey.Gap -> R.string.screener_setup_gap to R.string.screener_setup_gap_desc
-        }
-        val titleText = stringResource(title)
-        Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, top = Spacing.m, bottom = CARD_BOTTOM)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(titleText, style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+internal fun SetupsBlock(draft: ScreenerDraft, editable: Boolean, edits: SettingsEdits) {
+    BlockSlot {
+        RowGroup(
+            title = stringResource(R.string.screener_setups),
+            rows = SetupKey.entries.map<SetupKey, @Composable () -> Unit> { key -> { SetupRow(key, draft, editable, edits) } },
+        )
+    }
+}
+
+@Composable
+private fun SetupRow(key: SetupKey, draft: ScreenerDraft, editable: Boolean, edits: SettingsEdits) {
+    val (title, desc) = when (key) {
+        SetupKey.Breakout -> R.string.screener_setup_breakout to R.string.screener_setup_breakout_desc
+        SetupKey.VolumeSpike -> R.string.screener_setup_volume to R.string.screener_setup_volume_desc
+        SetupKey.MaCross -> R.string.screener_setup_ma to R.string.screener_setup_ma_desc
+        SetupKey.RsiRebound -> R.string.screener_setup_rsi to R.string.screener_setup_rsi_desc
+        SetupKey.Gap -> R.string.screener_setup_gap to R.string.screener_setup_gap_desc
+    }
+    val titleText = stringResource(title)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SettingRowLayout(
+            trailing = {
                 Switch(
                     checked = draft.isOn(key),
-                    onCheckedChange = { viewModel.setSetupOn(key, it) },
+                    onCheckedChange = { edits.setupOn(key, it) },
                     enabled = editable,
                     modifier = Modifier.semantics { contentDescription = titleText },
                 )
-            }
-            if (draft.isOn(key)) {
-                Column(modifier = Modifier.padding(top = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    when (key) {
-                        SetupKey.Breakout -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-                            NumberStepper(ScreenerField.BreakoutLookback, draft, editable, viewModel, modifier = Modifier.weight(1f))
-                            NumberStepper(ScreenerField.BreakoutVolMult, draft, editable, viewModel, modifier = Modifier.weight(1f))
-                        }
-                        SetupKey.VolumeSpike -> Row { NumberStepper(ScreenerField.SpikeMult, draft, editable, viewModel, modifier = Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
-                        SetupKey.MaCross -> Text(stringResource(R.string.screener_setup_ma_fixed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        SetupKey.RsiRebound -> Row { NumberStepper(ScreenerField.RsiLevel, draft, editable, viewModel, modifier = Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
-                        SetupKey.Gap -> {
-                            Row { NumberStepper(ScreenerField.GapMinPct, draft, editable, viewModel, modifier = Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                                GapChip(stringResource(R.string.screener_gap_up), draft.gapUp, editable) { viewModel.setGap(up = it, down = draft.gapDown) }
-                                GapChip(stringResource(R.string.screener_gap_down), draft.gapDown, editable) { viewModel.setGap(up = draft.gapUp, down = it) }
-                            }
+            },
+        ) {
+            Text(titleText, style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (draft.isOn(key)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                when (key) {
+                    SetupKey.Breakout -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+                        NumberStepper(ScreenerField.BreakoutLookback, draft, editable, edits, modifier = Modifier.weight(1f))
+                        NumberStepper(ScreenerField.BreakoutVolMult, draft, editable, edits, modifier = Modifier.weight(1f))
+                    }
+                    SetupKey.VolumeSpike -> Row { NumberStepper(ScreenerField.SpikeMult, draft, editable, edits, modifier = Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
+                    SetupKey.MaCross -> Text(stringResource(R.string.screener_setup_ma_fixed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SetupKey.RsiRebound -> Row { NumberStepper(ScreenerField.RsiLevel, draft, editable, edits, modifier = Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
+                    SetupKey.Gap -> {
+                        Row { NumberStepper(ScreenerField.GapMinPct, draft, editable, edits, modifier = Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                            GapChip(stringResource(R.string.screener_gap_up), draft.gapUp, editable) { edits.gap(it, draft.gapDown) }
+                            GapChip(stringResource(R.string.screener_gap_down), draft.gapDown, editable) { edits.gap(draft.gapUp, it) }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** The liquidity floor with its note; the "under" count is added only when the last scan skipped some. */
+@Composable
+internal fun LiquidityBlock(draft: ScreenerDraft, editable: Boolean, under: Int?, edits: SettingsEdits) {
+    BlockSlot {
+        RowGroup(
+            title = stringResource(R.string.screener_liquidity),
+            rows = listOf {
+                FieldRow {
+                    NumberStepper(ScreenerField.MinValueBn, draft, editable, edits, wide = true)
+                    val note = stringResource(R.string.screener_liquidity_note) +
+                        (under?.let { " " + pluralStringResource(R.plurals.screener_liquidity_under, it, it) } ?: "")
+                    FieldNote(note)
+                }
+            },
+        )
+    }
+}
+
+/** The scan interval with its note, or only the "unknown" note while the job's interval is not known. */
+@Composable
+internal fun ScanBlock(draft: ScreenerDraft, editable: Boolean, edits: SettingsEdits) {
+    BlockSlot {
+        RowGroup(
+            title = stringResource(R.string.screener_scan),
+            rows = listOf {
+                FieldRow {
+                    if (draft.baseEvery != null) {
+                        NumberStepper(ScreenerField.ScanEvery, draft, editable, edits, wide = true)
+                        FieldNote(stringResource(R.string.screener_scan_note))
+                    } else {
+                        FieldNote(stringResource(R.string.screener_scan_unknown))
+                    }
+                }
+            },
+        )
+    }
+}
+
+/** A block row holding fields: text lines up with the other rows of the block. */
+@Composable
+private fun FieldRow(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s), content = content)
 }
 
 @Composable
@@ -217,7 +258,7 @@ private fun GapChip(label: String, selected: Boolean, enabled: Boolean, onChange
  * under it; a value out of range (or not a number the server takes) is an error with the range in words, and Save is off.
  */
 @Composable
-private fun NumberStepper(field: ScreenerField, draft: ScreenerDraft, enabled: Boolean, viewModel: ScreenerViewModel, modifier: Modifier = Modifier, wide: Boolean = false) {
+private fun NumberStepper(field: ScreenerField, draft: ScreenerDraft, enabled: Boolean, edits: SettingsEdits, modifier: Modifier = Modifier, wide: Boolean = false) {
     val label = stringResource(fieldLabel(field))
     val range = rangeText(field)
     val problem = draft.problem(field)
@@ -231,7 +272,7 @@ private fun NumberStepper(field: ScreenerField, draft: ScreenerDraft, enabled: B
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Spacing.xs))
         OutlinedTextField(
             value = draft.text(field),
-            onValueChange = { viewModel.editField(field, it) },
+            onValueChange = { edits.edit(field, it) },
             enabled = enabled,
             singleLine = true,
             isError = problem != null,
@@ -241,12 +282,12 @@ private fun NumberStepper(field: ScreenerField, draft: ScreenerDraft, enabled: B
             prefix = if (wide && field == ScreenerField.MinValueBn) { { Text("Rp") } } else null,
             suffix = if (wide) { { Text(stringResource(if (field == ScreenerField.MinValueBn) R.string.screener_unit_bn else R.string.screener_unit_min)) } } else null,
             leadingIcon = {
-                IconButton(onClick = { viewModel.stepField(field, -1) }, enabled = enabled && draft.canStep(field, -1)) {
+                IconButton(onClick = { edits.step(field, -1) }, enabled = enabled && draft.canStep(field, -1)) {
                     Icon(painter = painterResource(R.drawable.ic_remove), contentDescription = stringResource(R.string.screener_decrease, label))
                 }
             },
             trailingIcon = {
-                IconButton(onClick = { viewModel.stepField(field, 1) }, enabled = enabled && draft.canStep(field, 1)) {
+                IconButton(onClick = { edits.step(field, 1) }, enabled = enabled && draft.canStep(field, 1)) {
                     Icon(painter = painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.screener_increase, label))
                 }
             },
@@ -280,37 +321,40 @@ private fun rangeText(field: ScreenerField): String {
     }
 }
 
-/** One grouped card (`surfaceContainerLow`, outer corners). */
 @Composable
-private fun Card(content: @Composable () -> Unit) {
-    GroupedRows(1, modifier = Modifier.padding(horizontal = Spacing.listGutter)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, top = Spacing.m, bottom = CARD_BOTTOM)) { content() }
-    }
-}
-
-@Composable
-private fun CardNote(text: String) {
+private fun FieldNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
 }
 
-/** Count, source and period, Edit list; an `errorContainer` banner once the list has ended (Edit list stays). */
+/**
+ * Count, source and period, Edit list; an `errorContainer` banner once the list has ended (Edit list stays). Not loaded
+ * yet: one quiet line under the same title.
+ */
 @Composable
-private fun UniverseCard(universe: UniverseBody?, reachable: Boolean, locale: Locale, onEdit: () -> Unit) {
+internal fun UniverseBlock(universe: UniverseBody?, reachable: Boolean, locale: Locale, onEdit: () -> Unit) {
+    val title = stringResource(R.string.screener_universe)
     if (universe == null) {
-        QuietLine(stringResource(if (reachable) R.string.stocks_loading else R.string.stocks_not_loaded))
+        QuietBlock(stringResource(if (reachable) R.string.stocks_loading else R.string.stocks_not_loaded), title)
         return
     }
-    Card {
+    val rows = buildList<@Composable () -> Unit> {
         if (universe.expired) {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.m)) {
-                Row(modifier = Modifier.padding(Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    Icon(painter = painterResource(R.drawable.ic_error), contentDescription = null, modifier = Modifier.size(BANNER_ICON))
-                    Text(stringResource(R.string.screener_universe_expired, longDate(universe.validTo, locale) ?: universe.validTo), style = MaterialTheme.typography.bodyMedium)
+            add {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                ) {
+                    Row(modifier = Modifier.padding(Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                        Icon(painter = painterResource(R.drawable.ic_error), contentDescription = null, modifier = Modifier.size(BANNER_ICON))
+                        Text(stringResource(R.string.screener_universe_expired, longDate(universe.validTo, locale) ?: universe.validTo), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Column(modifier = Modifier.weight(1f)) {
+        add {
+            SettingRowLayout(trailing = { FilledTonalButton(onClick = onEdit, enabled = reachable, shape = ButtonShape) { Text(stringResource(R.string.screener_edit_list)) } }) {
                 Text(pluralStringResource(R.plurals.stocks_count, universe.count, universe.count), style = AristotleTextStyles.stockPrice)
                 val until = longDate(universe.validTo, locale) ?: universe.validTo
                 Text(
@@ -319,24 +363,31 @@ private fun UniverseCard(universe: UniverseBody?, reachable: Boolean, locale: Lo
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalButton(onClick = onEdit, enabled = reachable, shape = ButtonShape) { Text(stringResource(R.string.screener_edit_list)) }
         }
-        if (universe.fileError != null) CardNote(stringResource(R.string.screener_universe_file_error))
+        if (universe.fileError != null) add { FieldRow { FieldNote(stringResource(R.string.screener_universe_file_error)) } }
     }
+    BlockSlot { RowGroup(rows = rows, title = title) }
 }
 
-/** Offline: settings live on the PC, so nothing can change (values dim, Save and Edit list off). */
+/** Offline: settings live on the PC, so nothing can change (values dim, Save and Edit list off). Only the words are live. */
 @Composable
-private fun OfflineNotice(onRetry: () -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.listGutter, vertical = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Row(modifier = Modifier.padding(start = Spacing.m, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(BANNER_ICON))
-            Text(stringResource(R.string.screener_settings_offline), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(vertical = Spacing.s))
-            TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
+internal fun SettingsOfflineNotice(onRetry: () -> Unit) {
+    BlockSlot {
+        Block(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.padding(start = Spacing.blockPadding, end = Spacing.xs, top = Spacing.s, bottom = Spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                Icon(painter = painterResource(R.drawable.ic_cloud_off), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(NOTICE_ICON))
+                Text(
+                    stringResource(R.string.screener_settings_offline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).padding(vertical = Spacing.s).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                TextButton(onClick = onRetry, shape = ButtonShape) { Text(stringResource(R.string.conn_retry_now)) }
+            }
         }
     }
 }
@@ -433,8 +484,8 @@ private fun SheetError(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = Spacing.xs))
 }
 
-private val CARD_BOTTOM = 14.dp
 private val BANNER_ICON = 20.dp
+private val NOTICE_ICON = 18.dp
 private val SNACK_CLEARANCE = 72.dp
 private const val DATE_CHARS = 10
 private const val CODES_CHARS = 2_000
